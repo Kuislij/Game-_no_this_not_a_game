@@ -31,6 +31,7 @@ func _exercise() -> void:
 		var out := Outside.new()
 		root.add_child(out)
 		var sky := preload("res://memory/winter/day.gd").new()
+		sky.name = "Winter"
 		out.add_child(sky)
 		sky.build(true)
 		var start := Time.get_ticks_msec()
@@ -72,6 +73,8 @@ func _exercise() -> void:
 		await _view("house",hall.eye,hall.look,54)
 		for i in 231:
 			hall.tick(1.0/60)
+			if i==84:
+				await _view("whiskers",hall.eye+Vector3(0.09,0.07,0.23),hall.look,50)
 		# The shutter can stay open indefinitely. No prop is allowed to
 		# advance on a zero delta while the player is choosing a frame.
 		var pose: Transform3D = hall._cast[0].actor.transform

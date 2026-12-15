@@ -6,6 +6,7 @@ var screens := DisplayServer.get_name() != "headless"
 var seen := {}
 var path := "res://build/opera/"
 var bad_save := false
+var requested_size := Vector2i(1280,720)
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -13,7 +14,10 @@ func _initialize() -> void:
 func _run() -> void:
 	if screens:
 		root.mode = Window.MODE_WINDOWED
-		root.size = Vector2i(1920,1080) if "--1080" in OS.get_cmdline_user_args() else Vector2i(1280,720)
+		root.borderless = true
+		if "--1080" in OS.get_cmdline_user_args():
+			requested_size = Vector2i(1920,1080)
+		root.size = requested_size
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
 	game = load("res://memory/episode.tscn").instantiate()
 	game.test_inputs = true
@@ -55,6 +59,7 @@ func _run() -> void:
 			"curtain":
 				if t>1.02: _capture("touch")
 			"show":
+				if t>1.27: _capture("box")
 				if t>2.66: _capture("ballet")
 			"still":
 				if t>0.42: _capture("freeze")
@@ -80,5 +85,8 @@ func _capture(label: String) -> void:
 	seen[label] = true
 	await RenderingServer.frame_post_draw
 	var rendered := root.get_texture().get_image()
+	if rendered.get_size()!=requested_size and not bad_save:
+		printerr("Requested ",requested_size," but captured ",rendered.get_size())
+		bad_save = true
 	if rendered.save_png(path+"play-"+str(root.size.x)+"-"+label+".png") != OK:
 		bad_save = true
