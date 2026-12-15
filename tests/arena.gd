@@ -23,7 +23,7 @@ func _still(tag: String) -> void:
 	if frame.save_png(filename) != OK:
 		push_error("Не удалось сохранить снимок " + filename)
 		quit(1)
-	if comparisons and tag in ["refCorner","refSide","finder"]:
+	if comparisons and tag in ["refCorner","refSide","finder","pitch1","board"]:
 		frame.save_webp("res://art/stands/"+tag+".webp",true,.87)
 
 func _walk() -> bool:
@@ -115,6 +115,7 @@ func _start() -> void:
 	stand.tick(5.2)
 	await _view(stand.eye, stand.look, 50.0, "frame")
 	await _view(stand.eye, stand.look, 39.0, "finder")
+	await _view(Vector3(-.44, .016,-4.43),Vector3(-1.22,.021,-3.11),28.0,"supporter")
 	await _view(Vector3(-64,8.1,-28), Vector3(0,-5,-100), 66.0, "refCorner")
 	await _view(Vector3(73,8.5,-87.5), Vector3(0,0,-87.5), 71.0, "refSide")
 	camera.look_at_from_position(stand.eye, stand.look, Vector3.UP)

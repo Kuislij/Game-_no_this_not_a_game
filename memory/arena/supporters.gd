@@ -2,7 +2,7 @@ extends Node3D
 ## Два ближайших ряда объёмны. Плечо, локоть и запястье тянутся к шарфу
 ## в пространстве болельщика. Один источник времени — постановка эпизода.
 const Wardrobe := preload("res://memory/arena/wardrobe.gd")
-const FONT := preload("res://assets/nunito.ttf")
+const Loom := preload("res://memory/arena/knit.gd")
 
 class Fan:
 	var pivot: Node3D
@@ -15,15 +15,19 @@ class Fan:
 
 var crowd: Array[Fan] = []
 var wardrobes := []
+var fabric: Array[ShaderMaterial] = []
 var rng := RandomNumberGenerator.new()
 
 func build() -> void:
 	rng.seed = 20090520
 	var atelier := Wardrobe.new()
+	var loom := Loom.new()
 	for i in Wardrobe.COATS.size():
+		var material := ShaderMaterial.new()
+		fabric.append(material)
 		wardrobes.append([
 			atelier.pants(i),atelier.coat(i),atelier.head(i),atelier.sleeve(i,false),
-			atelier.sleeve(i,true),atelier.mitten(i),atelier.scarf(i),
+			atelier.sleeve(i,true),atelier.glove(i,false),loom.make(i,material),atelier.glove(i,true),
 		])
 	for i in range(-19,20):
 		# Зазор у стартового места оставляет пространство пружине камеры.
@@ -46,8 +50,11 @@ func _fan(at: Vector3, pose: int, role: int) -> void:
 	var outfit: Array = wardrobes[id]
 	f.pivot = Node3D.new()
 	f.pivot.position = at
+	if role<0:
+		f.pivot.position += Vector3(.045*sin(22.451*at.x),0,.052*sin(43.454*at.x))
 	f.pivot.rotation.y = rng.randf_range(-.146,.146) if role < 0 else .058 * signf(at.x)
-	f.pivot.scale.y = rng.randf_range(.917,1.055) if role < 0 else 1.025
+	f.pivot.scale = Vector3.ONE*(.93+.047*cos(42.55*at.x)) if role<0 else Vector3.ONE
+	f.pivot.scale.y = rng.randf_range(.896,1.08) if role < 0 else 1.025
 	add_child(f.pivot)
 	f.activity = pose
 	f.phase = rng.randf()*TAU
@@ -57,18 +64,9 @@ func _fan(at: Vector3, pose: int, role: int) -> void:
 	for i in 2:
 		f.arms.append(_piece(f.pivot,outfit[3]))
 		f.arms.append(_piece(f.pivot,outfit[4]))
-		f.arms.append(_piece(f.pivot,outfit[5]))
+		f.arms.append(_piece(f.pivot,outfit[7 if pose==1 else 5]))
 	if pose == 1:
 		f.scarf = _piece(f.pivot,outfit[6])
-		var label := Label3D.new()
-		label.font = FONT
-		label.font_size = 74
-		label.text = "ШАХТЁР" if role != 0 else "ДОНЕЦК"
-		label.pixel_size = .00158
-		label.position.z = .020
-		label.outline_size = 0
-		label.modulate = Color("221e22") if id%2 else Color("ffce7e")
-		f.scarf.add_child(label)
 	crowd.append(f)
 
 func _bone(node: Node3D, a: Vector3, b: Vector3) -> void:
@@ -80,7 +78,7 @@ func _bone(node: Node3D, a: Vector3, b: Vector3) -> void:
 func _arm(f: Fan, j: int, palm: Vector3, height: float) -> void:
 	var sign_x := j*2.-1.
 	var shoulder := Vector3(sign_x*.198,1.4+height,0)
-	var wrist := palm-Vector3.UP*.032
+	var wrist := palm-Vector3.UP*.047 if not f.scarf else palm - f.scarf.basis.y*.047
 	var axis := wrist-shoulder
 	var d := axis.normalized()
 	var out := Vector3(.38*sign_x,-.63,.678)
@@ -88,9 +86,18 @@ func _arm(f: Fan, j: int, palm: Vector3, height: float) -> void:
 	var elbow := shoulder + axis*.51 + bend*sqrt(maxf(.003,.328*.328-axis.length_squared()*.25))
 	_bone(f.arms[j*3],shoulder,elbow)
 	_bone(f.arms[j*3+1],elbow,wrist)
-	f.arms[j*3+2].position = wrist
+	var glove := f.arms[j*3+2]
+	glove.position = wrist
+	if f.scarf:
+		glove.basis = f.scarf.basis
+	else:
+		glove.basis = Basis(Quaternion(Vector3.UP,(wrist-elbow).normalized()))
+	if j==0:
+		glove.basis.x *= -1.
 
 func tick(clock: float, after_goal: float) -> void:
+	for cloth in fabric:
+		cloth.set_shader_parameter("story_time",clock)
 	var active := get_viewport().get_camera_3d()
 	var camera_at := active.global_position if active else Vector3(0,3,-7)
 	for f in crowd:
@@ -107,10 +114,10 @@ func tick(clock: float, after_goal: float) -> void:
 		f.head.position = Vector3(0,1.447+bounce,0)
 		f.head.rotation = Vector3(.11+.071*sin(t*.7), .248*sin(.65*t),.046*cos(.47*t))
 		if f.scarf:
-			f.scarf.position = Vector3(.071*sin(t*.51),1.977+.033*cos(t)+lift*.063,-.144+.035*cos(t*.76))
-			f.scarf.rotation = Vector3(-.093,.052*sin(t),.096*sin(t*.88))
+			f.scarf.position = Vector3(.059*sin(t*.51),1.997+.034*cos(t)+lift*.063,-.147+.035*cos(t*.76))
+			f.scarf.rotation = Vector3(-.093,.052*sin(t),.092*sin(t*.88+f.phase))
 			for j in 2:
-				_arm(f,j,f.scarf.transform*Vector3((j*2.-1)*.434,-.027,0),bounce)
+				_arm(f,j,f.scarf.transform*Vector3((j*2.-1)*Loom.GRIP,0,0),bounce)
 		else:
 			for j in 2:
 				var s := j*2.-1.
