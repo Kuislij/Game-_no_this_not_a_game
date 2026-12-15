@@ -4,7 +4,15 @@
 
 **Godot 4.7.2 Standard · GDScript · 3D · Windows x64 · русский язык**
 
-## Быстрый старт
+![Меню зимнего фотоквеста «Муршрут»](docs/screens/00-menu.webp)
+
+## Сыграть на Windows
+
+[Сборки Windows x64](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/workflows/windows.yml) · [Снимки и сборка для зимнего джема](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49493751972)
+
+Войдите на GitHub, откройте успешный запуск и скачайте **Murshrut-Windows-x64** в разделе **Artifacts**. Распакуйте ZIP и запустите `Murshrut.exe`. Устанавливать движок для игры не нужно. Если срок хранения архива истёк, используйте свежий запуск.
+
+## Открыть в редакторе
 
 1. Скачайте проект через **Code → Download ZIP** и распакуйте архив. Для совместной работы удобнее клонировать репозиторий.
 2. Импортируйте файл `project.godot` из корня в [Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/). Дождитесь импорта ресурсов.
@@ -31,6 +39,14 @@
 | Tab | Открыть или закрыть блокнот при прогулке и выборе подписи |
 | Esc | Закрыть окно, выйти из задания или поставить прогулку на паузу |
 | M, F11 | Звук и полноэкранный режим |
+
+## Кадры из игры
+
+| Поиск искр в парке | Съёмка у стадиона |
+| --- | --- |
+| [![Парк кованых фигур](docs/screens/01-park.webp)](docs/screens/01-park.webp) | [![Донбасс Арена](docs/screens/04-arena-focus.webp)](docs/screens/04-arena-focus.webp) |
+| **Мелодия у театра** | **Готовая открытка** |
+| [![Донбасс Опера](docs/screens/06-opera-focus.webp)](docs/screens/06-opera-focus.webp) | [![Открытка «Кованые розы»](docs/screens/08-postcard.webp)](docs/screens/08-postcard.webp) |
 
 ## Для команды
 
