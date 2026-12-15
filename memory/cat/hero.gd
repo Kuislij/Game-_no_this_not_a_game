@@ -58,9 +58,9 @@ func _ready() -> void:
 		if mesh.name == &"Shine":
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		if mesh.name == &"Cornea":
-			mat.emission_enabled = true
-			mat.emission = Color("526061")
-			mat.emission_energy_multiplier = .14
+			var glass := ShaderMaterial.new()
+			glass.shader = preload("res://memory/cat/iris.gdshader")
+			mesh.material_override = glass
 		if mesh.name in [&"Metal",&"Leather"]:
 			var trim := ShaderMaterial.new()
 			trim.shader = preload("res://memory/cat/brass.gdshader")
@@ -77,7 +77,10 @@ func _ready() -> void:
 				names.append(key)
 				points.push_back(rest[key])
 			legs.append({"key":kind+str(side)+"_","patch":_contact(Vector2(.108,.129),.68),"front":kind == "Front","sign":side, "name":names, "p":points,
-				"l1":points[0].distance_to(points[1]), "l2":points[1].distance_to(points[2]),"floor":Vector3.ZERO})
+				"l1":points[0].distance_to(points[1]), "l2":points[1].distance_to(points[2]),"floor":Vector3.ZERO,
+				"fixed":false, "anchor":Vector3.ZERO, "shift":Vector3.ZERO,
+				"last":points[3], "settle":-1., "moving":false, "from":points[3],
+				"phase":0., "cycle":.386, "stance":.62})
 	previous_heading = rotation.y
 	pose(0,0,-1,"")
 
@@ -103,7 +106,51 @@ func _support(leg:Dictionary, pad:Vector3, dt:float, reach:float, jump:float) ->
 	leg.floor = leg.floor.lerp(wanted,1-exp(-dt*30))
 	return leg.floor
 
-func _limb(leg:Dictionary, base:Vector3, stride:float, arc:float, jump:float,dt:float) -> void:
+func _plant(leg:Dictionary, target:Vector3, swing:float, moving:bool, dt:float) -> Vector3:
+	# Anchor at touchdown in world space. A changing stride and a curved path
+	# otherwise drag a pad along the snow even when the average speed is exact.
+	var heel:Vector3 = leg.p[3]
+	if moving:
+		leg.settle = -1.
+		if swing<=.00001:
+			if leg.fixed:
+				var correction:Vector3 = to_local(leg.anchor)-target
+				correction.y = 0.
+				correction.x = clampf(correction.x,-.022,.022)
+				correction.z = clampf(correction.z,-.154,.154)
+				leg.shift = correction
+				target += correction
+				target.z = clampf(target.z,heel.z-.168,heel.z+.168)
+			else:
+				leg.shift = Vector3.ZERO
+			leg.anchor = to_global(target)
+			leg.fixed = true
+		else:
+			target += leg.shift*(1.-smoothstep(.0,.62,swing))
+			leg.fixed = false
+	else:
+		# Finish an airborne swing first. Reposition the remaining support pair
+		# with a small independent step, so the final stop never skates.
+		if leg.moving:
+			leg.from = leg.last
+			leg.settle = 0.
+		leg.fixed = false
+		leg.shift = Vector3.ZERO
+		if leg.settle>=0.:
+			leg.settle += dt
+			var start:Vector3 = leg.from
+			var distance := start.distance_to(heel)
+			var delay := .0 if start.y>heel.y+.002 else .085
+			var u := smoothstep(delay,delay+.094+distance*.44,leg.settle)
+			target = start.lerp(heel,u)
+			target.y += minf(.035,distance*.36)*sin(PI*u)
+		else:
+			target = heel
+	leg.last = target
+	leg.moving = moving
+	return target
+
+func _limb(leg:Dictionary, base:Vector3, stride:float, arc:float, jump:float,dt:float,speed:float) -> void:
 	var fore:bool = leg.front
 	var side:int = leg.sign
 	var pts:PackedVector3Array = leg.p
@@ -113,24 +160,59 @@ func _limb(leg:Dictionary, base:Vector3, stride:float, arc:float, jump:float,dt:
 	var lead := lerpf(.266,.50,smoothstep(.70,1.52,pace))
 	var phase := fposmod(step+(0.0 if fore else lead) + (0.0 if side < 0 else .5-.38*gallop),1)
 	var stance := lerpf(.623,.46,smoothstep(.62,1.38,pace))-.182*gallop
+	# Change cadence during recovery only. In particular, switching from
+	# diagonal support to a gallop must not prolong an already planted stride.
+	if speed>.02 and leg.moving:
+		var advance:float = dt*speed/leg.cycle
+		var candidate:float = leg.phase+advance
+		if leg.phase>leg.stance:
+			var error := angle_difference(candidate*TAU,phase*TAU)/TAU
+			candidate += clampf(error*(1.-exp(-dt*29.)),-.62*advance,.62*advance)
+		if candidate<1.:
+			stride = leg.cycle
+			stance = leg.stance
+		phase = fposmod(candidate,1.)
+	if speed>.02 and phase<stance and not leg.fixed and motion<.999:
+		phase = lerpf(stance*.5,phase,motion)
+	leg.cycle = stride
+	leg.stance = stance
+	leg.phase = phase
 	var swing := clampf((phase-stance)/(1.0-stance),0,1)
 	# C1 loop. Keep the stance derivative equal to +speed, then briefly
 	# overshoot on both ends of the airborne recovery, like a real foot.
 	var travel := stride*(phase-.5*stance-smoothstep(0,1,swing))*motion
 	var lift := pow(maxf(0.0,sin(PI*swing)),1.54)*motion
 	var reach := touch if fore and side == 1 else 0.0
+	var pad := pts[3]+Vector3(side*.006*lift,lift*(.047+.030*gallop),travel)
+	if jump<0 and crouch<.01 and touch<.0005:
+		if get_parent() is CharacterBody3D:
+			pad = _plant(leg,pad,swing,speed>.02,dt)
+			travel = pad.z-pts[3].z
+			lift = clampf((pad.y-pts[3].y)/(.047+.03*gallop),0.,1.)
+		else:
+			leg.moving = speed>.02
+	else:
+		if jump<0 and crouch>.01:
+			var u := smoothstep(.0,.94,crouch)
+			pad = leg.last.lerp(pts[3],u)
+			pad.y += .025*sin(PI*u)*smoothstep(.02,.14,leg.last.distance_to(pts[3]))
+			travel = pad.z-pts[3].z
+			lift = clampf((pad.y-pts[3].y)/.047,0.,1.)
+		leg.fixed = false
+		leg.moving = false
+		leg.settle = -1.
+		leg.shift = Vector3.ZERO
 	var joint := pts[0]+base+Vector3(.003,.002,-.033)*reach
 	joint.z += travel*(.35 if fore else .20)
 	joint.y += (.009 if fore else -.004)*lift-.011*minf(1,absf(travel/.109))
 	joint.x += side*(lift*.004+.002*reach)
-	var pad := pts[3]+Vector3(side*.006*lift,lift*(.047+.030*gallop),travel)
 	pad += _support(leg,pad,dt,reach,jump)*(1-arc)
 	# The forepaws fold, then extend towards the landing. The hind legs kick
 	# off, stream back during flight and recover underneath the pelvis.
 	var time := clampf(jump+side*.033*arc,0,1)
 	var landing := smoothstep(.19,.62,time)
 	if fore:
-		pad += Vector3(.022,.162,-.157)*reach
+		pad += Vector3(.022,.162,-.153)*reach
 		pad += Vector3(side*.009,.140-.105*landing,-.010-.150*landing)*arc
 		joint.z -= .039*arc
 	else:
@@ -148,7 +230,7 @@ func _limb(leg:Dictionary, base:Vector3, stride:float, arc:float, jump:float,dt:
 	# heel offset constant would make the stance look plantigrade.
 	var extension := pad.z-pts[3].z
 	var angle := .147-5.8*extension+.72*lift if fore else .386-8.5*extension+.24*lift
-	angle += .89*reach + arc*(1.10-1.02*landing if fore else -.21)
+	angle += .81*reach + arc*(1.10-1.02*landing if fore else -.21)
 	angle = clampf(angle,-1.23,1.64)
 	var heel := Vector2(pts[2].y-pts[3].y,pts[2].z-pts[3].z).length()
 	var wrist := pad+Vector3(pts[2].x-pts[3].x,cos(angle)*heel,sin(angle)*heel)
@@ -179,7 +261,7 @@ func _limb(leg:Dictionary, base:Vector3, stride:float, arc:float, jump:float,dt:
 		else:
 			rig.set_bone_pose(joints[leg.key+"fold"+str(i)],Transform3D(last.slerp(orient,.5),points[i]))
 		last = orient
-	var flex := (-.88+1.26*swing)*lift-.26*reach
+	var flex := (-.88+1.26*swing)*lift-.13*reach
 	flex -= (1.09-.97*landing if fore else .71)*arc
 	rig.set_bone_pose(joints[ids[3]],Transform3D(Basis(Vector3.RIGHT,flex),pad))
 
@@ -224,7 +306,7 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 	_rotate("Chest",rest.Chest,Basis.from_euler(Vector3(pitch+.13*reach,.06*side,.055*side)),chest)
 	_rotate("Spine",rest.Spine,Basis.from_euler(Vector3(pitch,.032*side,.04*side)),mid)
 	for leg in legs:
-		_limb(leg,chest if leg.front else hind,stride,arc,jump,dt)
+		_limb(leg,chest if leg.front else hind,stride,arc,jump,dt,speed)
 	var neck_offset := chest+Vector3(0,pitch*.047-.008*motion,-.009*motion)
 	var head_offset := neck_offset+Vector3(.003*side,.003*breath-.004*sway-.017*motion-.017*sleep+.04*pitch+.016*bow-.013*gallop,-.018*motion)
 	var listening := smoothstep(.5,.91,sin(t*1.35+.3))*(1-motion)*(1-sleep)
@@ -238,21 +320,26 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 	var glance := Vector2(.00091*tanh(4.*sin(2.42*t))*(1-motion)-.0051*turn,
 		.00062*listening+.00054*touch-.00042*motion+.00061*voice)
 	gaze = gaze.lerp(glance,1-exp(-dt*17.))
-	var blink := 1.0-smoothstep(.018,.115,absf(fposmod(t,4.11)-2.89))
+	var eyelids := fposmod(t,11.67)
+	var blink := 1.0-smoothstep(.017,.13,absf(eyelids-2.89))
+	blink = maxf(blink,1.-smoothstep(.023,.16,absf(eyelids-7.15)))
+	blink = maxf(blink,.61*(1.-smoothstep(.02,.115,absf(eyelids-7.52))))
 	blink = maxf(blink,.12*voice+.06*listening)
 	for s in [-1,1]:
 		var twitch := exp(-18.0*pow(fposmod(t+s*.17,4.6)-1.4,2))*sin(18*t)
 		var pinna := Basis.from_euler(Vector3(-.21*twitch+.06*motion+.25*gallop+.36*arc+.06*breath,
 			s*(.18*twitch+.1*sin(t*1.9+s)),s*.087*twitch))
 		var whisker := Basis.from_euler(Vector3(-.054*voice+.021*breath,s*(.092*motion-.12*touch+.04*sin(t*4.2)),.036*s*sway))
-		var lid := Basis.from_scale(Vector3(1,maxf(.035,1-maxf(blink,sleep)),1))
+		var lid := Basis.from_scale(Vector3(1,maxf(.002,1-maxf(blink,sleep)),1))
 		for pair in [["Pinna",pinna],["Bristle",whisker],["Lid",lid]]:
 			var key:String = pair[0]+str(s)
 			var p:Vector3 = rest[key]
 			rig.set_bone_pose(joints[key],Transform3D(head_rot*pair[1],rest.Head+head_rot*(p-rest.Head)+head_offset))
 		var pupil := "Pupil"+str(s)
 		var drift := Vector3(gaze.x,gaze.y,.49*gaze.x*s)
-		var pupil_at:Vector3 = rest.Head + head_rot*(rest[pupil]+lid*drift-rest.Head)+head_offset
+		var eyelid:Vector3 = rest["Lid"+str(s)]
+		var center:Vector3 = eyelid + lid*(rest[pupil]-eyelid+drift)
+		var pupil_at:Vector3 = rest.Head + head_rot*(center-rest.Head)+head_offset
 		var iris := Basis.from_scale(Vector3(1.+.068*voice-.045*motion,1.,1.))
 		rig.set_bone_pose(joints[pupil],Transform3D(head_rot*lid*iris,pupil_at))
 	var tail_pos:Vector3 = rest.Tip0+hind

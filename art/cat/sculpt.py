@@ -108,8 +108,9 @@ def surface(D,coords):
 
 def body():
     # Adaptive samplings increase resolution at the muzzle and eyes.
-    coords=(np.arange(-88,89,2.4),np.r_[np.arange(114,256,3.8),np.arange(256,364,1.8)],
-            np.r_[np.arange(-330,-245,1.4),np.arange(-245,240,3.6)])
+    coords=(np.arange(-88,89,2.2),
+            np.r_[np.arange(-6,35,1.8),np.arange(35,256,3.2),np.arange(256,364,1.8)],
+            np.r_[np.arange(-330,-245,1.4),np.arange(-245,240,2.9)])
     x,y,z=np.ix_(*(v.astype(np.float32) for v in coords))
     def egg(cx,cy,cz,rx,ry,rz,a=0):
         dx=x if cx==0 else abs(x)
@@ -138,6 +139,15 @@ def body():
     ]:
         D=smin(D,egg(*p),r)
     D=-smin(-D,egg(24.8,301,-292,12.6,10.4,11.4),3.9)
+    # Fuse the shoulders and haunches to the same skin as the torso. Preserve
+    # their distance fields to compute an anatomical skinning mask at vertices.
+    from scipy.interpolate import RegularGridInterpolator
+    trunk=RegularGridInterpolator(coords,D,bounds_error=False,fill_value=1000.)
+    field={}
+    for kind,joints in chains.items():
+        field_values=leg_field(kind,joints,abs(x),y,z)
+        field[kind]=RegularGridInterpolator(coords,field_values,bounds_error=False,fill_value=1000.)
+        D=smin(D,field_values,3.+15.*smooth(150.,210.,y))
     V,F=surface(D,coords)
     x,y,z=V.T
     head=smooth(-173,-225,z-y*.27+73)*smooth(177,223,y)
@@ -148,81 +158,85 @@ def body():
     hip=smooth(0,118,z)
     w={'Head':head*(1-jaw),'Jaw':head*jaw,'Neck':neck,
        'Pelvis':hip*rest,'Chest':chest*rest,'Spine':(1-hip-chest)*rest}
+    d=trunk(V)
+    free={}
+    for kind in chains:
+        diff=d-field[kind](V)
+        width=mix(13.,38.,smooth(138.,218.,y))
+        free[kind]=smooth(-width,width,diff)*(1.-smooth(214.,285.,y))
+        free[kind]*=smooth(0.,25.,abs(x))+(1.-smooth(0.,25.,abs(x)))*smooth(153.,121.,y)
+    fixed=clip(1.-free['Front']-free['Back'],0.,1.)
+    w={k:v*fixed for k,v in w.items()}
+    for kind,joints in chains.items():
+        bind_limb(kind,joints,V,w,free[kind])
     add('Coat',V,F,w,paint(V))
 
-def limbs():
-    # Limb fields are independent below the sliding shoulder and haunch muscles.
-    # This leaves the axilla free to fold when a paw is lifted to the window.
-    for kind,joints in chains.items():
-        front=kind=='Front'
-        coords=(np.arange(-3,87,2.5),np.r_[np.arange(-6,35,1.8),np.arange(35,325,3.2)],
-                np.arange(-214,-29,2.9) if front else np.arange(19,225,2.9))
-        x,y,z=np.ix_(*(v.astype(np.float32) for v in coords))
-        def egg(cx,cy,cz,rx,ry,rz,a=0):
-            dy,dz=y-cy,z-cz
-            u,v=dy*cos(a)+dz*sin(a),dz*cos(a)-dy*sin(a)
-            return (sqrt(((x-cx)/rx)**2+(u/ry)**2+(v/rz)**2)-1)*min(rx,ry,rz)
-        def link(p,q,r1,r2):
-            v=A(q)-A(p)
-            dx,dy,dz=x-p[0],y-p[1],z-p[2]
-            t=clip((dx*v[0]+dy*v[1]+dz*v[2])/np.dot(v,v),0,1)
-            return sqrt((dx-v[0]*t)**2+(dy-v[1]*t)**2+(dz-v[2]*t)**2)-mix(r1,r2,t)
-        if front:
-            D=egg(37,220,-123,29,79,43,.16)
-            D=smin(D,egg(36,242,-129,28,52,39,.47),13)
-            D=smin(D,egg(41,172,-119,23,48,31,-.29),14)
-            D=smin(D,egg(41,124,-111,18.3,36,21,.41),9)
-            radii=[25,20,13.1,14.2]
-        else:
-            D=egg(35,222,127,36,83,60,.19)
-            D=smin(D,egg(41,192,114,31,64,50,.55),19)
-            D=smin(D,egg(43,160,103,26,46,39,.52),13)
-            D=smin(D,egg(43,132,107,23,49,26,-.77),12)
-            D=smin(D,egg(42,139,135,19,44,21,-.37),9)
-            radii=[30,25,15.2,13.8]
-        for j in range(3):
-            D=smin(D,link(*joints[j:j+2],*radii[j:j+2]),[14,10,5][j])
-        x0,_,z0=joints[3]
-        D=smin(D,egg(x0,16.3,z0-9,19.5,16.5,23),4)
-        for j in [-1.5,-.5,.5,1.5]:
-            D=smin(D,egg(x0+9.4*j,11.4,z0-28+abs(j)*4,7.4,12,12),2)
-        D=-smin(-D,y+0*x+0*z,1.8)
-        V,F=surface(D,coords)
-        x,y,z=V.T
-        # Measure along the bisector of each joint. A horizontal cut across the
-        # lower leg was pulling the heel with the shin on the reach frame.
-        directions=unit(np.diff(A(joints),axis=0))
-        plate=[]
-        for i in [1,2]:
-            dir0=unit(directions[i]+directions[i-1])
-            plate.append((V-A(joints[i]))@dir0)
-        for s in [-1,1]:
-            key=f'{kind}{s}_'
-            blend_h=smooth(159,259,y) if front else smooth(150,243,y)
-            anchor=smooth(232,306,y)
-            weights={}
-            # Let the top of the scapula follow the chest while the shoulder slides.
-            weights['Chest' if front else 'Pelvis']=anchor
-            weights[key+'blade']=(1-anchor)*blend_h
-            rest=(1-anchor)*(1-blend_h)
-            reach=smooth(-42,14,plate[0])
-            cap=smooth(-10,26,plate[0])
-            weights[key+'0']=rest*(1-reach)
-            weights[key+'fold1']=rest*reach*(1-cap)
-            rest*=reach*cap
-            reach=smooth(-25,6,plate[1])
-            cap=smooth(-6,21,plate[1])
-            weights[key+'1']=rest*(1-reach)
-            weights[key+'fold2']=rest*reach*(1-cap)
-            rest*=reach*cap
-            toes=smooth(36,15,y+.36*(z-z0))
-            weights[key+'2']=rest*(1-toes)
-            weights[key+'3']=rest*toes
-            xyz=V*A([s,1,1])
-            add('Coat',xyz,F,weights,paint(xyz),s<0)
-            for toe in [-1.5,-.5,.5,1.5]:
-                orb(((x0+9.3*toe)*s,.42,z0-27+abs(toe)*4),(4.1,.96,5.6),'b07868',key+'3','Skin',9,5)
-            orb((x0*s,.56,z0-6),(10.2,1.26,7.3),'b87862',key+'3','Skin',12,6)
+def leg_field(kind,joints,x,y,z):
+    front=kind=='Front'
+    def egg(cx,cy,cz,rx,ry,rz,a=0):
+        dy,dz=y-cy,z-cz
+        u,v=dy*cos(a)+dz*sin(a),dz*cos(a)-dy*sin(a)
+        return (sqrt(((x-cx)/rx)**2+(u/ry)**2+(v/rz)**2)-1)*min(rx,ry,rz)
+    def link(p,q,r1,r2):
+        v=A(q)-A(p)
+        dx,dy,dz=x-p[0],y-p[1],z-p[2]
+        t=clip((dx*v[0]+dy*v[1]+dz*v[2])/np.dot(v,v),0,1)
+        return sqrt((dx-v[0]*t)**2+(dy-v[1]*t)**2+(dz-v[2]*t)**2)-mix(r1,r2,t)
+    if front:
+        D=egg(37,220,-123,29,79,43,.16)
+        D=smin(D,egg(36,242,-129,28,52,39,.47),13)
+        D=smin(D,egg(41,172,-119,23,48,31,-.29),14)
+        D=smin(D,egg(41,124,-111,18.7,36,21,.41),9)
+        radii=[25,20,14.1,14.6]
+    else:
+        D=egg(35,222,127,36,83,60,.19)
+        D=smin(D,egg(41,192,114,31,64,50,.55),19)
+        D=smin(D,egg(43,160,103,26,46,39,.52),13)
+        D=smin(D,egg(43,132,107,23,49,26,-.77),12)
+        D=smin(D,egg(42,139,135,19,44,21,-.37),9)
+        radii=[30,25,15.2,13.8]
+    for j in range(3):
+        D=smin(D,link(*joints[j:j+2],*radii[j:j+2]),[14,10,5][j])
+    x0,_,z0=joints[3]
+    D=smin(D,egg(x0,16.3,z0-9,19.5,16.5,23),4)
+    for j in [-1.5,-.5,.5,1.5]:
+        D=smin(D,egg(x0+9.4*j,11.4,z0-28+abs(j)*4,7.4,12,12),2)
+    D=-smin(-D,y+0*x+0*z,1.8)
+    return D
+
+def bind_limb(kind,joints,V,weights,freedom):
+    front=kind=='Front'
+    x0,_,z0=joints[3]
+    x,y,z=V.T
+    # Measure along the bisector of each joint. A horizontal cut across the
+    # lower leg was pulling the heel with the shin on the reach frame.
+    directions=unit(np.diff(A(joints),axis=0))
+    plate=[]
+    for i in [1,2]:
+        dir0=unit(directions[i]+directions[i-1])
+        plate.append((np.stack((abs(x),y,z),axis=-1)-A(joints[i]))@dir0)
+    for s in [-1,1]:
+        key=f'{kind}{s}_'
+        blend_h=smooth(159,259,y) if front else smooth(150,243,y)
+        mask=freedom*(x*s>0)
+        weights[key+'blade']=mask*blend_h
+        rest=mask*(1-blend_h)
+        reach=smooth(-42,14,plate[0])
+        cap=smooth(-10,26,plate[0])
+        weights[key+'0']=rest*(1-reach)
+        weights[key+'fold1']=rest*reach*(1-cap)
+        rest*=reach*cap
+        reach=smooth(-25,6,plate[1])
+        cap=smooth(-6,21,plate[1])
+        weights[key+'1']=rest*(1-reach)
+        weights[key+'fold2']=rest*reach*(1-cap)
+        rest*=reach*cap
+        toes=smooth(36,15,y+.36*(z-z0))
+        weights[key+'2']=rest*(1-toes)
+        weights[key+'3']=rest*toes
+        for toe in [-1.5,-.5,.5,1.5]:
+            orb(((x0+9.3*toe)*s,.42,z0-27+abs(toe)*4),(4.1,.96,5.6),'b07868',key+'3','Skin',9,5)
+        orb((x0*s,.56,z0-6),(10.2,1.26,7.3),'b87862',key+'3','Skin',12,6)
 
 def paint(V):
     x,y,z=V.T
@@ -271,10 +285,10 @@ def features():
         a=np.arctan2(Y,X)
         r=sqrt(X*X+Y*Y)
         streaks=sin(43*a+2.5*r+sin(28*a))+sin(19*a+.76*r)*.64
-        C=grad('91b18a','ecdf95',.48+.38*Y+.17*streaks)
-        C=mix(C,colour('c4b566'),gauss((r-.55)/.24)[...,None])
+        C=grad('6cba90','ebe697',.36+.32*Y+.20*streaks)
+        C=mix(C,colour('cabe61'),gauss((r-.48)/.17)[...,None])
         C=mix(C,colour('361e14'),smooth(.90,1.14,r)[...,None])
-        C=mix(C,colour('0e1518'),(1-smooth(.94,1.08,sqrt((X/.56)**2+(Y/.93)**2)))[...,None])
+        C=mix(C,colour('0e1518'),(1-smooth(.94,1.08,sqrt((X/.53)**2+(Y/.93)**2)))[...,None])
         C=mix(C,colour('14141b'),smooth(.34,1,Y)[...,None]*.82)
         C=mix(C,colour('9fb4c9'),(gauss((Y-.40)/.235)*gauss((X+.15*s)/.65)*.47)[...,None])
         inner=(1-smooth(.34,.99,np.maximum(abs(u),abs(v)))).ravel()
@@ -566,7 +580,6 @@ if __name__=='__main__':
         channels.append(clip(127.5+layer*49/layer.std(),0,255).astype('uint8'))
     Image.fromarray(np.stack(channels,-1)).save(ROOT/'memory/cat/undercoat.png')
     body()
-    limbs()
     features()
     tail()
     guard_hairs()

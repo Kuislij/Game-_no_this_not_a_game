@@ -71,7 +71,34 @@ func exercise() -> void:
 					var b := rig.get_bone_pose(cat.joints["Tip"+str(i)]).origin
 					check(absf(a.distance_to(b)-.023)<.0001,"Tail segment length")
 				check(absf(cat.camera_tilt)<.53,"Unstable camera strap")
-	cat.queue_free()
+	# Move an actual parent through changing stride lengths. Contact points
+	# must stay still in world space until their recovery begins.
+	var actor := CharacterBody3D.new()
+	root.add_child(actor)
+	cat.reparent(actor)
+	for fps in [30,60,144]:
+		var speed := .0
+		var dt := 1./float(fps)
+		var locked := {}
+		for frame in fps*4:
+			var goal := 1.35 if frame<fps else 3.4 if frame in range(2*fps,3*fps) else 0.
+			speed = move_toward(speed,goal,(10 if goal>speed else 15)*dt)
+			actor.position.z -= speed*dt
+			cat.pose(dt,speed,-1.,"")
+			for leg in cat.legs:
+				var id:String = leg.name[3]
+				var local := rig.get_bone_pose(cat.joints[id]).origin
+				var world:Vector3 = cat.to_global(local)
+				if leg.fixed:
+					if locked.has(id):
+						var error:float = world.distance_to(locked[id])
+						check(error<.002,"Accelerating contact "+id+" "+str(error))
+					locked[id] = world
+				else:
+					locked.erase(id)
+				if frame==fps*4-1:
+					check(local.distance_to(leg.p[3])<.001,"Paw did not settle "+id)
+	actor.queue_free()
 	await process_frame
 	print("Cat rig and outdoor audio checks, failures = ",errors)
 	quit(1 if errors else 0)

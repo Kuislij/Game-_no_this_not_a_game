@@ -12,9 +12,10 @@ void fragment() {
 	float spine = smoothstep(239.,299.,p.y) * smoothstep(-264.,-147.,p.z);
 	float shoulder = smoothstep(-281.,-183.,p.z);
 	vec2 flank = vec2(p.z,p.y+mix(.14,.49,shoulder)*p.z + (1.-shoulder)*(-.35*229.)+5.*sin(.022*p.z+.013*p.y));
+	flank.y += .54*sin(.156*p.z+.071*p.y)+.27*sin(.19*p.z-.084*p.y);
 	vec2 top = vec2(p.z,p.x+.05*p.z+1.6*sin(.041*p.z));
 	vec2 shin = vec2(p.y,p.x+.21*p.y+.49*p.z);
-	vec2 muzzle = vec2(length(vec2(p.x,p.y-280.)),atan(p.y-280.,p.x)*60.);
+	vec2 muzzle = vec2(length(vec2(p.x,p.y-288.)),atan(p.y-288.,p.x)*60.);
 	vec3 side = texture(fibers,flank*.0077).rgb;
 	vec3 back = texture(fibers,top*.0086).rgb;
 	vec3 feet = texture(fibers,shin*.0095).rgb;
@@ -33,10 +34,21 @@ void fragment() {
 	if (flyaway && !FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	ALBEDO = dye * (.77 + grain + .075*gloss);
+	// Analytic height gradient in view space follows the combed undercoat.
+	// Keep the effect bounded at grazing angles and with very small triangles.
+	vec3 du = dFdx(VERTEX);
+	vec3 dv = dFdy(VERTEX);
+	vec3 r = cross(dv,NORMAL);
+	vec3 s = cross(NORMAL,du);
+	float det = dot(du,r);
+	vec3 slope = (dFdx(grain)*r + dFdy(grain)*s) * sign(det) / max(abs(det),1.e-9);
+	if (!flyaway) {
+		NORMAL = normalize(NORMAL - slope * (.00054/(1.+.0022*length(slope))));
+	}
+	ALBEDO = dye * (.76 + grain + .087*gloss);
 	SPECULAR = .11;
 	ROUGHNESS = .92;
 	RIM = .12;
 	RIM_TINT = .65;
-	EMISSION = dye * .019 * gloss;
+	EMISSION = dye * (.017 + .028 * gloss);
 }

@@ -14,8 +14,10 @@ func _initialize() -> void:
 func study() -> void:
 	var clay := "--clay" in OS.get_cmdline_user_args()
 	var contact_sheet := "--sheet" in OS.get_cmdline_user_args()
+	var actor := CharacterBody3D.new()
+	root.add_child(actor)
 	cat = Hero.instantiate()
-	root.add_child(cat)
+	actor.add_child(cat)
 	if clay:
 		var matte := StandardMaterial3D.new()
 		matte.albedo_color = Color("99a1aa")
@@ -75,17 +77,17 @@ func study() -> void:
 		speed = move_toward(speed,goal,dt*(10 if goal>speed else 15))
 		heading = smoothstep(153.,178.,k)*PI*.57
 		cat.rotation.y = heading
-		cat.position += Vector3.FORWARD.rotated(Vector3.UP,heading)*speed*dt
+		actor.position += Vector3.FORWARD.rotated(Vector3.UP,heading)*speed*dt
 		if jump>=0:
-			cat.position.y = 1.3*jump*(1-jump)
-			cat.position.z -= .082
+			actor.position.y = 1.3*jump*(1-jump)
+			actor.position.z -= .082
 		else:
-			cat.position.y = 0
+			actor.position.y = 0
 		cat.pose(dt,speed,jump,"crouch" if k in range(117,121) else "land" if k in range(142,149) else "")
 		var orbit := smoothstep(149.,188.,k)
 		var offset := Vector3(.94,.241,.042).lerp(Vector3(0,.69,1.34),orbit)
-		camera.global_position = cat.position+offset.rotated(Vector3.UP,heading)
-		camera.look_at(cat.position+Vector3(0,.212,.04))
+		camera.global_position = actor.position+offset.rotated(Vector3.UP,heading)
+		camera.look_at(actor.position+Vector3(0,.212,.04))
 		await RenderingServer.frame_post_draw
 		if contact_sheet and (k in [13,17,21,26,38,41,44,47,51,54,57,60,78,80,82,84,86,88,90,92,113,120,122,126,129,132,135,138,141,144,167,192]):
 			var shot := root.get_texture().get_image()

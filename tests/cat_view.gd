@@ -118,6 +118,8 @@ func run() -> void:
 		for i in (15 if mode=="meow" else 36):
 			cat.pose(.022,0,-1,mode)
 		await shoot(mode,Vector3(.27,.29,-.74),Vector3(0,.22,-.13))
+		if mode=="touch":
+			await shoot("paw",Vector3(.83,.25,.006),Vector3(0,.22,.006))
 	print("Saved ",count," poses")
 	quit()
 
