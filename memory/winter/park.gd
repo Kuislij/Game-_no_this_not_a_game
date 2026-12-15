@@ -55,6 +55,9 @@ func build():
 	var garden = preload("res://memory/winter/garden.gd").new()
 	add_child(garden)
 	garden.build(self)
+	var alley=preload("res://memory/winter/alley.gd").new()
+	add_child(alley)
+	alley.build(self)
 
 func print_paw(p: Vector3,yaw: float):
 	if not paw_mesh:
@@ -77,10 +80,22 @@ func develop(shots: Array):
 		paper.rotation.y = -0.12 if i==0 else 0.1
 		var frame := PlaneMesh.new()
 		frame.size = Vector2(0.301,0.169)
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = shots[i]
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		part(paper,frame,Vector3(0,0.005,-0.008),m)
+		var m:=ShaderMaterial.new()
+		m.shader=preload("res://memory/winter/develop.gdshader")
+		m.set_shader_parameter("capture",shots[i])
+		m.set_shader_parameter("time_open",0.)
+		var photo:=part(paper,frame,Vector3(0,.005,-.008),m)
+		photo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pen:=Label3D.new()
+		pen.text=[" I     /     Донбасс Опера"," II     /     Донбасс Арена"][i]
+		pen.font=preload("res://memory/fonts/CormorantGaramond.ttf")
+		pen.font_size=74
+		pen.pixel_size=.000227
+		pen.outline_size=0
+		pen.modulate=Color("343330")
+		pen.position=Vector3(0,.005,.091)
+		pen.rotation.x=-PI/2
+		paper.add_child(pen)
 
 func clear():
 	spirit.hide()
@@ -108,5 +123,7 @@ func animate(phase:String, time:float):
 		for i in photos.get_child_count():
 			var paper:=photos.get_child(i) as Node3D
 			var u:=smoothstep(6.36+i*.38,7.44+i*.38,time)
+			var photo:=paper.get_child(0) as MeshInstance3D
+			photo.material_override.set_shader_parameter("time_open",smoothstep(6.7+i*.52,10.38+i*.58,time))
 			paper.position.y=.006+.086*(1.-u)
 			paper.rotation.z=(1.-u)*(.29 if i==0 else -.28)

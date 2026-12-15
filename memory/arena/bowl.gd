@@ -17,6 +17,7 @@ const RED := Color("9b2d16")
 var geometry := Batch.new()
 var rand := RandomNumberGenerator.new()
 var crowd := ShaderMaterial.new()
+var lights := ShaderMaterial.new()
 var people := PackedFloat32Array()
 var distant_count := 0
 var seat_fraction := 0.
@@ -30,12 +31,15 @@ func build() -> void:
 	_tier(2, 50.2, 8.6, 21, 0.84, 0.53)
 	_roof()
 	geometry.add(self, "SteelAndTerraces")
+	lights.shader = preload("res://memory/arena/bowl_lights.gdshader")
+	$SteelAndTerraces.material_override = lights
 	geometry = null
 	_fill()
 
 func tick(clock: float, after_goal: float) -> void:
 	crowd.set_shader_parameter("story_time", clock)
 	crowd.set_shader_parameter("cheer", after_goal)
+	lights.set_shader_parameter("cheer", after_goal)
 
 func _grass() -> void:
 	var plane := PlaneMesh.new()
@@ -243,12 +247,14 @@ func _roof() -> void:
 		geometry.beam(lip,edge,.15,WHITE)
 		geometry.beam(lip-UP*2.38,edge-UP*2.38,.13,STEEL)
 		geometry.beam(lip,edge-UP*2.38,.074,WHITE)
+		geometry.beam(edge,lip-UP*2.38,.069,STEEL)
+		geometry.beam(lip-UP*1.41,edge-UP*1.41,.054,STEEL)
 	_glare(lamps)
 
 func _glare(points: PackedVector3Array) -> void:
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.,.04,.12,.32,1.])
-	gradient.colors = PackedColorArray([Color(1.,1.,1.), Color(.98,.98,1.,.79), Color(.52,.72,1.,.49), Color(.31,.44,.74,.24), Color(.22,.31,.52,0.)])
+	gradient.colors = PackedColorArray([Color(1.,1.,1.), Color(.98,.98,1.,.79), Color(.58,.68,1.,.41), Color(.33,.41,.69,.205), Color(.20,.24,.46,0.)])
 	var tex := GradientTexture2D.new()
 	tex.width = 128
 	tex.height = 128

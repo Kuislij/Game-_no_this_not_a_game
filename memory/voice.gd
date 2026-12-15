@@ -13,7 +13,7 @@ var left := 0.0
 var queue: Array[String] = []
 var voice := AudioStreamPlayer.new()
 const Chimes := preload("res://scripts/music.gd")
-var foley := {"photo":Chimes._foley(true),"start":Chimes._chime([69,74,78],.15)}
+var foley := {"focus":Chimes._foley(false),"photo":Chimes._foley(true),"start":Chimes._chime([69,74,78],.15)}
 var music := AudioStreamPlayer.new()
 var finale := false
 var fx: Array[AudioStreamPlayer] = []
@@ -69,6 +69,32 @@ func toggle():
 	muted = not muted
 	AudioServer.set_bus_mute(0,muted)
 
+func recording(id:String, directory:="") -> AudioStream:
+	if not CUES.has(id): return null
+	# Read only the six named tracks, next to the executable or in the PCK.
+	if directory.is_empty() and not OS.has_feature("editor"):
+		directory=OS.get_executable_path().get_base_dir().path_join("audio/voice/ru")
+	if not directory.is_empty():
+		for ext in [".ogg",".wav"]:
+			var file:String=directory.path_join(id+ext)
+			if not FileAccess.file_exists(file): continue
+			var stream:AudioStream
+			if ext==".ogg":
+				stream=AudioStreamOggVorbis.load_from_file(file)
+			else:
+				stream=AudioStreamWAV.load_from_file(file)
+			if stream:
+				if stream is AudioStreamOggVorbis: stream.loop=false
+				if stream is AudioStreamWAV: stream.loop_mode=AudioStreamWAV.LOOP_DISABLED
+				return stream
+			push_warning("Невозможно прочитать запись "+file)
+	var path:String="res://audio/voice/ru/"+id+".ogg"
+	if ResourceLoader.exists(path):
+		var embedded:AudioStreamOggVorbis=load(path)
+		embedded.loop=false
+		return embedded
+	return null
+
 func tick(dt: float):
 	left = maxf(left-dt,0)
 	if left<=0 and not voice.playing:
@@ -77,9 +103,10 @@ func tick(dt: float):
 			var id: String = queue.pop_front()
 			subtitle = CUES[id][1]
 			left = CUES[id][2]
-			var path: String = "res://audio/voice/ru/"+id+".ogg"
-			if ResourceLoader.exists(path):
-				voice.stream = load(path)
+			var stream:=recording(id)
+			if stream:
+				voice.stream=stream
+				left=maxf(left,stream.get_length()+.34)
 				voice.play()
 	if DisplayServer.get_name()=="headless":
 		return

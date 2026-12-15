@@ -17,6 +17,7 @@ class Route:
 	var delay: float
 	var duration: float
 	var action: int
+	var boot_shadows: Array[MeshInstance3D] = []
 
 var roster: Array[Route] = []
 var wardrobe := {}
@@ -73,7 +74,7 @@ func _shadow_material() -> void:
 	contact.size = Vector2.ONE
 	contact.material = mat
 
-func _shadow(parent:Node3D, size:float, y := .016) -> void:
+func _shadow(parent:Node3D, size:float, y := .016) -> MeshInstance3D:
 	var shadow := MeshInstance3D.new()
 	shadow.mesh = contact
 	shadow.scale = Vector3(1.44,.05,1.06)*size
@@ -81,6 +82,7 @@ func _shadow(parent:Node3D, size:float, y := .016) -> void:
 	shadow.position = Vector3(.055*size,y,.067*size)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(shadow)
+	return shadow
 
 func _actor(team:int,id:int,start:Vector2,end:Vector2,face:float,delay:float,length:float,pose:int) -> void:
 	var path := Route.new()
@@ -94,7 +96,9 @@ func _actor(team:int,id:int,start:Vector2,end:Vector2,face:float,delay:float,len
 	path.delay = delay
 	path.duration = length
 	path.action = pose
-	_shadow(path.player,1.16)
+	_shadow(path.player,1.08)
+	for i in 2:
+		path.boot_shadows.append(_shadow(path.player,.45,.014))
 	roster.append(path)
 	if id > 0:
 		var bib := Label3D.new()
@@ -150,6 +154,13 @@ func tick(clock:float, elapsed:float) -> void:
 		if who.kit == Kit.OFFICIAL:
 			amount = smoothstep(1.91,2.34,elapsed)*(1.-smoothstep(2.86,3.47,elapsed))
 		who.pose(clock,len*eased,speed,path.action,amount)
+		for i in 2:
+			var ankle := who.legs[3*i+2].position
+			var weight := 1.-smoothstep(.082,.29,ankle.y)
+			var card := path.boot_shadows[i]
+			card.position = Vector3(ankle.x,.015,ankle.z-.051)
+			card.rotation.y = who.legs[3*i+2].rotation.y
+			card.scale = Vector3(.279,.02,.56)*maxf(.04,weight)
 	# Свободный мяч докатывается после остановки игры.
 	var roll := clampf((elapsed-.88)/6.7,0.,1.)
 	var s := 1.-(1.-roll)*(1.-roll)

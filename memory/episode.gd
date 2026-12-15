@@ -33,6 +33,7 @@ var step := 0
 var sensitive := 0.0024
 var aim := Vector2.ZERO
 var finder := false
+var zoom:=.78
 var saving := false
 var hinted := false
 var goal := Vector3.ZERO
@@ -41,6 +42,8 @@ var near := false
 var last := Transform3D.IDENTITY
 var last_fl := 58.0
 var inspected := 0
+var print_status:=""
+var print_dir:=""
 var controls := Vector2.ZERO
 var test_inputs := false
 
@@ -115,6 +118,8 @@ func menu():
 	step = 0
 	player.reach = 1.54
 	inspected = 0
+	print_status=""
+	print_dir=""
 	park.get_node("Winter").flakes.speed_scale = 1
 	hinted = false
 	total = 0
@@ -147,6 +152,7 @@ func _enter(next: String):
 	phase = next
 	t = 0
 	finder = false
+	zoom=.78
 	aim = Vector2.ZERO
 	near = false
 	jump_ok = false
@@ -380,7 +386,7 @@ func _look(origin: Vector3,at: Vector3,fov: float,blend := 1.0):
 
 func _frame(dt):
 	match phase:
-		"menu": _look(Vector3(-.84+sin(t*.19)*.12,.88,2.38),Vector3(-.65,.85,0.),43)
+		"menu": _look(Vector3(-.077+sin(t*.21)*.065,.82,2.53),Vector3(-.614,.84,0.),42)
 		"iron":
 			var u := smoothstep(1.7,5.6,t)
 			_look(park.lens+Vector3(0.082,0.071,0.33).lerp(Vector3(0.58,0.31,2.48),u),park.lens.lerp(Vector3(0,0.8,0),u),42)
@@ -431,7 +437,7 @@ func _frame(dt):
 					fov=lerpf(55.,49.,smoothstep(9.8,15.,t))
 			if phase=="show":
 				eye += Vector3(0.16,0.12,0.4)*(1-smoothstep(0,3.9,t))
-			_look(eye,target,lerpf(cine.fov, fov*(0.78 if finder else 1.0),1-exp(-dt*12)) if phase in PHOTO else fov)
+			_look(eye,target,lerpf(cine.fov, fov*(zoom if finder else 1.0),1-exp(-dt*12)) if phase in PHOTO else fov)
 			cine.rotate_y(aim.x)
 			cine.rotate_object_local(Vector3.RIGHT,aim.y)
 		"dawn","end":
@@ -465,6 +471,25 @@ func panel(id: String):
 	hud.buttons.clear()
 	_cursor()
 
+func _save_photos(root_path:=""):
+	if shots.size()!=2 or not shots[0] or not shots[1]:return
+	if not print_dir.is_empty():
+		OS.shell_open(print_dir)
+		return
+	if root_path.is_empty():root_path=OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	if root_path.is_empty():root_path=OS.get_user_data_dir()
+	var destination:=root_path.path_join("Murshrut").path_join(str(Time.get_unix_time_from_system()).replace(".","-"))
+	if DirAccess.make_dir_recursive_absolute(destination)!=OK:
+		print_status="Не удалось создать папку"
+		return
+	for i in 2:
+		var photo:Image=shots[i].get_image()
+		if photo.save_png(destination.path_join(["01-Opera.png","02-Arena.png"][i]))!=OK:
+			print_status="Не удалось записать снимок"
+			return
+	print_status="Сохранено в «Изображения / Murshrut»"
+	print_dir=destination
+
 func act(id: String):
 	match id:
 		"start": start()
@@ -473,6 +498,7 @@ func act(id: String):
 		"back": panel("")
 		"album": panel("album")
 		"switch": inspected = 1-inspected
+		"save": _save_photos()
 		"less": sensitive = maxf(0.00055,sensitive-0.0004)
 		"more": sensitive = minf(0.006,sensitive+0.0004)
 		"down": player.shake = maxf(0,player.shake-0.1)
@@ -496,6 +522,8 @@ func key(k: int):
 			panel("")
 		elif k==KEY_Q and overlay=="pause":
 			menu()
+		elif overlay=="album" and k==KEY_S:
+			_save_photos()
 		elif overlay=="album" and k in [KEY_RIGHT,KEY_LEFT,KEY_ENTER]:
 			act("switch")
 		return
@@ -538,7 +566,7 @@ func _input(e):
 			player.yaw -= d.x
 			player.pitch = clampf(player.pitch-d.y,-1.05,0.54)
 		elif phase in PHOTO:
-			aim -= d*(0.37 if finder else 0.65)
+			aim -= d*(.47*zoom if finder else .65)
 			aim = aim.clamp(Vector2(-1.3,-0.65),Vector2(1.3,0.76))
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_LEFT:
@@ -546,5 +574,12 @@ func _input(e):
 				act(hud.hit(e.position))
 			elif phase in PHOTO:
 				_capture()
-		elif e.button_index==MOUSE_BUTTON_RIGHT and phase in PHOTO and overlay=="":
-			finder = not finder
+		elif phase in PHOTO and overlay=="":
+			if e.button_index==MOUSE_BUTTON_RIGHT:
+				finder = not finder
+				sound.cue("focus",-9.)
+			elif finder and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+				zoom=clampf(zoom*(.897 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.115),.30,1.08)
+			elif e.button_index==MOUSE_BUTTON_MIDDLE:
+				zoom=.78
+				aim=Vector2.ZERO

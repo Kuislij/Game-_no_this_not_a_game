@@ -180,7 +180,10 @@ func _finder():
 				var q:=Vector2(640+x*36,360+y*23)
 				draw_polyline(PackedVector2Array([q-Vector2(9*x,0),q,q-Vector2(0,9*y)]),Color(PAPER,z*.72),1.3,true)
 	if g.finder or g.t>1.3:
-		_hint("ЛКМ","Снять" if float_time<4 else "Снять    ·    ПКМ   Опустить",true) if g.finder else _hint("ПКМ","Видоискатель",true)
+		if g.finder:
+			_hint("ЛКМ","Снять    ·    Колесо   Зум" if float_time<4 else "Снять    ·    ПКМ   Опустить",true)
+		else:
+			_hint("ПКМ","Видоискатель",true)
 
 func _hint(key:String,label:String,right:=false):
 	var text := (key+"    " if key else "")+label
@@ -285,7 +288,13 @@ func _panel():
 			btn("sound","Звук выключен" if g.sound.muted else "Звук включён",Rect2(105,348,425,48))
 			btn("back","Продолжить",Rect2(105,439,425,48),true)
 			btn("menu","В меню",Rect2(105,498,425,48))
-			line("Tab    Блокнот       M    Звук       F11    На весь экран",105,602,15)
+			line("M    Звук       F11    На весь экран       Esc    Назад",105,602,15)
+			draw_rect(Rect2(635,70,578,580),GLASS)
+			line("Управление",675,148,48,PAPER,-1,false,typeface)
+			var rows:=[["W A S D","Идти"],["Мышь","Осмотреться"],["Shift","Бежать"],["Пробел","Прыгнуть к метке"],["E","Коснуться"],["F","Мяукнуть"],["ПКМ","Поднять фотоаппарат"],["ЛКМ","Снять"],["Tab","Открыть блокнот"]]
+			for i in rows.size():
+				line(rows[i][0],676,214+i*49,17,GOLD)
+				line(rows[i][1],820,214+i*49,18)
 		"notes":
 			draw_rect(Rect2(38,181,1204,358),GLASS)
 			line("Блокнот",62,249,50,PAPER,-1,false,SERIF)
@@ -298,6 +307,9 @@ func _panel():
 			draw_rect(FULL,Color("0d171cf8"))
 			if g.shots[g.inspected]:
 				draw_texture_rect(g.shots[g.inspected],Rect2(132,41,1016,571.5),false)
-			btn("switch","Следующий снимок",Rect2(640,642,245,48),true)
-			btn("back","Вернуться",Rect2(895,642,245,48))
+			btn("save","Сохранить оба" if g.print_dir.is_empty() else "Открыть папку",Rect2(501,642,213,48))
+			btn("switch","Другой снимок",Rect2(728,642,217,48),true)
+			if g.print_status!="":
+				line(g.print_status,133,702,14,GOLD)
+			btn("back","Вернуться",Rect2(955,642,192,48))
 			line(INFO[1+g.inspected][1],131,677,36,PAPER,-1,false,SERIF)

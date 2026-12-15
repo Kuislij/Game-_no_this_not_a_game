@@ -28,6 +28,7 @@ var _bow_poses: Array[Transform3D] = []
 var _dust: Node3D
 var _snow: Node3D
 var _baton: Node3D
+var _whiskers: MeshInstance3D
 
 func build() -> void:
 	setup()
@@ -42,10 +43,23 @@ func build() -> void:
 	flush()
 	_company()
 	_motes()
+	_closeup()
 	tick(0.0)
+
+func _closeup() -> void:
+	var hair := ShaderMaterial.new()
+	hair.shader = preload("res://memory/opera/whiskers.gdshader")
+	hair.render_priority = 12
+	var mat := QuadMesh.new()
+	mat.size = Vector2(2,2)
+	_whiskers = surface_node(mat,hair,eye)
+	_whiskers.extra_cull_margin = 42
+	_whiskers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cloth.append(hair)
 
 func tick(dt: float) -> void:
 	age += dt
+	_whiskers.visible = age>0.08 and age<3.8
 	for fabric in _cloth:
 		fabric.set_shader_parameter("show_time",age)
 	for i in _cast.size():
@@ -319,6 +333,9 @@ func _auditorium() -> void:
 		ball(Vector3((i-6)*0.334,-1.01,-0.887),Vector3(0.134,0.134,0.073),FIRE,LIT)
 	box(Vector3(0,-0.59,-0.72),Vector3(4.61,0.11,0.29),SEAT,VELVET)
 	line(Vector3(-2.31,-0.56,-0.72),Vector3(2.31,-0.56,-0.72),0.091,WINE,VELVET)
+	line(Vector3(-2.31,-0.536,-0.824),Vector3(2.31,-0.536,-0.824),0.005,GOLD)
+	for j in 59:
+		ball(Vector3((j-29)*0.077,-0.536,-0.84),Vector3(0.009,0.008,0.009),GOLD,METAL)
 	line(Vector3(-2.31,-0.598,-0.63),Vector3(2.31,-0.598,-0.63),0.009,GOLD)
 	for s in [-1,1]:
 		box(Vector3(2.04*s,-1.56,1.57),Vector3(0.44,2.24,4.06),SHELL)
@@ -367,25 +384,66 @@ func _motes() -> void:
 	flush(_snow)
 
 func _chandelier() -> void:
-	var p := Vector3(0,9.91,5.23)
-	column(p+Vector3.UP*1.14,0.17,2.66,GOLD,METAL)
-	ball(p,Vector3(2.59,0.68,2.59),LIGHT,LIT)
-	_aura(p+Vector3.BACK*1.21,Vector2(7.6,7.6),Color(1.0,0.69,0.33,0.46))
-	for row in 4:
-		var radius := 1.51-row*0.345
-		var y := 0.26-row*0.31
-		var count := 88-row*18
-		ellipse(p+Vector3.UP*y,radius,radius,0.071,0.078,GOLD,METAL,0,TAU,count)
-		ellipse(p+Vector3.UP*(y-0.18),radius-0.09,radius-0.09,0.045,0.048,BRASS,METAL,0,TAU,count)
+	# Two nested crystal bowls. Strands wrap a scalloped armature, then
+	# gather into the pendant, following the profile of the house chandelier.
+	const DARK_GILT := Color("754a29")
+	var p := Vector3(0,10.063,5.23)
+	var jewel := PrismMesh.new()
+	jewel.left_to_right = 0.5
+	jewel.size = Vector3.ONE
+	_mesh["crystal"] = jewel
+	var amber := ShaderMaterial.new()
+	amber.shader = preload("res://memory/opera/crystal.gdshader")
+	_surfaces[CRYSTAL] = amber
+	column(p+Vector3.UP*1.14,0.127,2.66,DARK_GILT,METAL)
+	for i in 3:
+		column(p+Vector3.UP*(0.6+i*0.15),0.498-i*0.109,0.093,DARK_GILT,METAL)
+	_aura(p+Vector3.BACK*1.47,Vector2(7.6,7.6),Color(1.0,0.69,0.33,0.42))
+	for i in 96:
+		var b := Basis(Vector3.UP,TAU*i/96.)
+		var edge := p+b.z*1.58
+		if i%6==0:
+			line(edge,p+Vector3.UP*1.4,0.014,DARK_GILT)
+			column(edge-Vector3.UP*0.185,0.061,0.348,DARK_GILT,METAL)
+			column(edge-Vector3.UP*0.348,0.104,0.051,DARK_GILT,METAL)
+			ball(edge-Vector3.UP*0.369,Vector3(0.095,0.064,0.095),Color.WHITE,LIT)
+			ball(edge,Vector3.ONE*0.067,GOLD,LIT)
+		else:
+			box(edge,Vector3(0.055,0.035,0.056),GOLD,LIT,b)
+		for j in 4:
+			var f := j*0.243
+			place("crystal",p+b.z*(0.57-f*0.265)+Vector3.UP*(0.15+f*0.67),
+				Vector3(0.027,0.18,0.043),Color("eac199"),CRYSTAL,b*Basis(Vector3.RIGHT,-0.293))
+	for row in 2:
+		var origin := p-Vector3.UP*(0.083+row*0.857)
+		var radius := 1.56 if row==0 else 0.71
+		var span := 0.926 if row==0 else 0.361
+		var count := 132 if row==0 else 62
+		var depth := 15 if row==0 else 7
+		ellipse(origin+Vector3.UP*0.08,radius,radius,0.068,0.122,DARK_GILT,METAL,0,TAU,count)
+		ellipse(origin+Vector3.UP*0.017,radius,radius,0.047,0.031,GOLD,METAL,0,TAU,count)
 		for i in count:
 			var b := Basis(Vector3.UP,TAU*i/count)
-			var loc := p+b.z*(radius-0.061)+Vector3.UP*(y-0.14)
-			var dia := 0.085+rng.randf()*0.03
-			var hue := [Color("ffeabb"),Color("ffffff"),Color("ffcb83"),Color("ffe1af")][rng.randi()%4] as Color
-			ball(loc,Vector3(dia,0.254,dia),hue,LIT,b)
-			ball(loc-Vector3.UP*0.186,Vector3(dia,0.118,dia),hue,LIT,b)
-			if row==0 and i%8==0:
-				line(loc,p+Vector3.UP*1.83,0.019,GOLD)
+			var envelope := 0.977+0.023*cos(TAU*11*i/count)
+			var last := b.z*(radius*envelope)
+			for j in depth:
+				var phase := (j+1)*1.23/depth
+				var next := b.z*(cos(phase)*radius*envelope)-Vector3.UP*(span*sin(phase))
+				var stroke := next-last
+				var angle := atan2(-stroke.dot(b.z),-stroke.y)
+				var tint := Color("fbd7aa").lerp(Color("ac7354"),rng.randf()*0.93)
+				if rng.randf()<0.061:
+					tint = Color("fff7e2")
+				var width := cos(phase)*radius*TAU/count*0.944
+				place("crystal",origin+0.5*(last+next),Vector3(width,stroke.length()*0.956,0.053),tint,CRYSTAL,
+					b*Basis(Vector3.RIGHT,angle)*Basis(Vector3.UP,PI*0.5*(1 if i%2 else -1)))
+				last = next
+			if i%6==0:
+				line(origin+last,origin+Vector3.UP*0.026,0.004,DARK_GILT)
+	var finial := p-Vector3.UP*1.267
+	column(finial,0.487,0.071,DARK_GILT,METAL)
+	column(finial-Vector3.UP*0.036,0.441,0.042,GOLD,METAL)
+	ball(finial-Vector3.UP*0.08,Vector3(0.146,0.117,0.146),DARK_GILT,METAL)
 	column(CENTRE+Vector3.UP*12.23,5.4,0.24,LIGHT_STONE)
 	ellipse(CENTRE+Vector3.UP*12.08,2.41,2.41,0.29,0.19,GOLD,METAL)
 	ellipse(CENTRE+Vector3.UP*12.03,1.97,1.97,0.09,0.13,LIGHT,LIT)

@@ -6,6 +6,7 @@ const RT := Vector3.RIGHT
 const BK := Vector3.BACK
 var rand := RandomNumberGenerator.new()
 var bark := StandardMaterial3D.new()
+var plank:=ShaderMaterial.new()
 var bulb := StandardMaterial3D.new()
 var iron: ShaderMaterial
 var brass: ShaderMaterial
@@ -14,6 +15,8 @@ var shade := StandardMaterial3D.new()
 
 func build(park):
 	rand.seed=66352
+	plank.shader=preload("res://memory/winter/wood.gdshader")
+	plank.set_shader_parameter("grain_map",preload("res://memory/winter/bark_brown_02_Diffuse.jpg"))
 	iron=park.figures.patina
 	brass=park.figures.gold
 	bark.albedo_texture = preload("res://memory/winter/bark_brown_02_Diffuse.jpg")
@@ -146,14 +149,17 @@ func bench(park,p:Vector3,side:float):
 	occlusion(p,Vector2(1.2,2.35))
 	for i in 5:
 		var wood = park.box(self,p+Vector3(i*.11-.22,.423,0),Vector3(.104,.048,1.95),Color("653b2b"))
-		wood.material_override.roughness=.69
+		wood.material_override=plank
 		if i<4:
-			park.box(self,p+Vector3((.264+.015*i)*side,.529+.115*i,0),Vector3(.044,.094,1.95),Color("663f33"))
+			park.box(self,p+Vector3((.264+.015*i)*side,.529+.115*i,0),Vector3(.044,.094,1.95),Color("663f33")).material_override=plank
 	park.box(self,p+UP*.455,Vector3(.54,.022,1.95),Color.WHITE).material_override=snow
 	park.box(self,p+Vector3(.31*side,.933,0),Vector3(.072,.022,1.95),Color.WHITE).material_override=snow
 	var w := Wire.new()
 	for z in [-.79,.79]:
 		w.sweep([Vector3(-.257,0,z),Vector3(-.192,.174,z),Vector3(-.27,.383,z),Vector3(0,.393,z),Vector3(.224,.399,z),Vector3(.214,.193,z),Vector3(.27,0,z)],.017)
+		for i in 4:
+			var stud:=Vector3((.239+.015*i)*side,.529+.115*i,z)
+			w.rod(stud,stud-RT*.008*side,.009,.007)
 		w.rod(Vector3(.21*side,.32,z),Vector3(.337*side,.915,z),.015)
 		w.ring(Vector3(0,.23,z),RT*.135,UP*.135,.011)
 		w.sweep([Vector3(-.22*side,.448,z),Vector3(-.295*side,.56,z),Vector3(-.27*side,.628,z),Vector3(.13*side,.626,z),Vector3(.25*side,.539,z)],.016)

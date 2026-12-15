@@ -7,6 +7,8 @@ varying vec4 person;
 varying vec4 gestures;
 varying vec3 coat;
 varying vec3 skin;
+varying vec3 ambient;
+varying float haze;
 
 void vertex() {
 	// Цилиндрические спрайты сохраняют ширину фигур в углах чаши.
@@ -35,7 +37,14 @@ void vertex() {
 	vec3 ink = vec3(.115,.13,.155);
 	vec3 orange = vec3(.95,.34,.075);
 	vec3 top = hue>.915 ? vec3(.91,.889,.85) : hue>.54 ? orange : hue>.42 ? vec3(.44,.16,.075) : hue>.31 ? vec3(.24,.265,.29) : ink;
-	float lit = .48 + .34*fract(17.23*look) + .09*wave;
+	float lit = .41 + .326*fract(17.23*look) + .132*wave;
+	vec3 loc = MODEL_MATRIX[3].xyz;
+	float pool = .5+.5*cos(.245*loc.x+.153*loc.z-.041*loc.y);
+	lit *= .82 + pool*.18;
+	vec3 night = vec3(.034,.046,.069);
+	float just_rose = smoothstep(-1.,1.,pulse);
+	ambient = mix(night,vec3(.115,.058,.031), just_rose*pool*.81);
+	haze = smoothstep(31.,156.,distance(INV_VIEW_MATRIX[3].xyz,loc));
 	coat = lit * top;
 	skin = lit * mix(vec3(.54,.36,.25), vec3(.985,.81,.65), fract(look*6.28));
 }
@@ -54,7 +63,7 @@ void fragment() {
 	float scarf = gestures.w;
 	vec3 tint = vec3(0.);
 	vec3 deep = vec3(.044,.045,.055);
-	vec3 orange = vec3(.78,.32,.073);
+	vec3 orange = vec3(.658,.247,.065);
 	vec3 dark = vec3(.091,.10,.118);
 	bool fill = false;
 	float w = .158+.039*person.y;
@@ -94,11 +103,11 @@ void fragment() {
 	}
 	if (scarf>.5 && x<.445 && abs(p.y-(1.73+.16*lift+.17*gestures.y*p.x)-.24*(x*x-.1)) < .046){
 		tint = x<.269 || x>.36 && x<.39 ? orange*.82 : dark;
-		if (x<.175 && fract(x*35.)>.48) tint = vec3(.79,.68,.49);
+		if (x<.175 && fract(x*35.)>.48) tint = vec3(.616,.511,.372);
 		fill = true;
 	}
 	if (length(q-wrist)<.048) { tint = skin; fill = true; }
 	if (!fill) discard;
-	vec3 base = tint + vec3(.027,.036,.059) + vec3(person.w)*step(1.33,p.y);
+	vec3 base = mix(tint,coat,haze*.205)+ambient+vec3(person.w)*step(1.33,p.y);
 	ALBEDO = OUTPUT_IS_SRGB ? base : pow(max(base,vec3(0.)),vec3(2.2));
 }

@@ -19,16 +19,50 @@ const PANEL := Color("533e37")
 
 func build() -> void:
 	setup()
+	_evening()
 	_square()
 	_front()
+	flush()
 	_portal()
+	flush()
 	_wings()
 	_side_windows()
+	flush()
 	_walkway()
 	_fittings()
 	flush()
 	_avenue()
 	flush()
+
+func _evening() -> void:
+	var stone := ShaderMaterial.new()
+	stone.shader = preload("res://memory/opera/plaster.gdshader")
+	stone.set_shader_parameter("limestone",preload("res://memory/opera/white_plaster_02_diff_1k.jpg"))
+	stone.set_shader_parameter("pores",preload("res://memory/opera/white_plaster_02_nor_gl_1k.jpg"))
+	_surfaces[STONE] = stone
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://memory/opera/foyer.gdshader")
+	_surfaces[GLASS] = glass
+	var day = get_node_or_null("Winter")
+	if day == null:
+		return
+	day.env.background_color = Color("e4eef6")
+	day.env.ambient_light_color = Color("b2cbea")
+	day.env.ambient_light_energy = 0.397
+	day.env.fog_light_color = Color("e4eef6")
+	day.env.fog_depth_curve = 1.53
+	day.sun.rotation_degrees = Vector3(-24,58,0)
+	day.sun.light_energy = 0.308
+	day.sun.light_color = Color("ffddb5")
+	day.sun.shadow_opacity = 0.92
+	day.sun.directional_shadow_max_distance = 57.0
+	day.sun.directional_shadow_split_1 = 0.058
+	day.sun.directional_shadow_split_2 = 0.149
+	day.sun.directional_shadow_split_3 = 0.381
+	for light in day.get_children():
+		if light is DirectionalLight3D and light!=day.sun:
+			light.light_energy = 0.097
+			light.light_color = Color("cae5ff")
 
 func _square() -> void:
 	solid(Vector3(0,-0.25,0), Vector3(180,0.5,180))
@@ -127,9 +161,12 @@ func _poster(p: Vector3,w: float,idx: int,turn := 0.0) -> void:
 	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	paint.roughness = 0.79
 	paint.albedo_color = Color(0.94,0.92,0.88)
+	paint.emission_enabled = true
+	paint.emission_texture = POSTERS
+	paint.emission_energy_multiplier = 0.17 if w<2.8 else 0.094
 	var quad := surface_node(model,paint,_root.origin,_root.basis)
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box(Vector3(0,0,-0.028),Vector3(w+0.022,w*1.75+0.038,0.047),PANEL,PLAIN)
+	box(Vector3(0,0,-0.050),Vector3(w+0.022,w*1.75+0.038,0.038),PANEL,PLAIN)
 	for s in [-1,1]:
 		column(Vector3(0,s*0.874*w,-0.008),0.033,w+0.075,IRON,METAL,Basis(Vector3.BACK,PI/2))
 		if w>2.9:
@@ -160,20 +197,20 @@ func _portal() -> void:
 		var x := i*4.8
 		var base := Vector3(x,14.18,0)
 		# The vaulted loggia goes back three metres, with a second arched window.
-		for j in 52:
-			var dx := (j-25.5)*(4.8/52.0)
-			var bottom := sqrt(maxf(0.0,3.54-dx*dx))
-			var height := 2.19-bottom
-			box(base+Vector3(dx,bottom+height*0.5,-1.47),Vector3(0.094,height,2.94),CREAM)
+		_barrel_vault(base)
 		arch(base+Vector3(0,0,0.056),1.926,0.105,0.19,CHALK)
 		arch(base+Vector3(0,0,0.025),2.047,0.068,0.11,IVORY)
-		arch(base+Vector3(0,0,-0.61),1.927,0.12,1.22,IVORY)
+		for depth in [0.105,0.878,1.65,2.43]:
+			arch(base+Vector3(0,0,-depth),1.871,0.088,0.091,IVORY)
 		arch(base+Vector3(0,0,-2.61),1.424,0.182,0.26,CHALK)
 		column(base+Vector3(0,0,-2.72),2.77,0.106,GLASS_BLUE,GLASS,Basis(Vector3.RIGHT,PI/2))
 		for j in range(-2,3):
 			var dx := j*0.539
 			var h := sqrt(1.94-dx*dx)
-			box(base+Vector3(dx,h*0.5,-2.64),Vector3(0.07,h,0.051),PANEL)
+			box(base+Vector3(dx,h*0.5,-2.607),Vector3(0.076,h,0.066),PANEL)
+		box(base+Vector3(0,-0.032,-2.597),Vector3(2.94,0.093,0.111),PANEL)
+		box(base+Vector3(0,-0.295,-2.618),Vector3(3.12,0.43,0.188),CREAM)
+		box(base+Vector3(0,-0.47,-2.51),Vector3(3.27,0.072,0.118),CHALK)
 		for y in [6.36,9.94,12.7]:
 			var h := 2.79 if y<7 else 1.77
 			var center := Vector3(x,y,-2.68)
@@ -183,20 +220,26 @@ func _portal() -> void:
 				box(center+Vector3(k*0.69,0,0.12),Vector3(0.077,h,0.066),PANEL)
 			box(center+Vector3(0,h*0.18,0.13),Vector3(2.92,0.082,0.081),PANEL)
 		for y in [8.36,11.31]:
+			box(Vector3(x,y,-2.783),Vector3(2.77,0.891,0.131),CREAM)
 			frame(Vector3(x,y,-2.78),2.72,0.803,0.085,0.26,CHALK)
+			frame(Vector3(x,y,-2.69),2.46,0.611,0.054,0.082,IVORY)
 		for sign_x in [-1,1]:
 			box(Vector3(x+sign_x*1.937,9.64,-2.775),Vector3(0.46,9.6,0.42),CHALK)
-		bulb_at(Vector3(x,13.01,-1.452),Color("ffb860"),1.74,4.7)
+		bulb_at(Vector3(x,13.13,-1.45),Color("ffab51"),2.11,5.63)
+		bulb_at(Vector3(x,6.17,-1.54),Color("ffb960"),1.85,4.33)
 		if abs(i)<=1:
 			_poster(Vector3(x,8.556,-0.79),3.49,i+1)
 			line(Vector3(x-2.16,13.4,-0.79),Vector3(x+2.16,13.4,-0.79),0.038,IRON)
 			_door(Vector3(x,2.391,0.145))
+		flush()
 	for i in 6:
 		var x := (i-2.5)*4.8
 		_capital(Vector3(x,13.054,-0.53),1.19)
 		for y in [4.78,4.89,5.02]:
 			column(Vector3(x,y,-0.53),1.38-(y-4.78)*0.57,0.137,IVORY)
 		box(Vector3(x,4.73,-0.52),Vector3(1.47,0.153,1.56),CHALK)
+		bulb_at(Vector3(x,6.21,0.54),Color("ffdb9c"),1.29,4.9)
+		flush()
 	_poster(Vector3(-8.66,2.576,0.17),1.47,5)
 	_poster(Vector3(-10.52,2.576,0.17),1.469,4)
 	_poster(Vector3(8.10,2.576,0.17),1.46,3)
@@ -212,6 +255,7 @@ func _portal() -> void:
 		box(Vector3(0,y,0.491),Vector3(14.52,0.027,0.04),BRASS,METAL)
 
 func _door(p: Vector3) -> void:
+	bulb_at(p+Vector3(0,1.14,0.86),Color("ffd491"),1.07,2.86)
 	frame(p,2.71,3.19,0.22,0.36,CHALK)
 	box(p,Vector3(2.56,3.18,0.12),INK)
 	for s in [-1,1]:
@@ -223,10 +267,14 @@ func _door(p: Vector3) -> void:
 		column(a+Vector3(-s*0.36,-0.11,0.14),0.048,0.46,BRASS,METAL)
 	for i in 3:
 		box(p+Vector3(0,1.69+i*0.056,0),Vector3(3.12+0.12*i,0.069,0.36+i*0.071),IVORY)
+	box(p+Vector3(0,1.532,0.13),Vector3(1.42,0.047,0.22),LIGHT,LIT)
 
 func _wings() -> void:
 	for s in [-1,1]:
 		var x: float = 17.99*s
+		bulb_at(Vector3(x,5.77,1.33),Color("ffc165"),1.23,5.52)
+		box(Vector3(x,4.87,0.36),Vector3(0.67,0.143,0.31),IRON,METAL)
+		box(Vector3(x,4.95,0.39),Vector3(0.61,0.039,0.29),LIGHT,LIT)
 		box(Vector3(x,11.68,0.091),Vector3(7.50,13.94,0.219),CREAM)
 		for row in 18:
 			var y := 5.13+row*0.578
@@ -253,6 +301,7 @@ func _wings() -> void:
 			_plain_window(Vector3(x+i*1.89*s-0.925*s,2.96,0.115),1.43,1.47)
 		for i in 5:
 			box(Vector3(x,1.38+i*0.655,0.118),Vector3(7.83,0.019,0.06),Color("9d9a8d"))
+		flush()
 	for y in [1.32,4.32,4.51,4.64]:
 		box(Vector3(0,y,0.093),Vector3(44,0.073,0.223),CHALK)
 	# Dentils below the main cornice and the higher inset parapet.
@@ -444,6 +493,14 @@ func _fittings() -> void:
 	projection.reparent(_reflection,false)
 
 func _lamp(p: Vector3) -> void:
+	bulb_at(p+Vector3.UP*3.45,Color("ffd087"),0.84,5.74)
+	var haze := QuadMesh.new()
+	haze.size = Vector2(3.46,3.46)
+	var flare := ShaderMaterial.new()
+	flare.shader = preload("res://memory/opera/aura.gdshader")
+	flare.set_shader_parameter("tint",Color(1.0,0.732,0.36,0.56))
+	var glow := surface_node(haze,flare,p+Vector3(0,3.71,0.51))
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	column(p+Vector3.UP*1.736,0.098,3.46,IRON,METAL)
 	for y in [0.04,0.22,0.36,0.41]:
 		column(p+Vector3.UP*y,0.346-y*0.364,0.13,IRON,METAL)
@@ -530,6 +587,36 @@ func _poster_side(p: Vector3) -> void:
 	_poster(p+Vector3(-0.499,-0.887,0),0.626,4 if p.y>2.2 else 1,PI*0.5)
 	var height := p.y*0.5-0.14
 	for s in [-1,1]:
-		var anchor := Vector3(22.12,height,p.z+s*0.369)
+		var anchor := Vector3(22.146,height,p.z+s*0.369)
 		box(anchor,Vector3(0.173,height*2,0.075),IRON,METAL)
-		box(anchor-Vector3.UP*(height-0.139),Vector3(0.266,0.274,0.167),GRANITE,SLAB)
+		box(anchor-Vector3.UP*(height-0.139),Vector3(0.281,0.278,0.166),IRON,METAL)
+		for y in [0.087,0.209]:
+			box(anchor-Vector3.UP*(height-y),Vector3(0.311,0.031,0.183),BRASS,METAL)
+		box(anchor-Vector3.UP*(height-0.022),Vector3(0.342,0.045,0.222),GRANITE,SLAB)
+
+func _barrel_vault(base: Vector3) -> void:
+	# Continuous intrados and spandrel. Darken the return where it meets the
+	# recessed entrance wall to keep depth legible from across the square.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 42
+	for j in N:
+		var a := PI*j/N
+		var b := PI*(j+1)/N
+		var n0 := Vector3(cos(a),sin(a),0)
+		var n1 := Vector3(cos(b),sin(b),0)
+		var x := n0*1.882
+		var y := n1*1.882
+		for k in [0,1,2,0,2,3]:
+			var pos := [x,y,Vector3(y.x,2.19,0),Vector3(x.x,2.19,0)][k] as Vector3
+			surface.set_normal(Vector3.BACK)
+			surface.set_color(CREAM)
+			surface.add_vertex(pos)
+		for k in [0,1,2,0,2,3]:
+			var deep: bool = k==1 or k==2
+			surface.set_normal(-n0 if k<2 else -n1)
+			surface.set_color(CREAM.darkened(0.33 if deep else 0.08))
+			surface.add_vertex((x if k<2 else y)+Vector3.FORWARD*(2.94 if deep else 0.))
+	for s in [-1,1]:
+		box(base+Vector3(2.141*s,1.095,-1.47),Vector3(0.518,2.19,2.94),CREAM)
+	surface_node(surface.commit(),_surface(STONE),base)

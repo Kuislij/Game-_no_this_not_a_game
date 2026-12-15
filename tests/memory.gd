@@ -125,6 +125,8 @@ func begin():
 			"pan":
 				if t>2:
 					snap("12-score")
+				if t>7.04:
+					snap("12-pitch")
 			"dawn":
 				if t>9.0:
 					snap("13-dawn")
@@ -133,6 +135,12 @@ func begin():
 					fail("Missing prints or notes")
 					break
 				snap("14-end")
+				if screens and not seen.has("check-saves"):
+					seen["check-saves"]=true
+					game._save_photos(ProjectSettings.globalize_path(path))
+					for name in ["01-Opera.png","02-Arena.png"]:
+						if not FileAccess.file_exists(game.print_dir.path_join(name)):
+							fail("Could not save photo "+name)
 				if t>0.5:
 					game.key(KEY_ENTER)
 					game.key(KEY_RIGHT)
@@ -167,6 +175,7 @@ func snap(label: String):
 		seen[label]=true
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
+		if label=="00-menu":print("Rendered size ",picture.get_size())
 		if picture==null or picture.is_empty() or picture.save_png(path+label+".png")!=OK:
 			fail("No frame "+label)
 
