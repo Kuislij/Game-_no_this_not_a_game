@@ -33,9 +33,9 @@ func update(g):
 	var wintry:bool=g.sky!=null
 	match g.phase:
 		"menu":
-			soft=2.85
-			focus=Vector2(.69,.48)
-			vignette=.42
+			soft=1.85
+			focus=Vector2(.753,.455)
+			vignette=.39
 		"iron":
 			soft=2.4-1.6*smoothstep(1.7,4.6,t)
 			light=.64*exp(-absf(t-2.1)*4.)

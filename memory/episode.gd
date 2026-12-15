@@ -1,6 +1,7 @@
 extends Node3D
 ## Non-blocking direction. Only the current set is in the tree. Retain the park for the tracks.
 const Park := preload("res://memory/winter/park.gd")
+const Violin := preload("res://memory/winter/violin_touch.gd")
 const Winter := preload("res://memory/winter/day.gd")
 const Outside := preload("res://memory/opera/outside.gd")
 const Hall := preload("res://memory/opera/hall.gd")
@@ -22,6 +23,8 @@ var cine := Camera3D.new()
 var sound := preload("res://memory/voice.gd").new()
 var optics := preload("res://memory/lens.gd").new()
 var hud := preload("res://memory/hud.gd").new()
+const Portrait := preload("res://memory/title/portrait.gd")
+var portrait:Portrait
 var phase := ""
 var overlay := ""
 var t := 0.0
@@ -139,9 +142,10 @@ func _mount(scene):
 			sky.flakes.hide()
 	place.build()
 
-func menu():
+func _reset_episode():
 	_mount(park)
 	emerge.reset()
+	emerge.sparks.scale=Vector3.ONE
 	park.clear()
 	sound.reset()
 	sound.ambience = "wind"
@@ -161,11 +165,13 @@ func menu():
 	total = 0
 	player.spawn(Vector3(0.35,0,0.59),2.24)
 	player.visible = false
+
+func menu():
+	_reset_episode()
 	_enter("menu")
 
 func start():
-	menu()
-	player.visible = false
+	_reset_episode()
 	_enter("iron")
 
 func _cursor():
@@ -185,6 +191,10 @@ func _enter(next: String):
 	if active:
 		last = active.global_transform
 		last_fl = active.fov
+	if portrait and next!="menu":
+		remove_child(portrait)
+		portrait.queue_free()
+		portrait=null
 	phase = next
 	t = 0
 	finder = false
@@ -199,6 +209,12 @@ func _enter(next: String):
 	else:
 		cine.make_current()
 	match phase:
+		"menu":
+			hud.title.reset()
+			if not portrait:
+				portrait=Portrait.new()
+				add_child(portrait)
+				portrait.mount(cine)
 		"wake":
 			player.spawn(Vector3(-.32,0,.32),0)
 			player.hero.rotation.y=-PI/2
@@ -211,7 +227,6 @@ func _enter(next: String):
 			sound.say("iron_cat")
 		"bow":
 			action_from=player.position
-			contact=Park.VIOLIN+Vector3(-.18,0,.37)
 			sound.say("violin")
 		"wide":
 			player.visible=true
@@ -365,8 +380,11 @@ func _process(dt):
 				emerge.reset()
 				_enter("park")
 				return
-		"bow","eyes":
-			var violin:=phase=="bow"
+		"bow":
+			Violin.play(self,dt)
+			if before<Violin.NOTE and t>=Violin.NOTE:
+				sound.cue("violin")
+		"eyes":
 			var dest:=contact+Vector3(-.047,0,.34)
 			dest.y=.002
 			_direct(action_from.lerp(dest,smoothstep(.15,1.81,t)),dt)
@@ -376,11 +394,7 @@ func _process(dt):
 				player.face(contact+Vector3(-.047,0,0),1.-exp(-dt*10.))
 			if before<1.68 and t>=1.68:
 				player.gesture("touch",1.56)
-			if violin:
-				if before<2.11 and t>=2.11:
-					sound.cue("violin")
-				emerge.trail(contact+Vector3(0,.16,0),Park.VIOLIN+Vector3(-.16,1.32,.06),smoothstep(1.85,3.91,t),.14)
-			elif before<3.10 and t>=3.10:
+			if before<3.10 and t>=3.10:
 				player.gesture("sleep",1.2)
 		"park":
 			if before<7 and t>=7:
@@ -442,7 +456,7 @@ func _look(origin: Vector3,at: Vector3,fov: float,blend := 1.0):
 
 func _frame(dt):
 	match phase:
-		"menu": _look(Vector3(-.077+sin(t*.21)*.065,.82,2.53),Vector3(-.614,.84,0.),42)
+		"menu": portrait.frame(self,dt)
 		"iron":
 			var u := smoothstep(1.7,5.6,t)
 			_look(park.lens+Vector3(0.082,0.071,0.33).lerp(Vector3(0.58,0.31,2.48),u),park.lens.lerp(Vector3(0,0.8,0),u),42)
@@ -455,15 +469,14 @@ func _frame(dt):
 				var blend:=smoothstep(3.64,5.85,t)
 				cine.global_transform=cine.global_transform.interpolate_with(player.view.global_transform,blend)
 				cine.fov=lerpf(44.,58.,blend)
-		"bow","eyes":
-			var u:=smoothstep(2.,4.67,t)
-			if phase=="eyes": u=smoothstep(2.04,3.61,t)
+		"bow":
+			Violin.camera(self)
+		"eyes":
+			var u:=smoothstep(2.04,3.61,t)
 			var low:=contact+Vector3(.0,.09,.08)
-			var high:=goal+Vector3(-.06,1.27,.04)
-			if phase=="eyes": high=contact+Vector3(0,.135,.119)
+			var high:=contact+Vector3(0,.135,.119)
 			var from:=low+Vector3(.81,.22,.21)
-			var to:=high+Vector3(.57,.05,1.19)
-			if phase=="eyes": to=high+Vector3(.36,.03,-.112)
+			var to:=high+Vector3(.36,.03,-.112)
 			_look(from.lerp(to,u),low.lerp(high,u),lerpf(47.,39.,u),smoothstep(0,1.79,t))
 		"curtain":
 			var p:Vector3=player.position
@@ -564,6 +577,7 @@ func act(id: String):
 		"menu": menu()
 		"back": panel("")
 		"album": panel("album")
+		"controls": panel("controls")
 		"switch": inspected = 1-inspected
 		"save": _save_photos()
 		"less": sensitive = maxf(0.00055,sensitive-0.0004)
@@ -585,7 +599,7 @@ func key(k: int):
 		sound.toggle()
 		return
 	if overlay!="":
-		if k in [KEY_ESCAPE,KEY_TAB]:
+		if k in [KEY_ESCAPE,KEY_TAB] or (overlay=="controls" and k in [KEY_ENTER,KEY_SPACE,KEY_E]):
 			panel("")
 		elif k==KEY_Q and overlay=="pause":
 			menu()
@@ -596,7 +610,11 @@ func key(k: int):
 		return
 	if phase=="menu":
 		if k in [KEY_ENTER,KEY_SPACE,KEY_E]:
-			start()
+			act(hud.title.choice())
+		elif k in [KEY_DOWN,KEY_S,KEY_TAB]:
+			hud.title.step(1)
+		elif k in [KEY_UP,KEY_W]:
+			hud.title.step(-1)
 		return
 	if phase=="end":
 		if k==KEY_R:
@@ -630,7 +648,9 @@ func _input(e):
 		key(e.physical_keycode if e.physical_keycode else e.keycode)
 	elif e is InputEventMouseMotion and overlay=="":
 		var d: Vector2 = e.screen_relative*sensitive
-		if phase in ROAM:
+		if phase=="menu":
+			hud.title.hover(hud.hit(e.position))
+		elif phase in ROAM:
 			player.yaw -= d.x
 			player.pitch = clampf(player.pitch-d.y,-1.05,0.54)
 		elif phase in PHOTO:

@@ -84,15 +84,7 @@ func animate(phase:String, time:float):
 	figures.tail.rotation.z = 0.126*sin(time*4)*exp(-time*.8) if phase=="wake" else (.055*sin(time*2.7) if phase=="end" else 0.0)
 	var pivot := Vector3(.285,.690,0.) # Joint of the two iron bars at (378, 478).
 	figures.tail.position = pivot-pivot.rotated(Vector3.BACK,figures.tail.rotation.z)
-	var drop:=smoothstep(.37,2.13,time)*(1.-smoothstep(2.45,3.94,time)) if phase=="bow" else .0
-	figures.bow.position=Vector3(0,-1.177,.31)*drop
-	figures.bow.rotation.x=.037*drop+.023*sin(time*23)*drop*smoothstep(1.93,2.29,time)
-	if phase=="dawn" and time>6.36:
-		for i in photos.get_child_count():
-			var paper:=photos.get_child(i) as Node3D
-			var u:=smoothstep(6.36+i*.38,7.44+i*.38,time)
-			var photo:=paper.get_child(0) as MeshInstance3D
-			photo.material_override.set_shader_parameter("time_open",smoothstep(6.7+i*.52,10.38+i*.58,time))
-			paper.position.y=.0021+.09*(1.-u)
-			paper.rotation.z=(1.-u)*(.29 if i==0 else -.28)
-			paper.rotation.x=.095*sin(PI*u)*(-1 if i==0 else 1)
+	if phase!="bow":
+		figures.bow.transform=Transform3D.IDENTITY
+	if phase=="dawn" and time>=6.36:
+		preload("res://memory/winter/statuary/album.gd").expose(photos,time)

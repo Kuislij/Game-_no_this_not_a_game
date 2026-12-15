@@ -43,6 +43,8 @@ const SAMPLES:={
 var detail:=false
 var movie:=false
 var finale_movie:=false
+var highlights:=false
+var highlight_index:=0
 var running:=false
 var index:=0
 var trace:FileAccess
@@ -65,13 +67,15 @@ func play_take(game,which:String):
 	output=dir.path_join(which)+"/"
 	for a in args:
 		if a.begins_with("--frames="):output=dir.path_join(a.trim_prefix("--frames="))+"/"
-	if DirAccess.make_dir_recursive_absolute(output)!=OK:
-		push_error("Cannot open "+output)
-		get_tree().quit(1)
-		return
 	captures=not "--skip-frames" in args
 	movie=captures and "--motion" in args
 	finale_movie=captures and "--finale-motion" in args
+	highlights=captures and which=="winter" and "--highlights" in args
+	var folder:=output+"highlights/" if highlights else output
+	if DirAccess.make_dir_recursive_absolute(folder)!=OK:
+		push_error("Cannot open "+folder)
+		get_tree().quit(1)
+		return
 	trace=FileAccess.open(output+"timeline.txt",FileAccess.WRITE)
 	if not trace:
 		get_tree().quit(1)
@@ -114,7 +118,14 @@ func play_take(game,which:String):
 			if g.shots.size()!=1:failures+=1
 		"winter":
 			# Whole story from the menu, without a direct scene entry.
-			await pause_for(1.48)
+			if highlights:
+				await pause_for(3.)
+				tap(KEY_DOWN)
+				await pause_for(1.5)
+				tap(KEY_UP)
+				await pause_for(1.5)
+			else:
+				await pause_for(1.48)
 			await dawn_start()
 			await exterior(false,false)
 			if not failures:
@@ -122,7 +133,7 @@ func play_take(game,which:String):
 				await shutter("still")
 				await second_walk()
 				if not failures:await stadium(false)
-				if not failures:await until("end",.56,24.)
+				if not failures:await until("end",1.8 if highlights else .56,24.)
 				if g.shots.size()!=2 or g.park.photos.get_child_count()!=2:failures+=1
 		"duet":
 			g._enter("show")
@@ -152,6 +163,7 @@ func play_take(game,which:String):
 		if times.size()<8:continue
 		times.sort()
 		note(["Timing",name,times.size(),snappedf(times[times.size()/2]*.001,.001),snappedf(times[int(times.size()*.95)]*.001,.001),snappedf(times.reduce(func(a,b):return a+b)*.001/times.size(),.001)])
+	if highlights:note(["Highlights","frames",highlight_index])
 	note(["Finished",which,"failures",failures,"frames",index,"photos",g.shots.size()])
 	trace.close()
 	g.sound.reset()
@@ -198,7 +210,11 @@ func _process(dt):
 func _drawn():
 	if not running:return
 	var film:bool=movie or (finale_movie and g.phase=="dawn")
-	if captures and (film or copy_frame):
+	# Record at --fixed-fps 30. Give the selected cuts a gapless sequence of their own.
+	var highlight:bool=highlights and (g.phase in ["menu","bow"]
+		or (g.phase=="dawn" and g.t+.0001>=4.6)
+		or (g.phase=="end" and g.t+.0001<1.8))
+	if captures and (film or copy_frame or highlight):
 		var pic:=get_viewport().get_texture().get_image()
 		if pic==null or pic.is_empty():
 			failures+=1
@@ -209,6 +225,11 @@ func _drawn():
 				var board:Image=g.place.screen.monitor.get_texture().get_image()
 				if board==null or board.is_empty() or board.save_png(output+marks.keys().back()+"-board.png")!=OK:failures+=1
 			if film and pic.save_jpg(output+"%05d.jpg"%index,.99)!=OK:failures+=1
+			if highlight:
+				if pic.save_jpg(output+"highlights/%05d.jpg"%highlight_index,.99)==OK:
+					highlight_index+=1
+				else:
+					failures+=1
 	index+=1
 
 func tap(key:Key):

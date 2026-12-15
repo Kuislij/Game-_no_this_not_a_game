@@ -13,7 +13,8 @@ const INFO := [
 ]
 var g
 var buttons := {}
-var shade := GradientTexture2D.new()
+const CONTROLS := [["W A S D","Идти"],["Мышь","Осмотреться"],["Shift","Бежать"],["Пробел","Прыгнуть к метке"],["E","Коснуться"],["F","Мяукнуть"],["ПКМ","Поднять фотоаппарат"],["ЛКМ","Снять"],["Tab","Открыть блокнот"]]
+var title := preload("res://memory/title/marquee.gd").new()
 
 var glass := preload("res://memory/caption.gd").new()
 var base := GradientTexture2D.new()
@@ -29,11 +30,10 @@ var card_active := false
 
 func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for tex in [shade,base]:
-		tex.gradient = Gradient.new()
-		tex.width=512
-		tex.gradient.colors=PackedColorArray([Color("081522ed"),Color("112330bd"),Color("10202e00")])
-		tex.gradient.offsets=PackedFloat32Array([0.0,.4,1.0])
+	base.gradient = Gradient.new()
+	base.width=512
+	base.gradient.colors=PackedColorArray([Color("081522ed"),Color("112330bd"),Color("10202e00")])
+	base.gradient.offsets=PackedFloat32Array([0.0,.4,1.0])
 	base.fill_from=Vector2(0,1)
 	base.fill_to=Vector2.ZERO
 	typeface.base_font=SERIF
@@ -41,6 +41,7 @@ func _ready():
 	add_child(glass)
 
 func tick(dt:float):
+	if g.phase=="menu":title.tick(dt)
 	var turn := angle_difference(prev_yaw,g.player.yaw+g.aim.x)
 	drift=lerpf(drift,clampf(turn/maxf(dt,.001),-2,2),1.-exp(-dt*5.))
 	prev_yaw=g.player.yaw+g.aim.x
@@ -85,7 +86,7 @@ func _draw():
 	if not g or g.saving: return
 	if g.overlay=="":
 		match g.phase:
-			"menu": _menu()
+			"menu": title.draw(self,g,false)
 			"end":
 				draw_texture_rect(base,Rect2(0,501,1280,219),false)
 				draw_set_transform(Vector2(1280,162),PI)
@@ -111,32 +112,6 @@ func _draw():
 		_panel()
 	if DisplayServer.get_name()!="headless" and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW if hit(get_local_mouse_position())=="" else Input.CURSOR_POINTING_HAND)
-
-func _menu():
-	draw_texture_rect(shade,Rect2(0,0,851,720),false)
-	if g.revision!="dev":
-		line(g.revision,30,694,12,Color(PAPER,.68))
-	draw_set_transform((cursor*4.+Vector2(0,9.*exp(-g.t*3.))).round(),0.)
-	var x:=94.
-	line("Д О Н Е Ц К    ·    З И М А",x,144,13,GOLD)
-	line("Муршрут",x-8,260,116,PAPER,-1,false,typeface)
-	line("Два кадра до рассвета",x,316,37,Color("f7e8d2"),-1,false,SERIF)
-	for i in 2:
-		var id:String=["start","exit"][i]
-		var y:=454.+61.*i
-		buttons[id]=Rect2(x-8,y-35,260,51)
-		var h:float=selected.get(id,0.)
-		var s:float=1. if i==0 and selected.get("exit",0.)<.1 else h
-		var col:=Color("d4dde2").lerp(GOLD,s)
-		var w:=roundf(20.+24.*s)
-		draw_line(Vector2(x,y-7),Vector2(x+w,y-7),col,1.4,true)
-		if s>.01:
-			for sign_ in [-1,1]:
-				draw_line(Vector2(x+w-6,y-7+sign_*4),Vector2(x+w,y-7),Color(col,s),1.6,true)
-		line(["Начать","Выйти"][i],x+13+w,y,22,col)
-	line("Enter   Начать игру",x,647,14,Color("dbe4ecd9"))
-	line("F11   На весь экран",x+170,647,14,Color("dbe4ecd9"))
-	draw_set_transform(Vector2.ZERO)
 
 func _subtitle():
 	var s:String=g.sound.subtitle
@@ -277,6 +252,7 @@ func _card(id:int,r:Rect2):
 
 func _panel():
 	match g.overlay:
+		"controls": title.draw(self,g,true)
 		"pause":
 			draw_rect(Rect2(65,70,509,580),GLASS)
 			line("Пауза",104,148,58,PAPER,-1,false,SERIF)
@@ -293,7 +269,7 @@ func _panel():
 			line("M    Звук       F11    На весь экран       Esc    Назад",105,602,15)
 			draw_rect(Rect2(635,70,578,580),GLASS)
 			line("Управление",675,148,48,PAPER,-1,false,typeface)
-			var rows:=[["W A S D","Идти"],["Мышь","Осмотреться"],["Shift","Бежать"],["Пробел","Прыгнуть к метке"],["E","Коснуться"],["F","Мяукнуть"],["ПКМ","Поднять фотоаппарат"],["ЛКМ","Снять"],["Tab","Открыть блокнот"]]
+			var rows:=CONTROLS
 			for i in rows.size():
 				line(rows[i][0],676,214+i*49,17,GOLD)
 				line(rows[i][1],820,214+i*49,18)

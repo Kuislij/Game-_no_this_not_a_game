@@ -1,18 +1,26 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-varying vec3 local;
-void vertex(){local=VERTEX;}
-void fragment(){
-	vec2 p=local.xz;
-	vec2 d=abs(p-vec2(0.,-.008))-vec2(.151,.085);
-	float rim=max(d.x,d.y);
-	float press=smoothstep(-.0008,.0001,rim)*(1.-smoothstep(.0001,.0011,rim));
-	float lip=smoothstep(.0002,.001,rim)*(1.-smoothstep(.001,.002,rim));
-	vec2 texel=floor(p*1640.);
-	float fibre=fract(52.982*fract(dot(texel,vec2(.06711056,.00583715))));
-	float outer=smoothstep(.159,.1625,abs(p.x))+smoothstep(.105,.1085,abs(p.y));
-	vec3 cotton=vec3(.973,.949,.894)*(.976+.032*fibre-.044*outer-.21*press+.052*lip);
-	ALBEDO=cotton;
-	ROUGHNESS=.79+.08*fibre;
-	SPECULAR=.26;
+render_mode unshaded, depth_draw_never;
+
+#include "res://memory/winter/snowfield/bed.gdshaderinc"
+uniform float clearance = 0.;
+
+void vertex() {
+	// Keep contact shading on the same shallow relief as the paw prints.
+	vec2 p = survey((MODEL_MATRIX * vec4(VERTEX, 1.)).xz);
+	vec2 cell = floor(p);
+	vec2 w = fract(p);
+	float a = level(read_bed(cell).r);
+	float b = level(read_bed(cell + vec2(1.,0.)).r);
+	float c = level(read_bed(cell + vec2(0.,1.)).r);
+	float d = level(read_bed(cell + vec2(1.,1.)).r);
+	VERTEX.y = mix(mix(a,b,w.x),mix(c,d,w.x),w.y);
+}
+
+void fragment() {
+	vec2 d = abs(UV-.5)*vec2(.44,.332) - vec2(.1625,.1085);
+	float distance_to_edge = length(max(d,vec2(0.))) + min(max(d.x,d.y),0.);
+	float width = .009 + clearance*.32;
+	float contact = 1.-smoothstep(-width*.65,width,distance_to_edge);
+	ALBEDO = vec3(.082,.069,.094);
+	ALPHA = contact * (.12 + .42*exp(-clearance*65.)) * (1.-smoothstep(.0,.155,clearance));
 }
