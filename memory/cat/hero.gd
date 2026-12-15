@@ -14,12 +14,14 @@ var touch := 0.0
 var voice := 0.0
 var syllable := 0.0
 var sleep := 0.0
+var crouch := 0.0
 var squash := 0.0
 var previous_jump := -1.0
 var camera_tilt := 0.0
 var camera_velocity := 0.0
 var previous_heading := 0.0
 var turn := 0.0
+var gaze := Vector2.ZERO
 var legs: Array[Dictionary] = []
 var body_shadow: MeshInstance3D
 
@@ -74,7 +76,7 @@ func _ready() -> void:
 				var key := "%s%d_%d" % [kind,side,i]
 				names.append(key)
 				points.push_back(rest[key])
-			legs.append({"patch":_contact(Vector2(.108,.129),.68),"front":kind == "Front","sign":side, "name":names, "p":points,
+			legs.append({"key":kind+str(side)+"_","patch":_contact(Vector2(.108,.129),.68),"front":kind == "Front","sign":side, "name":names, "p":points,
 				"l1":points[0].distance_to(points[1]), "l2":points[1].distance_to(points[2]),"floor":Vector3.ZERO})
 	previous_heading = rotation.y
 	pose(0,0,-1,"")
@@ -106,56 +108,79 @@ func _limb(leg:Dictionary, base:Vector3, stride:float, arc:float, jump:float,dt:
 	var side:int = leg.sign
 	var pts:PackedVector3Array = leg.p
 	var ids:Array = leg.name
-	# At a walk the hind foot follows the ipsilateral forefoot. Blend into diagonal
-	# pairs at a trot, then split the pairs into lead and trailing legs at speed.
-	var lead := lerpf(.25,.5,smoothstep(.70,1.56,pace))
-	var phase := fposmod(step+(0.0 if fore else lead) + (0.0 if side < 0 else .5-.375*gallop),1)
-	var stance := lerpf(.625,.47,smoothstep(.66,1.45,pace))-.182*gallop
+	# A walking hind paw lands near the departing front paw. Cross into
+	# diagonal support at a trot, then split the pairs for a transverse gallop.
+	var lead := lerpf(.266,.50,smoothstep(.70,1.52,pace))
+	var phase := fposmod(step+(0.0 if fore else lead) + (0.0 if side < 0 else .5-.38*gallop),1)
+	var stance := lerpf(.623,.46,smoothstep(.62,1.38,pace))-.182*gallop
 	var swing := clampf((phase-stance)/(1.0-stance),0,1)
-	var u := minf(1,phase/stance)-smoothstep(0,1,swing)
-	var travel := stride*stance*(u-.5)*motion
-	var lift := pow(maxf(0.0,sin(PI*swing)),1.6)*motion
+	# C1 loop. Keep the stance derivative equal to +speed, then briefly
+	# overshoot on both ends of the airborne recovery, like a real foot.
+	var travel := stride*(phase-.5*stance-smoothstep(0,1,swing))*motion
+	var lift := pow(maxf(0.0,sin(PI*swing)),1.54)*motion
 	var reach := touch if fore and side == 1 else 0.0
-	var joint := pts[0]+base+Vector3(.003,.002,-.031)*reach
-	joint.z += travel*(.35 if fore else .18)
-	joint.y += (.009*lift-.019*absf(2*u-1)*motion if fore else -.006*lift)
+	var joint := pts[0]+base+Vector3(.003,.002,-.033)*reach
+	joint.z += travel*(.35 if fore else .20)
+	joint.y += (.009 if fore else -.004)*lift-.011*minf(1,absf(travel/.109))
 	joint.x += side*(lift*.004+.002*reach)
-	var pad := pts[3]+Vector3(0,lift*(.046+.024*gallop),travel)
+	var pad := pts[3]+Vector3(side*.006*lift,lift*(.047+.030*gallop),travel)
 	pad += _support(leg,pad,dt,reach,jump)*(1-arc)
-	var landing := smoothstep(.44,.94,jump)
+	# The forepaws fold, then extend towards the landing. The hind legs kick
+	# off, stream back during flight and recover underneath the pelvis.
+	var time := clampf(jump+side*.033*arc,0,1)
+	var landing := smoothstep(.19,.62,time)
 	if fore:
 		pad += Vector3(.022,.162,-.157)*reach
-		pad += Vector3(.012*side,.091-.056*landing,-.054-.087*landing)*arc
+		pad += Vector3(side*.009,.140-.105*landing,-.010-.150*landing)*arc
+		joint.z -= .039*arc
 	else:
-		pad += Vector3(.014*side,.045+.063*landing,.138-.184*landing)*arc
+		var drive := sin(PI*smoothstep(0,.68,time))
+		var recover := sin(PI*smoothstep(.47,1.,time))
+		pad += Vector3(.012*side*arc,.059*drive+.094*recover,.178*drive-.084*recover)
+		joint.z += .031*drive-.017*recover
 	var patch:MeshInstance3D = leg.patch
 	patch.visible = jump<0 and reach < .18
 	if patch.visible:
 		patch.position = Vector3(pad.x,leg.floor.y+.002,pad.z-.018)
 		patch.scale = Vector3.ONE*(1+.34*lift)
 		patch.material_override.set_shader_parameter("opacity",.68-.59*lift)
-	# Lift the carpus on the recovery stroke. Bend the hock in the opposite direction.
-	var wrist := pad+(pts[2]-pts[3])
-	wrist.z += travel*(-.19 if fore else -.21) + (.020*lift if fore else -.012*lift)
-	if fore:
-		wrist += arc*Vector3(0,.01,.024)
-		wrist += reach*Vector3(0,-.042,.035)
-	else:
-		wrist += arc*Vector3(0,-.018,-.024)
+	# Rotate the entire metacarpus/metatarsus around the pad. Keeping the
+	# heel offset constant would make the stance look plantigrade.
+	var extension := pad.z-pts[3].z
+	var angle := .147-5.8*extension+.72*lift if fore else .386-8.5*extension+.24*lift
+	angle += .89*reach + arc*(1.10-1.02*landing if fore else -.21)
+	angle = clampf(angle,-1.23,1.64)
+	var heel := Vector2(pts[2].y-pts[3].y,pts[2].z-pts[3].z).length()
+	var wrist := pad+Vector3(pts[2].x-pts[3].x,cos(angle)*heel,sin(angle)*heel)
 	var down := wrist-joint
 	var dist := maxf(.001, down.length())
 	var axis := down/dist
+	# A final few millimetres of scapular glide keep the long bones inextensible.
+	# A smooth reach limit avoids snapping when the limb approaches straight.
+	var limit := sqrt(leg.l1*leg.l1-.00028)+sqrt(leg.l2*leg.l2-.00028)
+	var extra := dist-limit
+	var glide := .5*(extra+sqrt(extra*extra+.000064))
+	joint += axis*glide
+	dist -= glide
 	var pole := Vector3.BACK if fore else Vector3.FORWARD
 	var bend := (pole-axis*pole.dot(axis)).normalized()
 	var a := clampf((leg.l1*leg.l1-leg.l2*leg.l2+dist*dist)*.5/dist,.2*dist,.8*dist)
-	var height := sqrt(maxf(.00012,leg.l1*leg.l1-a*a))
+	var height := sqrt(maxf(.00014,leg.l1*leg.l1-a*a))
 	var elbow := joint+a*axis+bend*height
 	var points := [joint,elbow,wrist,pad]
+	var last := Basis.IDENTITY
 	for i in 3:
 		var old_dir := (pts[i+1]-pts[i]).normalized()
 		var new_dir:Vector3 = (points[i+1]-points[i]).normalized()
-		rig.set_bone_pose(joints[ids[i]],Transform3D(Basis(Quaternion(old_dir,new_dir)),points[i]))
-	var flex := -.55*lift*(1.0-swing)-.68*arc-.22*reach
+		var orient := Basis(Quaternion(old_dir,new_dir))
+		rig.set_bone_pose(joints[ids[i]],Transform3D(orient,points[i]))
+		if i == 0:
+			rig.set_bone_pose(joints[leg.key+"blade"],Transform3D(last.slerp(orient,.48),joint))
+		else:
+			rig.set_bone_pose(joints[leg.key+"fold"+str(i)],Transform3D(last.slerp(orient,.5),points[i]))
+		last = orient
+	var flex := (-.88+1.26*swing)*lift-.26*reach
+	flex -= (1.09-.97*landing if fore else .71)*arc
 	rig.set_bone_pose(joints[ids[3]],Transform3D(Basis(Vector3.RIGHT,flex),pad))
 
 func pose(dt:float, speed:float, jump:float, action:String) -> void:
@@ -168,6 +193,7 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 		squash = 1.0
 		camera_velocity += 2.8
 	previous_jump = jump
+	crouch = move_toward(crouch,float(action=="crouch"),dt*(9.2 if jump<0 else 13.0))
 	squash = maxf(0,squash-dt*4.8)
 	var impact := sin(squash*PI)
 	touch = move_toward(touch,float(action=="touch"),dt*3.1)
@@ -178,37 +204,45 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 	turn = lerpf(turn,clampf(angle_difference(previous_heading,rotation.y),-.25,.25),1-exp(-dt*12))
 	previous_heading = rotation.y
 	pace = lerpf(pace,minf(speed,4.0),1-exp(-dt*21))
-	gallop = smoothstep(1.7,3.2,pace)
-	motion = move_toward(motion,smoothstep(.035,.48,pace)*(1-arc),dt*8.6)
-	var stride := .375+.165*smoothstep(.1,1.38,pace)+.39*gallop
+	gallop = smoothstep(1.63,3.10,pace)
+	motion = move_toward(motion,smoothstep(.022,.40,pace)*(1-smoothstep(.0,.24,jump))*(1-crouch),dt*8.6)
+	var stride := .386+.132*smoothstep(.1,1.38,pace)+.39*gallop
 	step = fposmod(step+dt*speed/stride,1.0)
 	var beat := step*TAU
 	var side := sin(beat)*motion
 	var sway := cos(beat*2)*motion
 	var breath := sin(t*2.9)*(1-motion)
-	var pitch := sin(jump*TAU)*.33*arc
-	var hind := Vector3(-side*.006,.004*sway-.009*motion-.030*impact-.142*pitch,.005*side)
+	var pitch := sin(jump*TAU)*.41*arc
+	var reach := cos(beat+.30)*gallop*motion
+	var bow := sin(beat+.30)*gallop*motion
+	var hind := Vector3(-side*.006,.004*sway-.010*motion-.030*impact-.142*pitch,.005*side)
 	var chest := Vector3(side*.005-.014*touch,.006*sway+.002*breath-.007*motion-.050*impact+.144*pitch,.001-.008*touch)
-	hind.y += .017*gallop*sin(beat)
-	chest.y -= .022*gallop*sin(beat)
-	var mid := chest.lerp(hind,.51)+Vector3(-.004*side,.008*motion+.018*arc+.011*gallop*cos(beat+.47),0)
-	_rotate("Pelvis",rest.Pelvis,Basis.from_euler(Vector3(pitch,-.07*side,-.06*side)),hind)
-	_rotate("Chest",rest.Chest,Basis.from_euler(Vector3(pitch,.06*side,.055*side)),chest)
+	hind += Vector3(0,.018*bow-.057*crouch,.019*reach-.022*crouch)
+	chest += Vector3(0,-.021*bow-.054*crouch,-.019*reach+.013*crouch)
+	var mid := chest.lerp(hind,.51)+Vector3(-.004*side,.008*motion+.008*arc-.022*reach+.018*crouch,0)
+	_rotate("Pelvis",rest.Pelvis,Basis.from_euler(Vector3(pitch-.14*reach,-.07*side,-.06*side)),hind)
+	_rotate("Chest",rest.Chest,Basis.from_euler(Vector3(pitch+.13*reach,.06*side,.055*side)),chest)
 	_rotate("Spine",rest.Spine,Basis.from_euler(Vector3(pitch,.032*side,.04*side)),mid)
 	for leg in legs:
 		_limb(leg,chest if leg.front else hind,stride,arc,jump,dt)
-	var neck_offset := chest+Vector3(0,pitch*.047,-.009*motion)
-	var head_offset := neck_offset+Vector3(.003*side,.003*breath-.002*sway-.022*motion-.017*sleep+.04*pitch,-.018*motion)
-	var head_rot := Basis.from_euler(Vector3(.028*breath+.107*voice+.078*touch-.112*sleep+.5*pitch,
-		.18*sin(.98*t)*sin(.49*t)*(1-motion)+turn*.56-.03*side,.045*sin(t*1.77)-turn*.35))
+	var neck_offset := chest+Vector3(0,pitch*.047-.008*motion,-.009*motion)
+	var head_offset := neck_offset+Vector3(.003*side,.003*breath-.004*sway-.017*motion-.017*sleep+.04*pitch+.016*bow-.013*gallop,-.018*motion)
+	var listening := smoothstep(.5,.91,sin(t*1.35+.3))*(1-motion)*(1-sleep)
+	var head_rot := Basis.from_euler(Vector3(.036*listening+.028*breath+.107*voice+.078*touch-.112*sleep+.48*pitch-.026*motion,
+		.18*sin(.98*t)*sin(.49*t)*(1-motion)+turn*.56-.03*side,.032*sin(t*1.77)+.069*listening-turn*.35))
 	_rotate("Neck",rest.Neck,Basis.IDENTITY.slerp(head_rot,.55),neck_offset)
 	_rotate("Head",rest.Head,head_rot,head_offset)
 	var jaw_pivot:Vector3 = rest.Jaw
-	_rotate("Jaw",jaw_pivot,head_rot*Basis(Vector3.RIGHT,-.38*voice),head_offset+(head_rot* (jaw_pivot-rest.Head) - (jaw_pivot-rest.Head)))
+	_rotate("Jaw",jaw_pivot,head_rot*Basis(Vector3.RIGHT,-.31*voice),head_offset+(head_rot* (jaw_pivot-rest.Head) - (jaw_pivot-rest.Head)))
+	# Short saccades precede head turns. The dark corneal border stays put.
+	var glance := Vector2(.00091*tanh(4.*sin(2.42*t))*(1-motion)-.0051*turn,
+		.00062*listening+.00054*touch-.00042*motion+.00061*voice)
+	gaze = gaze.lerp(glance,1-exp(-dt*17.))
 	var blink := 1.0-smoothstep(.018,.115,absf(fposmod(t,4.11)-2.89))
+	blink = maxf(blink,.12*voice+.06*listening)
 	for s in [-1,1]:
 		var twitch := exp(-18.0*pow(fposmod(t+s*.17,4.6)-1.4,2))*sin(18*t)
-		var pinna := Basis.from_euler(Vector3(-.21*twitch-.16*motion-.14*arc+.06*breath,
+		var pinna := Basis.from_euler(Vector3(-.21*twitch+.06*motion+.25*gallop+.36*arc+.06*breath,
 			s*(.18*twitch+.1*sin(t*1.9+s)),s*.087*twitch))
 		var whisker := Basis.from_euler(Vector3(-.054*voice+.021*breath,s*(.092*motion-.12*touch+.04*sin(t*4.2)),.036*s*sway))
 		var lid := Basis.from_scale(Vector3(1,maxf(.035,1-maxf(blink,sleep)),1))
@@ -216,12 +250,17 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 			var key:String = pair[0]+str(s)
 			var p:Vector3 = rest[key]
 			rig.set_bone_pose(joints[key],Transform3D(head_rot*pair[1],rest.Head+head_rot*(p-rest.Head)+head_offset))
+		var pupil := "Pupil"+str(s)
+		var drift := Vector3(gaze.x,gaze.y,.49*gaze.x*s)
+		var pupil_at:Vector3 = rest.Head + head_rot*(rest[pupil]+lid*drift-rest.Head)+head_offset
+		var iris := Basis.from_scale(Vector3(1.+.068*voice-.045*motion,1.,1.))
+		rig.set_bone_pose(joints[pupil],Transform3D(head_rot*lid*iris,pupil_at))
 	var tail_pos:Vector3 = rest.Tip0+hind
 	for i in 15:
 		var v := i/14.0
 		var sway_angle := -.20+.26*sin(t*2.33-4*v)+.28*sin(t*1.3-2*v)+.19*motion*sin(beat-v*4)-turn*1.9
 		var curl := lerpf(-.19,.73,smoothstep(.04,.54,v))+.79*smoothstep(.66,1.0,v)+.16*sin(t*1.6-v*2.8)
-		curl -= .65*motion*v+.35*arc+.178*impact
+		curl -= .78*motion*v+.49*arc+.178*impact+.24*gallop*v+.18*crouch
 		var direction := Vector3(sway_angle,sin(curl),cos(curl)).normalized()
 		var basis := Basis(Quaternion(Vector3.BACK,direction))
 		rig.set_bone_pose(joints["Tip"+str(i)],Transform3D(basis,tail_pos))

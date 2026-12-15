@@ -3,6 +3,7 @@ extends SceneTree
 var cat:Node3D
 var camera:Camera3D
 var count := 0
+var output := "res://build"
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -10,7 +11,7 @@ func _initialize() -> void:
 func save_frame(label:String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var filename := "res://build/cat_"+label+".png"
+	var filename := output.path_join("cat_"+label+".png")
 	if root.get_texture().get_image().save_png(filename) != OK:
 		push_error("Cannot save "+filename)
 		quit(1)
@@ -51,7 +52,10 @@ func park() -> void:
 	await create_timer(.48).timeout
 
 func run() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			output = arg.trim_prefix("--out=")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
 	if DisplayServer.get_name()=="headless":
 		push_error("Use tests/cat_rig.gd for headless checks.")
 		quit(1)
@@ -94,6 +98,8 @@ func run() -> void:
 	cat.pose(.01,0,-1,"")
 	await shoot("side",Vector3(.88,.31,.05),Vector3(0,.202,.04))
 	await shoot("near",Vector3(.17,.315,-.64),Vector3(0,.282,-.235))
+	await shoot("portrait",Vector3(.0,.32,-.686),Vector3(0,.307,-.275))
+	await shoot("profile",Vector3(.43,.31,-.224),Vector3(0,.302,-.23))
 	await shoot("back",Vector3(-.26,.46,1.08),Vector3(0,.214,.0))
 	await shoot("front",Vector3(-.54,.35,-.67),Vector3(0,.195,-.036))
 	for i in 32:
