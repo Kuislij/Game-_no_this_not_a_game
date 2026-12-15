@@ -1,0 +1,82 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Godot 4.7.2 and Windows templates
+        run: |
+          cd "$RUNNER_TEMP"
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          curl -fLsS --retry 3 "$release/Godot_v4.7.2-stable_linux.x86_64.zip" -o editor.zip
+          curl -fLsS --retry 3 "$release/Godot_v4.7.2-stable_export_templates.tpz" -o templates.tpz
+          # Digests published with the official godot-builds release assets.
+          sha256sum --check <<'DIGESTS'
+          cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  editor.zip
+          f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz
+          DIGESTS
+          unzip -q editor.zip
+          install -D -m 755 Godot_v4.7.2-stable_linux.x86_64 "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          dest="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest"
+          unzip -jq templates.tpz 'templates/windows_*_x86_64.exe' 'templates/*.x86_64.dll' -d "$dest"
+          test -s "$dest/windows_release_x86_64.exe"
+
+      - name: Import and test the route
+        timeout-minutes: 4
+        run: |
+          godot --headless --import
+          godot --headless --script res://tests/smoke.gd
+
+      - name: Export Windows x64
+        run: |
+          mkdir -p build/windows
+          godot --headless --export-release "Windows Desktop" build/windows/Murshrut.exe
+          test -s build/windows/Murshrut.exe
+          cp assets/OFL.txt build/windows/Nunito-OFL.txt
+          source_url=https://raw.githubusercontent.com/godotengine/godot/ed1daf0bf001b61586d9930840f2f1394092c079
+          for file in LICENSE.txt COPYRIGHT.txt; do
+            curl -fLsS --retry 3 "$source_url/$file" -o "build/windows/Godot-$file"
+          done
+
+      - name: Save playable build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Murshrut-Windows-x64
+          path: build/windows/
+          if-no-files-found: error
+
+      - name: Render gameplay with Mesa
+        timeout-minutes: 5
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libgl1
+          mkdir -p build/screens
+          xvfb-run -a -s '-screen 0 1280x720x24' godot --display-driver x11 --audio-driver Dummy \
+            --rendering-method gl_compatibility --windowed --resolution 1280x720 --script res://tests/screens.gd
+
+      - name: Save screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Murshrut-Screens
+          path: build/screens/*.png
+          if-no-files-found: error
