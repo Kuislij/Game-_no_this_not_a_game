@@ -8,13 +8,15 @@
 
 ## Кадры из игры
 
-Скриншоты сняты в Godot на Windows из [версии игры для промежуточной сборки](https://github.com/Kuislij/Game-_no_this_not_a_game/tree/f9dabc217cafe521bcbcec3e0f6f4a2bb68fdc72). Нажмите на кадр, чтобы открыть его в разрешении 1920 × 1080.
+Все кадры сняты в [Windows-сборке dfa19e8b05](https://github.com/Kuislij/Game-_no_this_not_a_game/tree/dfa19e8b0507c784c51948e166ea2c2cbbda4fee). Нажмите на кадр, чтобы открыть его в разрешении 1920 × 1080.
 
 | Пробуждение | Парк кованых фигур |
 | :---: | :---: |
 | [![Свет пробегает по спине кота, и его тень оживает](docs/screens/dawn-02-wake.webp)](docs/screens/dawn-02-wake.webp) | [![Вид от третьего лица на кота и аллею под арками](docs/screens/dawn-04-path.webp)](docs/screens/dawn-04-path.webp) |
 | **У входа в Донбасс Оперу** | **Вид из ложи** |
 | [![Фасад Донбасс Оперы с подсвеченными арками и афишами](docs/screens/dawn-05-opera.webp)](docs/screens/dawn-05-opera.webp) | [![Зимний балет и оркестр в свете люстры](docs/screens/dawn-06-hall.webp)](docs/screens/dawn-06-hall.webp) |
+| **Перед началом спектакля** | **Сквозь толпу к скамье** |
+| [![Зрители с цветами под фонарём в метель](docs/screens/dawn-queue.webp)](docs/screens/dawn-queue.webp) | [![В просвете между сапогами видна скамья для первого прыжка](docs/screens/dawn-passage.webp)](docs/screens/dawn-passage.webp) |
 | **Финальный свисток** | **На трибуне Донбасс Арены** |
 | [![Игроки «Шахтёра» празднуют победу на поле](docs/screens/dawn-09-pitch.webp)](docs/screens/dawn-09-pitch.webp) | [![Болельщики поднимают шарфы над головой](docs/screens/dawn-10-arena.webp)](docs/screens/dawn-10-arena.webp) |
 
@@ -22,8 +24,8 @@
 
 ## Запуск
 
-- **Windows x64.** [Скачать ZIP с игрой · e87326c](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49518865004/artifacts/16867657799). Распакуйте весь архив и запустите `Murshrut.exe`. В этой сборке ещё нет части обновлений, видимых в галерее. [Все сборки Windows](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/workflows/windows.yml).
-- **macOS Universal.** [Скачать промежуточную сборку 9f832392d9](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49525629687/artifacts/16871127313). Распакуйте ZIP через Finder и откройте `Murshrut.app`. В исполняемом файле проверены обе архитектуры, Intel и Apple Silicon. Запуск без графического окна проверен на Intel. Подпись ad hoc, нотариального заверения Apple нет. [Инструкция для Mac](docs/MAC.md).
+- **Windows x64.** [Скачать ZIP с игрой · dfa19e8b05](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49532288303/artifacts/16875821031). Распакуйте весь архив и запустите `Murshrut.exe`. [Все сборки Windows](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/workflows/windows.yml).
+- **macOS Universal.** [Скачать промежуточную сборку dfa19e8b05](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49532289391/artifacts/16875796369). Распакуйте ZIP через Finder и откройте `Murshrut.app`. В исполняемом файле проверены обе архитектуры, Intel и Apple Silicon. Запуск без графического окна проверен на Intel. Подпись ad hoc, нотариального заверения Apple нет. [Инструкция для Mac](docs/MAC.md).
 - **Из исходников.** Откройте [рабочую ветку](https://github.com/Kuislij/Game-_no_this_not_a_game/tree/feature/city-memories), скачайте **Code → Download ZIP** или клонируйте репозиторий. Импортируйте `project.godot` в [Godot 4.7.2 Standard](https://godotengine.org/download/archive/4.7.2-stable/), дождитесь импорта и нажмите **F5**. Готовые модели включены в проект.
 
 Для скачивания артефактов GitHub Actions нужно войти в GitHub. Архивы хранятся ограниченное время. [Как собрать игру локально](docs/build.md). Готовая игра работает без интернета и редактора.
