@@ -41,6 +41,7 @@ footer{color:var(--sub);font-size:13px;border-top:1px solid var(--rule);padding-
 #list button img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
 #list button small{position:absolute;right:4px;bottom:5px;color:white;background:#0e151dca;padding:3px 5px;border-radius:4px}
 #notice{position:absolute;inset:44% 15% auto;text-align:center;background:#090e18db;padding:10px;color:#fff}
+@media(min-width:1000px) and (min-height:840px){body{max-width:calc((100vh - 276px)*1.77777 + 6vw);padding-block:10px}#list{margin:11px 0 7px;padding-bottom:5px}#list button{min-width:76px;flex:1 0 76px}#scene{max-width:none}footer{padding-top:7px}header{margin-bottom:6px}.tools{margin:8px 0}}
 @media(max-width:850px){#scene{max-width:100%}#jump{min-width:145px}#frame{display:none}header{gap:6px}nav{gap:12px}button,select{padding:9px}#rule b{width:30px;height:30px;line-height:27px;font-size:13px}.tag{top:7px;left:7px;font-size:11px;padding:4px 8px}#tagR{right:7px}footer{gap:14px}}
 @media(max-height:650px){#scene{max-width:100%}}
 </style></head>
@@ -53,7 +54,7 @@ footer{color:var(--sub);font-size:13px;border-top:1px solid var(--rule);padding-
 <div class="transport"><button id="game" aria-pressed="true">В игре</button><button id="clay" aria-pressed="false">Без текстур</button><button id="max">На весь экран</button></div>
 </div>
 <div id="scene">
-<div id="plate"><img id="right" alt="Новая сцена"><img id="left" alt="Исходная сцена">
+<div id="plate"><img id="right" src="after/01-front.png" alt="Новая сцена"><img id="left" src="before/01-front.png" alt="Исходная сцена">
 <div id="rule"><b>‹›</b></div><div class="tag" id="tagL">ДО</div><div class="tag" id="tagR">ПОСЛЕ</div>
 <input id="split" type="range" min="0" max="1000" value="500" aria-label="Доля исходного кадра">
 <div id="notice" hidden></div></div></div>
@@ -100,11 +101,16 @@ async function load(i){
  $('clay').setAttribute('aria-pressed',clay)
  $('mode').textContent='1920 × 1080   ·   Compatibility   ·   '+(clay?'Нейтральный свет, серый материал':'Игровая камера')
  const urls=['before','after'].map(key=>(clay?'clay-':'')+key+'/'+points[current][0]+'.png')
- const photos=urls.map(src=>{const im=new Image(); im.src=src;return im})
+ const photos=urls.map(src=>new Promise((resolve,reject)=>{
+   const im=new Image()
+   im.onload=resolve
+   im.onerror=reject
+   im.src=src
+ }))
  const notice=$('notice')
  const delay=setTimeout(()=>{if(g===generation){notice.textContent='Загружаю кадры…';notice.hidden=false}},220)
  try{
-   await Promise.all(photos.map(im=>im.decode()))
+   await Promise.all(photos)
    if(g!==generation)return
    $('left').src=$('openL').href=urls[0]
    $('right').src=$('openR').href=urls[1]
