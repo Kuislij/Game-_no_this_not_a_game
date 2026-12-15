@@ -16,6 +16,7 @@ var sky
 var player = preload("res://memory/player.tscn").instantiate()
 var cine := Camera3D.new()
 var sound := preload("res://memory/voice.gd").new()
+var optics := preload("res://memory/lens.gd").new()
 var hud := preload("res://memory/hud.gd").new()
 var phase := ""
 var overlay := ""
@@ -50,6 +51,7 @@ func _ready():
 	add_child(sound)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	layer.add_child(optics)
 	hud.g = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -111,7 +113,7 @@ func menu():
 	hinted = false
 	total = 0
 	player.spawn(Vector3(0.35,0,0.59),2.24)
-	player.visible = true
+	player.visible = false
 	_enter("menu")
 
 func start():
@@ -129,7 +131,7 @@ func record(index: int):
 	if index not in notes:
 		notes.append(index)
 	card = index
-	card_left = 9.0
+	card_left = 6.5
 
 func _enter(next: String):
 	var active := get_viewport().get_camera_3d()
@@ -254,7 +256,8 @@ func _physics_process(dt):
 	_objective()
 
 func _process(dt):
-	hud.queue_redraw()
+	hud.tick(dt)
+	optics.update(self)
 	if overlay!="" or saving:
 		return
 	dt = minf(dt,0.1)
@@ -263,7 +266,6 @@ func _process(dt):
 	if phase not in ["menu","end"]:
 		total += dt
 	sound.tick(dt)
-	card_left = maxf(0,card_left-dt)
 	if sky:
 		sky.flakes.position = get_viewport().get_camera_3d().global_position+Vector3(-1,3,-2)
 	if place==park:
@@ -310,7 +312,7 @@ func _process(dt):
 				sound.cue("whistle")
 			if before<3.05 and t>=3.05:
 				sound.say("commentator")
-			if t>=11:
+			if t>=15:
 				_enter("victory")
 				return
 		"dawn":
@@ -337,7 +339,7 @@ func _look(origin: Vector3,at: Vector3,fov: float,blend := 1.0):
 
 func _frame(dt):
 	match phase:
-		"menu": _look(Vector3(-0.24+sin(t*0.15)*0.07,0.42,1.68),Vector3(-0.01,0.26,0.48),39)
+		"menu": _look(Vector3(-.84+sin(t*.19)*.12,.88,2.38),Vector3(-.65,.85,0.),43)
 		"iron":
 			var u := smoothstep(1.7,5.6,t)
 			_look(park.lens+Vector3(0.082,0.071,0.33).lerp(Vector3(0.58,0.31,2.48),u),park.lens.lerp(Vector3(0,0.8,0),u),42)
@@ -361,14 +363,19 @@ func _frame(dt):
 			cine.global_transform = front.interpolate_with(player.view.global_transform,u)
 			cine.fov = lerpf(55,58,u)
 		"show","still","pan","victory":
-			var hall := place is Hall
 			var target: Vector3 = place.look
-			var fov := 50.0
-			if phase=="pan":
-				var u := smoothstep(4,10.3,t)
-				target = Vector3(0,12.8,-124).lerp(target,u)
-				fov = lerpf(15.0,50.0,u)
+			var fov := 50.0 if place is Hall else 49.0
 			var eye: Vector3 = place.eye
+			if phase=="pan":
+				if t<4.25:
+					target=place.screen.position
+					fov=lerpf(3.83,3.54,smoothstep(.0,4.25,t))
+				elif t<9.8:
+					eye=Vector3(7.5,-11.95,-38.5).lerp(Vector3(4.5,-12.55,-39.2),smoothstep(4.1,10.,t))
+					target=Vector3(-1.6,-13.55,-49)
+					fov=30.
+				else:
+					fov=lerpf(55.,49.,smoothstep(9.8,15.,t))
 			if phase=="show":
 				eye += Vector3(0.16,0.12,0.4)*(1-smoothstep(0,3.9,t))
 			_look(eye,target,lerpf(cine.fov, fov*(0.78 if finder else 1.0),1-exp(-dt*12)) if phase in PHOTO else fov)
@@ -383,6 +390,7 @@ func _capture():
 		return
 	saving = true
 	hud.hide()
+	optics.glass.set_shader_parameter("find",0.)
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		var frame := get_viewport().get_texture().get_image()
@@ -407,7 +415,6 @@ func panel(id: String):
 func act(id: String):
 	match id:
 		"start": start()
-		"classic": get_tree().change_scene_to_file("res://scenes/main.tscn")
 		"exit": get_tree().quit()
 		"menu": menu()
 		"back": panel("")
@@ -442,8 +449,6 @@ func key(k: int):
 	if phase=="menu":
 		if k in [KEY_ENTER,KEY_SPACE,KEY_E]:
 			start()
-		elif k==KEY_2:
-			act("classic")
 		return
 	if phase=="end":
 		if k==KEY_R:
