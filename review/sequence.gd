@@ -6,10 +6,10 @@ const STILLS:={
 	"wide":[.4,1.58,3.8,4.7,5.67,6.6,7.4],
 	"climb":[.38,1.98,3.87,5.93,6.6,7.07,8.17,9.4,10.05,10.64,11.38,12.6,13.7,14.75,15.4,16.3,18.55,20.87,21.5,23.9],
 	"curtain":[.19,.87,1.27,1.57],
-	"show":[.1,.42,.8,1.28,1.83,2.44,2.79,3.26,3.8],
+	"show":[.1,.42,.8,1.28,1.83,2.05,2.44,2.79,3.07,3.26,3.52,3.67,3.8,3.89],
 	"still":[.28,1.12,2.15,3.11],
 	"row":[.19,.77,1.15,1.85,2.47,3.08,3.5],
-	"pan":[.37,1.42,1.93,2.38,2.64,2.89,3.28,3.87,4.53,6.24,8.7,9.96,10.72,12.2,13.32,14.55],
+	"pan":[.37,.64,.97,1.42,1.69,1.93,2.38,2.64,2.89,3.28,3.87,4.53,6.24,8.7,9.96,10.72,12.2,13.32,14.55],
 	"victory":[.63,1.27,2.18,3.23],
 	"iron":[.62,1.87,2.45,3.43,4.67,5.69],
 	"wake":[.48,1.25,1.93,2.46,3.33,4.,4.69,5.52],
@@ -26,6 +26,7 @@ const SAMPLES:={
 	"bowl":["pan",10.12,14.94],
 	"arch":["park",1.15,10.9]
 }
+var detail:=false
 var movie:=false
 var running:=false
 var index:=0
@@ -44,6 +45,7 @@ func play_take(game,which:String):
 	reparent(get_tree().root)
 	set_process(false)
 	var args:=OS.get_cmdline_user_args()
+	detail="--detail" in args
 	var dir:=ProjectSettings.globalize_path("res://build") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()
 	output=dir.path_join(which)+"/"
 	for a in args:
@@ -89,6 +91,11 @@ func play_take(game,which:String):
 			await stadium()
 		"park":
 			await dawn_start()
+		"duet":
+			g._enter("show")
+			await shutter("still")
+			await stadium()
+			if g.shots.size()!=2:failures+=1
 		"return":
 			g._enter("show")
 			await shutter("still")
@@ -163,6 +170,10 @@ func _drawn():
 			failures+=1
 		else:
 			if copy_frame and pic.save_png(output+marks.keys().back()+".png")!=OK:failures+=1
+			if detail and copy_frame and g.phase=="pan" and g.t<4.25:
+				# The replay is a real 3D scene inside the stadium scoreboard.
+				var board:Image=g.place.screen.monitor.get_texture().get_image()
+				if board==null or board.is_empty() or board.save_png(output+marks.keys().back()+"-board.png")!=OK:failures+=1
 			if movie and pic.save_jpg(output+"%05d.jpg"%index,.99)!=OK:failures+=1
 	index+=1
 
@@ -240,6 +251,17 @@ func exterior(profile:bool):
 func shutter(which:String):
 	await until(which,1.63,8.)
 	click(MOUSE_BUTTON_RIGHT)
+	if detail:
+		# Ordinary finder controls. The camera, FOV limits and lighting are the
+		# very same ones a player gets. No direct writes to the shot transform.
+		for i in 10:click(MOUSE_BUTTON_WHEEL_UP)
+		var target:=Vector2(-.017,-.115) if which=="still" else Vector2(.034,-.228)
+		var event:=InputEventMouseMotion.new()
+		event.screen_relative=(g.aim-target)/(g.sensitive*.47*g.zoom)
+		event.relative=event.screen_relative
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		note(["Lens",which,g.zoom,g.aim])
 	await pause_for(1.97)
 	var prior:int=g.shots.size()
 	click(MOUSE_BUTTON_LEFT)
