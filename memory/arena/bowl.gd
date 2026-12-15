@@ -167,23 +167,14 @@ func _viewer(p: Vector3, tangent: Vector3, tint: float, wave: float) -> void:
 	]))
 
 func _fill() -> void:
-	var batch := Batch.new()
-	var x := Vector3.RIGHT
-	var y := Vector3.UP
-	var head := y*1.38
-	batch.quad(-x*.133,x*.133,x*.21+y*1.21,-x*.21+y*1.21, Color(.075,.064,.073), Color(.95,.83,.76))
-	batch.quad(-x*.21+y*1.21,x*.21+y*1.21,x*.1+y*1.33,-x*.1+y*1.33,Color(.94,.84,.83))
-	var skin := Color(.81,.64,.50,0.)
-	batch.quad(head-x*.105-y*.1,head+x*.105-y*.1,head+x*.11+y*.105,head-x*.11+y*.105,skin,Color(.99,.78,.62,0.))
-	batch.quad(head-x*.11+y*.105,head+x*.11+y*.105,head+x*.07+y*.16,head-x*.07+y*.16,Color(.25,.18,.12))
-	for k in [-1.,1.]:
-		batch.quad(x*.13*k+y*1.18,x*.2*k+y, x*.32*k+y*1.51,x*.24*k+y*1.53, Color(.17,.13,.11),Color(.89,.67,.47,.42))
-	batch.quad(-x*.39+y*1.49,x*.39+y*1.49,x*.39+y*1.6,-x*.39+y*1.6,Color(.89,.27,.04,.5),Color(1.,.51,.18,.5))
+	var sprite := QuadMesh.new()
+	sprite.size = Vector2(.92,2.24)
+	sprite.center_offset = Vector3(0,1.12,0)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
-	mm.mesh = batch.mesh()
+	mm.mesh = sprite
 	distant_count = int(people.size() / 20)
 	mm.instance_count = distant_count
 	mm.buffer = people

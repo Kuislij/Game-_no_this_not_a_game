@@ -1,79 +1,103 @@
 extends Node2D
-## Авторская анимация для большого экрана. Отдельная сцена, без записи матча.
+## Собственный повтор с низкой камерой и контровым светом. Спортсмены
+## используют тот же раздельный риг, что и игроки на поле.
 const FACE := preload("res://assets/nunito.ttf")
-const INK := Color("111725")
-const WHITE := Color("fff5df")
-const SKY := Color("202e45")
-const SUN := Color("ffb553")
-const FIRE := Color("ee5720")
-const WIDTH := 1216
-const HEIGHT := 544
-var time := -1.0
+const Player := preload("res://memory/arena/footballer.gd")
+const Shape := preload("res://memory/arena/shape.gd")
+const INK := Color("0d131b")
+const WHITE := Color("eee9d9")
+const GOLD := Color("f6bd63")
+const WIDTH := 1024
+const HEIGHT := 576
 
-func _text(line: String, baseline: Vector2, width: float, size: int, color: Color) -> void:
-	var needed := FACE.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	if needed > width:
-		size = floori(size * width/needed)
-	draw_string(FACE,baseline-Vector2(width*.5,0),line,HORIZONTAL_ALIGNMENT_CENTER,width,size,color)
+var time := -1.0
+var crew: Array[Player] = []
+var cup := MeshInstance3D.new()
+
+func build(monitor: SubViewport) -> void:
+	var cam := Camera3D.new()
+	cam.position = Vector3(0.,2.71,7.)
+	cam.fov = 24.7
+	cam.environment = Environment.new()
+	cam.environment.background_mode = Environment.BG_COLOR
+	cam.environment.background_color = Color("67696d")
+	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	cam.environment.ambient_light_color = Color("8b6a51")
+	cam.environment.ambient_light_energy = .14
+	monitor.add_child(cam)
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-28,201,0)
+	rim.light_color = Color("ffcb83")
+	rim.light_energy = 1.18
+	monitor.add_child(rim)
+	var back := DirectionalLight3D.new()
+	back.rotation_degrees = Vector3(-17,-121,0)
+	back.light_color = Color("b0cceb")
+	back.light_energy = .74
+	monitor.add_child(back)
+	var wardrobe := {}
+	for i in 9:
+		var actor := Player.new()
+		monitor.add_child(actor)
+		actor.dress(Player.Kit.HOME if i!=7 else Player.Kit.HOME_KEEPER,i+1,wardrobe)
+		actor.position = Vector3((i-4.)*.601,.028*sin(i*3.1),-.051*absf(i-4.)+.086*sin(i*11.))
+		actor.rotation.y = PI+.146*(i-4.)
+		crew.append(actor)
+	var goblet := Shape.new()
+	goblet.sides = 18
+	var bronze := Color("9f653e")
+	var silver := Color("e4dcc6")
+	goblet.loft(Vector3.ZERO,[
+		Vector4(-.05,.102,.102,0),Vector4(-.035,.112,.112,0),
+		Vector4(.019,.12,.12,0),Vector4(.028,.114,.114,0),
+		Vector4(.041,.125,.125,0),Vector4(.070,.103,.103,0),
+		Vector4(.128,.082,.082,0),Vector4(.359,.129,.129,0),
+		Vector4(.501,.149,.149,0),Vector4(.541,.161,.161,0),
+		Vector4(.554,.161,.161,0),Vector4(.555,.145,.145,0),
+		Vector4(.519,.14,.14,0),Vector4(.465,.005,.005,0)
+	],silver,1.,Basis.IDENTITY,[bronze,bronze,bronze,INK,silver,bronze,silver,silver,silver,silver,WHITE,silver,INK,INK])
+	for i in 12:
+		var w := Vector3(sin(i*TAU/12),0,cos(i*TAU/12))
+		goblet.rod(w*.078+Vector3.UP*.083,w*.141+Vector3.UP*.482,.008,silver)
+	cup.mesh = goblet.make(.27,.47)
+	monitor.add_child(cup)
+	tick(-1.)
+
+func tick(elapsed: float) -> void:
+	time = elapsed
+	var acts := [Player.Action.OPEN,Player.Action.ARMS_UP,Player.Action.EMBRACE,Player.Action.FIST,Player.Action.HOLD,Player.Action.OPEN,Player.Action.CLAP,Player.Action.ARMS_UP,Player.Action.FIST]
+	for i in crew.size():
+		var rising := smoothstep(.50,1.92,elapsed) if i==4 else smoothstep(.12,1.14,elapsed+.61*cos(i*2.52))
+		crew[i].pose(elapsed,0.,0.,acts[i],rising)
+	var leader := crew[4]
+	cup.position = leader.transform * ((leader.palms[0]+leader.palms[1])*.5+Vector3.UP*.014)
+	cup.rotation.z = .056*sin(elapsed*3.)
+	queue_redraw()
+
+func _text(line:String, x:float, y:float, width:float, size:int, color:Color) -> void:
+	var need := FACE.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+	if need > width:
+		size = floori(size*width/need)
+	draw_string(FACE,Vector2(x-width*.5,y),line,HORIZONTAL_ALIGNMENT_CENTER,width,size,color)
 
 func _draw() -> void:
-	draw_rect(Rect2(0,0,WIDTH,HEIGHT),INK)
-	if time < 0:
-		for i in 11:
-			draw_line(Vector2(-330+i*173,HEIGHT),Vector2(i*173,0), SKY if i%2 else FIRE,53.)
-		draw_rect(Rect2(0,136,WIDTH,272),INK)
-		_text("ДОНБАСС  АРЕНА",Vector2(WIDTH*.5,317),WIDTH-56,121,WHITE)
+	if time<0:
+		draw_rect(Rect2(0,0,WIDTH,HEIGHT),INK)
+		_text("ДОНБАСС  АРЕНА",512,321,908,94,WHITE)
 		return
-	draw_rect(Rect2(0,0,WIDTH,95), SKY)
-	draw_rect(Rect2(0,95,WIDTH,5), FIRE)
-	_text("Воспоминание · Стамбул · 20 мая 2009",Vector2(608,70),WIDTH-44.,63,WHITE)
-	_text("Шахтёр",Vector2(245,233),445.,117,WHITE)
-	_text("2:1",Vector2(608,245),280.,164,SUN)
-	_text("Вердер",Vector2(973,233),445.,117,WHITE)
-	for i in 39:
-		draw_rect(Rect2(0,277+i*7,WIDTH,7),FIRE.lerp(SUN, float(i)/38.))
-	for i in 64:
-		var x := fposmod(i*133.55 + 35.*sin(time*2.7+i), WIDTH)
-		var y := 281.0+fposmod(i*103.7 + 118.0*time, HEIGHT-281)
-		draw_line(Vector2(x,y), Vector2(x+10.*sin(time*7.0+i),y+9.0), WHITE if i%3 else INK,5.)
-	for i in 9:
-		var phase := time*5.8 + i*2.1
-		var jump := maxf(0.,sin(phase)) * (13. + i%3*8.)
-		var p := Vector2(608+(i-4)*143 + sin(.57*phase)*9.,443-jump+(i%2*22))
-		var raise := cos(phase*.47)
-		_player(p,raise, i)
-
-func _player(p: Vector2, t: float, id: int) -> void:
-	draw_circle(p,23.,INK)
-	draw_circle(p+Vector2(-1,-8),22.-(id%4),INK)
-	for s: int in [-1,1]:
-		draw_circle(p+Vector2(22*s,3),4.6,INK)
-	draw_rect(Rect2(p.x-14,p.y+15,28,30),INK)
-	var torso := p+Vector2(0,46)
-	draw_colored_polygon(PackedVector2Array([
-		torso+Vector2(-45,-8), torso+Vector2(45,-8),
-		torso+Vector2(34,160),torso+Vector2(-33,160)
-	]),INK)
-	var lift := smoothstep(.18,1.2,time)
-	for side: int in [-1,1]:
-		var shoulder := torso +Vector2(33*side,2)
-		var elbow := shoulder + Vector2(37*side, -8-31*t)
-		var hand := elbow + Vector2((id%3-1)*25*side,-72+14*t)
-		if id == 4:
-			elbow = p+Vector2(68*side,9.-24.*lift)
-			hand = p+Vector2(17*side,-39.-36.*lift)
-		draw_line(shoulder,elbow,INK,22.)
-		draw_line(shoulder,shoulder.lerp(elbow,.63),INK,34.)
-		draw_line(elbow,hand,INK,19.)
-		draw_circle(elbow,11.,INK)
-		draw_circle(hand,12.,INK)
-		draw_circle(hand+Vector2(7*side,-6),6.,INK)
-		draw_circle(hand+Vector2(-10*side,2),5.,INK)
-	if id == 4:
-		var base := p+Vector2(0,-38.-36.*lift)
-		draw_colored_polygon(PackedVector2Array([
-			base+Vector2(-13,10), base+Vector2(-32,-61),
-			base+Vector2(32,-61),base+Vector2(13,10)
-		]),WHITE)
-		draw_line(base+Vector2(-31,-53),base+Vector2(31,-53),SUN,5.)
-		draw_line(base+Vector2(-21,8),base+Vector2(21,8),INK,12.)
+	# Тихая серая задняя стенка и свет от дальних трибун.
+	for i in 280:
+		var x := fposmod(119.576*i,WIDTH)
+		var y := 282.+fposmod(39.103*i,288.)
+		var tone := Color("f6dba3") if i%4 else WHITE
+		tone.a = .15+.23*pow(.5+.5*sin(i+time*5.),4.)
+		var s := .8+fposmod(3.43*i,2.1)
+		draw_circle(Vector2(x,y),s,tone)
+	draw_rect(Rect2(0,0,WIDTH,243),INK)
+	for i in 26:
+		draw_rect(Rect2(0,243+i*3,WIDTH,3),Color(INK,1.-i/26.))
+	_text("Воспоминание · Стамбул · 20 мая 2009",512,64,938,49,Color("d4d8dc"))
+	draw_line(Vector2(51,92),Vector2(973,92),Color("46535f"),2.)
+	_text("Шахтёр",190,212,310,88,WHITE)
+	_text("2:1",512,238,270,169,GOLD)
+	_text("Вердер",834,212,315,88,WHITE)

@@ -78,6 +78,10 @@ func _start() -> void:
 			quit(1)
 			return
 	print("ARENA FLOOR OK")
+	if stand.field.roster.size()!=23 or not is_equal_approx(stand.screen.SIZE.x*stand.screen.SIZE.y,92.):
+		push_error("Неверное количество участников матча либо неверный размер табло")
+		quit(1)
+		return
 	if render:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/arena"))
 	for track in ["arena","applause","whistle"]:
@@ -86,7 +90,7 @@ func _start() -> void:
 			push_error("Ошибка импорта " + track)
 			quit(1)
 			return
-	if not await _walk():
+	if "--frames" not in OS.get_cmdline_user_args() and not await _walk():
 		quit(1)
 		return
 	stand.celebrate()
@@ -103,8 +107,12 @@ func _start() -> void:
 	camera.near = 0.025
 	camera.far = 305
 
-	await _view(stand.eye, Vector3(0, 12.8, -124), 15.0, "board")
-	stand.tick(8.5)
+	await _view(stand.eye, stand.screen.position, 3.65, "board")
+	for j in 3:
+		stand.tick(1.75 if j==0 else 2.775)
+		var from := Vector3(7.5,-11.95,-38.5).lerp(Vector3(4.5,-12.55,-39.2),j*.5)
+		await _view(from,Vector3(-1.6,-13.55,-49),30.,"pitch"+str(j))
+	stand.tick(5.2)
 	await _view(stand.eye, stand.look, 50.0, "frame")
 	await _view(stand.eye, stand.look, 39.0, "finder")
 	await _view(Vector3(-64,8.1,-28), Vector3(0,-5,-100), 66.0, "refCorner")

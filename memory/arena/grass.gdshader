@@ -11,6 +11,16 @@ float rectangle(vec2 p, vec2 half_size) {
 	return abs(max(d.x, d.y));
 }
 
+float hash(vec2 p) {
+	vec3 v = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+	v += dot(v,v.yzx+33.33);
+	return fract((v.x+v.y)*v.z);
+}
+float soil(vec2 q){
+	vec2 i=floor(q), f=fract(q);
+	f=f*f*(3.-2.*f);
+	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+}
 void fragment() {
 	vec2 p = abs(field);
 	vec2 penalty = vec2(p.x, 52.5 - p.y);
@@ -27,10 +37,16 @@ void fragment() {
 		line = min(line, abs(length(p-vec2(34.0,52.5))-1.0));
 	}
 	float grain = fract(52.982 * fract(dot(FRAGCOORD.xy,vec2(.06711, .005837))));
-	float cut = step(0.5, fract((field.y-52.5)/10.5));
-	vec3 turf = mix(vec3(0.239,0.531,0.282), vec3(0.277,0.593,0.313),cut);
-	turf *= 0.95+grain*0.095 + 0.023*sin(field.x*2.7+sin(field.y*.25));
-	turf *= 1.15 - .39 * smoothstep(25.,57.,length(p*vec2(1.13,.91)));
+	float cut = smoothstep(.47,.52,fract((field.y-52.5+.082*soil(field*.58))/11.67));
+	vec3 turf = mix(vec3(.248,.461,.186),vec3(.306,.536,.234),cut);
+	float patch = soil(field*.42)*.36 + soil(field*3.3)*.42 + soil(field*13.8)*.22;
+	float wear = 1.-smoothstep(.42,6.1,length(vec2(p.x*.83,penalty.y*1.52)));
+	wear += .52*(1.-smoothstep(.7,1.86,length(penalty-vec2(0.,11.0))));
+	wear += .22*(1.-smoothstep(.4,2.,length(p)));
+	turf = mix(turf,vec3(.435,.396,.242),clamp(wear*(1.17-patch),.0,.79));
+	turf *= .76+.49*patch;
+	turf *= .949+grain*.103+.019*sin(field.x*3.64+sin(field.y*.31));
+	turf *= 1.12 - .24 * smoothstep(24.,62.,length(p*vec2(1.1,.94)));
 	float edge = max(p.x-34., p.y-52.5);
 	turf = mix(turf, vec3(.101,.242,.175), smoothstep(.5,4.,edge));
 	turf = mix(turf, vec3(0.8,0.93,0.86), 1. - smoothstep(.052,.11+min(1.0,length(fwidth(field)))*.34,line));

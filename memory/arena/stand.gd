@@ -9,6 +9,7 @@ var bowl := preload("res://memory/arena/bowl.gd").new()
 var screen := preload("res://memory/arena/screen.gd").new()
 var fans := preload("res://memory/arena/supporters.gd").new()
 var paper := preload("res://memory/arena/confetti.gd").new()
+var field := preload("res://memory/arena/field.gd").new()
 var clock := 0.0
 var after_goal := -1.0
 
@@ -25,6 +26,7 @@ func tick(dt: float) -> void:
 	screen.tick(after_goal)
 	fans.tick(clock, after_goal)
 	paper.tick(after_goal)
+	field.tick(clock,after_goal)
 
 func celebrate() -> void:
 	after_goal = 0.0
@@ -103,3 +105,5 @@ func _scenery() -> void:
 	fans.build()
 	add_child(paper)
 	paper.build()
+	add_child(field)
+	field.build()
