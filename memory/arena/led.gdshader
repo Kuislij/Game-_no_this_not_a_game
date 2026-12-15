@@ -3,7 +3,8 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 uniform sampler2D live : filter_linear, repeat_disable;
 void fragment(){
-	vec2 n = vec2(512.,288.);
+	// Preserve each pixel of the replay at the close end of the pan.
+	vec2 n = vec2(textureSize(live,0));
 	vec2 px = UV*n;
 	vec2 footprint = fwidth(px);
 	float resolve = 1.-smoothstep(.38,1.15,max(footprint.x,footprint.y));
@@ -17,6 +18,6 @@ void fragment(){
 		    +texture(live,UV+vec2(q.x,-q.y)).rgb+texture(live,UV+vec2(-q.x,q.y)).rgb);
 	}
 	float dots = 1.-smoothstep(.27,.615,length(fract(px)-.5));
-	float mask = mix(.93,.51+dots*.65,resolve);
+	float mask = mix(.945,.78+dots*.24,resolve);
 	ALBEDO = vec3(.022,.027,.035) + rgb*mask;
 }

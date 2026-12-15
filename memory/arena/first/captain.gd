@@ -78,7 +78,7 @@ func _leg(side:float,tag:String,hop:float) -> void:
 	_rotate(shin,Basis(Quaternion(rest_lower.normalized(),(b-knee).normalized())))
 	_rotate(shoe,Basis(Vector3.UP,.099*side))
 
-func _grip(side:float,tag:String) -> void:
+func _grip(side:float,tag:String,amount:float) -> void:
 	var arm:="upperarm01"+tag
 	var forearm:="lowerarm01"+tag
 	var hand:="wrist"+tag
@@ -92,7 +92,12 @@ func _grip(side:float,tag:String) -> void:
 	var a:=_at(arm)
 	var upper:=_origin(forearm)-_origin(arm)
 	var lower:=_origin(hand)-_origin(forearm)
-	var elbow:=_joint_point(a,wrist,Vector3(side*.711,-.622,.158),upper.length(),lower.length())
+	# Tuck the elbows behind the wrist on the way up. The shoulder turns
+	# around a fixed hand target, without propagating its twist to the cup.
+	var tucked:=smoothstep(.17,.98,amount)
+	var pole:=Vector3(side*.665,-.733,-.042).lerp(
+		Vector3(side*(.53+.04*side),-.49,-.392+.064*side),tucked)
+	var elbow:=_joint_point(a,wrist,pole,upper.length(),lower.length())
 	var to_elbow:=elbow-a
 	var to_wrist:=wrist-elbow
 	var upper_rot:=_frame(to_elbow,to_wrist)*_frame(upper,lower).inverse()
@@ -121,8 +126,18 @@ func _grip(side:float,tag:String) -> void:
 			if j<3:length=_origin(name_prefix+str(j+1)+tag).distance_to(_origin(bone))
 			var angle:=atan2(start.z,side*start.x)
 			var radius:=.12375+.011*smoothstep(-.046,.009,start.y)
-			if finger==5:radius=.11675
+			if finger==5:radius=.11612
+			# Fix each pad in cup space. The index lies on the upper lip and
+			# the ring and little fingers curl under the taper.
 			var dy:=.0026
+			if finger==2:
+				dy+=.00134+.00038*side
+				radius-=.00104
+			elif finger==4:
+				dy-=.00132
+				radius-=.00056
+			elif finger==3:
+				radius-=.0003
 			if finger==1:
 				length=-length
 				radius=.13952
@@ -140,7 +155,9 @@ func pose(t:float,_travel:float,_speed:float,_action:int,amount:float) -> void:
 	var twist:=.079*sin(t*3.2+phase)
 	body.transform=Transform3D(Basis.from_euler(Vector3(lean,twist,0)),Vector3(.0,.953+lift,.0))
 	var center:=FLIP*(body.transform*Vector3(.0,.443+.326+.193*amount,-.223)+Vector3.UP*.014)*former_scale
-	center.z=maxf(center.z,lerpf(.376,.19,smoothstep(.467,.992,amount)))
+	# Finish extending the elbows under the plinth, clear of the temples.
+	center.y+=(.068-.32*jump)*smoothstep(.05,1.,amount)
+	center.z=maxf(center.z,lerpf(.376,.224,smoothstep(.467,.992,amount)))
 	cup_pose=Transform3D(Basis(Vector3.BACK,.056*sin(t*3.)),center)
 	var pelvis:Transform3D=rest["root"]
 	pelvis.origin.y=rest_height-.027+.007*sin(t*3.+phase)+.563*jump
@@ -154,4 +171,4 @@ func pose(t:float,_travel:float,_speed:float,_action:int,amount:float) -> void:
 		_leg(side,tag,.0)
 		var raise_shoulder:=Basis(Vector3.BACK,side*(.236+.217*amount))
 		_rotate("clavicle"+tag,Basis.from_euler(Vector3(-lean,twist,0.))*raise_shoulder)
-		_grip(side,tag)
+		_grip(side,tag,amount)

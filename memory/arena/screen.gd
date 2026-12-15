@@ -13,6 +13,7 @@ func build() -> void:
 	position = POSITION
 	monitor.size = Vector2i(Replay.WIDTH,Replay.HEIGHT)
 	monitor.own_world_3d = true
+	monitor.msaa_3d = Viewport.MSAA_4X
 	monitor.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(monitor)
 	monitor.add_child(replay)

@@ -1,6 +1,5 @@
 extends Node2D
-## Собственный повтор с низкой камерой и контровым светом. Спортсмены
-## используют тот же раздельный риг, что и игроки на поле.
+## Повтор в собственном окружении. Свет не влияет на поле и трибуны.
 const FACE := preload("res://assets/nunito.ttf")
 const Player := preload("res://memory/arena/footballer.gd")
 const Holder := preload("res://memory/arena/first/captain.gd")
@@ -23,8 +22,8 @@ func build(monitor: SubViewport) -> void:
 	cam.environment.background_mode = Environment.BG_COLOR
 	cam.environment.background_color = Color("535b68")
 	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	cam.environment.ambient_light_color = Color("8b6a51")
-	cam.environment.ambient_light_energy = .14
+	cam.environment.ambient_light_color = Color("c2cce2")
+	cam.environment.ambient_light_energy = .231
 	monitor.add_child(cam)
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-28,201,0)
@@ -36,7 +35,20 @@ func build(monitor: SubViewport) -> void:
 	back.light_color = Color("b0cceb")
 	back.light_energy = .74
 	monitor.add_child(back)
-	# Узкий блик на серебряной чаше без фронтальной засветки футболистов.
+	# Тёплая верхняя группа слева от камеры и рассеянный свет трибун.
+	# Угол даёт полутон на дальней щеке, блик серебра держим отдельно.
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-28,-37,0)
+	key.light_color = Color("fff1e0")
+	key.light_energy = .822
+	key.light_specular = .34
+	monitor.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-7,56,0)
+	fill.light_color = Color("c6deff")
+	fill.light_energy = .265
+	fill.light_specular = .11
+	monitor.add_child(fill)
 	var glint := OmniLight3D.new()
 	glint.position = Vector3(.444,2.52,.671)
 	glint.light_color = Color("fff3db")
