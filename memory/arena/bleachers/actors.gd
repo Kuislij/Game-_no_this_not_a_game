@@ -97,17 +97,25 @@ func _joint(node:Node3D,a:Vector3,b:Vector3) -> void:
 	rotation.y*=d.length()
 	node.transform=Transform3D(rotation,a)
 
+func _shoulder(f,side:float) -> Vector3:
+	return f.torso.transform*Vector3(.186*side*BUILD[f.variant],1.393,.0)
+
 func _bend(f,j:int,hand:Vector3,wrist_basis:Basis,embrace:=.0) -> void:
 	var side:=j*2.-1.
-	var shoulder:Vector3=f.torso.transform*Vector3(.186*side*BUILD[f.variant],1.393,.0)
+	var shoulder:=_shoulder(f,side)
 	var palm_center:=Vector3(0,.061,-.002) if f.scarf else Vector3(0,.082,.022)
 	var wrist:=hand-wrist_basis*palm_center
 	var line:=wrist-shoulder
 	var dir:=line.normalized()
 	var pole:=Vector3(.59*side,-.822,.331)
 	if not f.scarf:
-		pole=pole.lerp(Vector3(.23*side,-.74,.61),smoothstep(.023,.289,line.y))
-	pole=pole.lerp(Vector3(.19*side,.603 if j==1 else -.677,.93),embrace)
+		# Keep the elbow pointing out through the horizontal. A pole opposite
+		# the raised forearm can invert a fully bent elbow in a single frame.
+		pole=Vector3(.79*side,-.69,.06).lerp(Vector3(.77*side,-.044,.48),smoothstep(-.19,.41,line.y))
+	if embrace>0.:
+		var under:=Vector3(.34,-.169,1.12)
+		var over:=Vector3(.19,.603,.93)
+		pole=pole.lerp(over if j==1 else under,embrace)
 	var bend:=(pole-dir*pole.dot(dir)).normalized()
 	var elbow:=shoulder+line*.516+bend*sqrt(maxf(.0019,.307*.307-line.length_squared()*.25))
 	if not f.scarf and f.activity!=2:
@@ -119,6 +127,9 @@ func _bend(f,j:int,hand:Vector3,wrist_basis:Basis,embrace:=.0) -> void:
 		line=wrist-shoulder
 		dir=line.normalized()
 		bend=(pole-dir*pole.dot(dir)).normalized()
+		# Keep some bend in long salutes without stretching a sleeve.
+		line=line.limit_length(.606)
+		wrist=shoulder+line
 		elbow=shoulder+line*.516+bend*sqrt(maxf(.0019,.307*.307-line.length_squared()*.25))
 	_joint(f.arms[j*3],shoulder,elbow)
 	_joint(f.arms[j*3+1],elbow,wrist)
@@ -128,7 +139,7 @@ func _bend(f,j:int,hand:Vector3,wrist_basis:Basis,embrace:=.0) -> void:
 		glove.basis.x*=-1.
 
 func _scarf(f,t:float,cheer:float,pulse:float) -> void:
-	var y:=lerpf(1.259,1.941,cheer)
+	var y:=lerpf(1.259,1.923,cheer)
 	# Move away from the face before lifting. The elbows stay bent below
 	# the grips even at full extension. Loose ends lag in knit.gdshader.
 	var z:=lerpf(-.39,-.204,cheer)-.144*sin(PI*cheer)
@@ -136,25 +147,44 @@ func _scarf(f,t:float,cheer:float,pulse:float) -> void:
 	var center:=Vector3(sway,y+.032*cos(t)+pulse*.056,z+.027*cos(t*.76))
 	f.scarf.position=center
 	f.scarf.rotation=Vector3(-.093+.11*sin(t*.414),.068*sin(t),(.061+.036*cheer)*sin(t*.88+f.phase))
+	# Limit the whole scarf, never detach either glove from the knitted grip.
+	# Compute the highest common centre allowed by both elbow circles.
+	var ceiling:=INF
+	for side:float in [-1.,1.]:
+		var delta:Vector3=f.scarf.transform*Vector3(side*Loom.GRIP,-.061,.002)-_shoulder(f,side)
+		var height:=sqrt(maxf(.0,.605*.605-delta.x*delta.x-delta.z*delta.z))
+		ceiling=minf(ceiling,center.y+height-delta.y)
+	# Blend into the restraint to avoid a hard stop when an elbow unfurls.
+	var gap:=ceiling-center.y
+	if gap<.034:
+		center.y=minf(center.y,ceiling)-.0085*pow(maxf(.0,1.-absf(gap)/.034),2.)
+		f.scarf.position=center
 	for j in 2:
 		var hand:Vector3=f.scarf.transform*Vector3((j*2.-1)*Loom.GRIP,.0,.0)
 		_bend(f,j,hand,f.scarf.basis)
 
 func _hands(f,t:float,cheer:float,pulse:float,seated:float,offset:Vector3,lean:float) -> void:
-	var beat:=t*(1.73+.119*sin(f.phase))
-	var clap:=pow(.5+.5*cos(beat),1.27)
+	# Each spectator accents a different beat with brief pauses between claps.
+	var clap:=.0
+	if f.activity==2:
+		var beat:float=t*(1.76+.174*sin(f.phase))+.47*sin(.67*t+f.phase)
+		var cadence:float=beat+.39*cheer*sin(.923*t)
+		clap=smoothstep(.04,.93,.5+.5*cos(cadence))*(.75+.25*cos(.318*t+f.phase))
 	for j in 2:
 		var side:=j*2.-1.
 		var target:=Vector3.ZERO
 		var wrist:=Basis.IDENTITY
 		if f.activity==2:
 			# Fingers point up and forward, the palms face one another.
-			var spread:float=.021+clap*(.126+.056*cheer)
+			var spread:float=.03515+clap*(.139+.058*cheer)
 			var pitch:=.614-.2*cheer
-			target=Vector3(side*spread,1.244+.228*cheer+.06*sin(t)+.112*pulse+.012*side,-.473+.059*cos(.41*t))
-			wrist=Basis(Vector3.RIGHT,-pitch)*Basis(Vector3.UP,side*(PI*.5+.243*clap))
+			target=Vector3(side*spread,1.244+.228*cheer+.06*sin(t)+.112*pulse+(.002+.01*clap)*side,-.473+.059*cos(.41*t))
+			wrist=Basis(Vector3.RIGHT,-pitch)*Basis(Vector3.BACK,side*(.246-.14*clap))*Basis(Vector3.UP,side*(PI*.5+.113*clap))
 		else:
 			var lift:=cheer if f.activity==0 or j==1 else .126+.105*cheer
+			# One hand leads the other. The wrist clears the cheek on the way up.
+			if j==0 and f.activity==0:
+				lift-=.38*lift*(1.-lift)
 			var wave:=sin(t+j+.726*f.phase)
 			var low:=Vector3(side*(.077+.039*wave),1.035+.082*sin(t*.526+j),-.349)
 			var high:=Vector3(side*(.221+.044*wave),1.844+.091*wave+.146*pulse,-.191-.046*cos(t*.5))
@@ -162,6 +192,7 @@ func _hands(f,t:float,cheer:float,pulse:float,seated:float,offset:Vector3,lean:f
 				low.y+=.159
 				low.z-=.028
 			target=low.lerp(high,lift)
+			target+=Vector3(.093*side,.0,-.139)*sin(PI*lift)
 			wrist=Basis(Vector3.RIGHT,-1.55*(1.-lift)-.095)*Basis(Vector3.UP,side*(.81+.257*wave))
 		target+=offset
 		target.y+=.087*seated
@@ -216,7 +247,9 @@ func act(f,clock:float,after:float,aisle_x:float=-10.) -> void:
 			start=-.481 if f.stall<0 else .108
 		elif f.stall==-2:
 			start=-.298
-	var cheer:=smoothstep(start,start+.476,beat)
+	var length:=.586+.057*cos(phase*2.)
+	if not f.scarf and f.activity!=2:length+=.241 if f.starts_seated else .128
+	var cheer:=smoothstep(start,start+length,beat)
 	var reaction:=smoothstep(start+.089,start+.421,beat)*(1.-smoothstep(start+.502,start+1.123,beat))
 	# A second smaller surge follows the players reaching one another.
 	var echo:=after-9.78-.176*sin(phase)
@@ -250,7 +283,10 @@ func act(f,clock:float,after:float,aisle_x:float=-10.) -> void:
 	f.torso.position=hip+offset-f.torso.basis*hip
 	f.head.position=f.torso.transform*Vector3(.0,1.457,.0)
 	f.head.rotation=Vector3(-.136+.05*sin(t*.7)+.143*cheer, .214*sin(.517*t)+.126*sin(.136*t),.05*cos(.47*t)+rock)
-	f.head.rotation.y+=face_neighbour*1.126
+	# Look up at the board ahead of the lift, then track the players.
+	var read_board:=smoothstep(-.25,.04,beat-start)*(1.-smoothstep(.47,1.48,beat-start))
+	f.head.rotation.y+=face_neighbour*1.126+.147*read_board
+	f.head.rotation.x+=.172*read_board-.107*reaction
 	if f.scarf:
 		_scarf(f,t,cheer,pulse)
 	else:

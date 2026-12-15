@@ -32,6 +32,10 @@ var turn_speed:=.0
 var curve:=.0
 var pivot:=.0
 var sprint:=.0
+var braking:=0.
+var surge:=0.
+var lead:=0.
+var shift:=0.
 var stopped:=0.
 var time:=0.
 var crouch:=0.
@@ -130,6 +134,10 @@ func _reset():
 	travel=Vector3.ZERO
 	stopped=0.
 	sprint=0.
+	braking=0.
+	surge=0.
+	lead=0.
+	shift=0.
 	time=0.
 	crouch=0.
 	voice=0.
@@ -164,22 +172,39 @@ func locomotion(dt:float,target:float,jump:float,action:String):
 	displacement.y=0.
 	previous=global_position
 	travel=displacement/maxf(.001,dt)
+	# Anticipate a turn before the trunk catches up. Heading stays independent
+	# of the spring arm. Limit lift at 180 degrees to a comfortable neck yaw.
+	var intent:=clampf(remaining*1.24,-.52,.52) if anticipation else 0.
+	lead=lerpf(lead,intent,1.-exp(-dt*(32. if anticipation else 13.)))
+	var acceleration:float=(target-speed)/maxf(dt,.001)
+	var ground:=jump<0. and action!="crouch" and after_landing>.14
+	var braking_target:=smoothstep(2.,14.,-acceleration) if ground else 0.
+	braking=lerpf(braking,braking_target,1.-exp(-dt*(29. if braking_target>.0 else 8.)))
+	surge=lerpf(surge,clampf(acceleration/10.,0.,1.) if ground else 0.,1.-exp(-dt*12.))
 	speed=maxf(0.,target)
 	if target>.0 and travel.length()<.001:
 		travel=motion.basis*Vector3.FORWARD*target
 	pace=lerpf(pace,speed,1.-exp(-dt*(19. if speed>pace else 12.)))
 	sprint=lerpf(sprint,smoothstep(.04,.77,speed),1.-exp(-dt*17.))
-	trot=smoothstep(1.34,1.92,pace)
-	gallop=smoothstep(1.97,2.95,pace)
-	stride=lerpf(.551,.628,smoothstep(.53,1.38,pace))
-	stride=lerpf(stride,.709,trot)
-	stride=lerpf(stride,1.079,gallop)
-	stance=lerpf(.598,.524,smoothstep(.79,1.38,pace))
-	stance=lerpf(lerpf(stance,.442,trot),.287,gallop)
+	# Match measured cycle distances of the four supplied gaits near their
+	# native speeds. Interpolate stride length, not playback time.
+	trot=smoothstep(.954,1.375,pace)
+	gallop=smoothstep(2.12,3.06,pace)
+	stride=lerpf(.396,.418,smoothstep(.35,.57,pace))
+	stride=lerpf(stride,.618,smoothstep(.54,1.32,pace))
+	stride=lerpf(stride,.771,smoothstep(1.22,2.01,pace))
+	stride=lerpf(stride,1.224,gallop)
+	stance=lerpf(.632,.531,smoothstep(.51,1.38,pace))
+	stance=lerpf(lerpf(stance,.419,trot),.241,gallop)
 	advance=(dt*speed+absf(swept)*.088)/stride
 	cycle=fposmod(cycle+advance,1.)
 	stopped=stopped+dt if speed<.048 else .0
 	time+=dt
+	# A held shift onto one forelimb between two quiet intervals.
+	var watch:=fposmod(time,12.76)
+	shift=(smoothstep(1.37,2.42,watch)-smoothstep(4.09,5.14,watch)
+		-.78*(smoothstep(7.46,8.33,watch)-smoothstep(10.21,11.38,watch)))
+	shift*=smoothstep(.38,1.04,stopped)*(1.-airborne)*(1.-touch)
 	if jump>=0.:
 		if previous_jump<0.:
 			var host:=get_parent()
@@ -206,9 +231,10 @@ func _orient(position:Vector3,rotation_delta:Basis,at:Vector3) -> Transform3D:
 func core(jump:float):
 	var phase:=TAU*cycle
 	var gait:=sprint*(1.-crouch)*(1.-airborne)
-	var walk:=gait*(1.-gallop)
+	var walk:=gait*(1.-gallop)*(.63+.37*smoothstep(.35,1.17,pace))
 	var bound:=gait*gallop
-	var breath:=sin(time*2.7+.26*sin(time*1.52))*.0018
+	var breath:=sin(time*2.73+.26*sin(time*1.52))*.0023
+	var settle:=braking*(1.-airborne)
 	var rib_beat:=sin(2.*phase-1.08)
 	var rear_beat:=sin(2.*phase-3.18)
 	# Ribcage high when a paw passes beneath the shoulder, low at contact.
@@ -216,19 +242,27 @@ func core(jump:float):
 	var hip:=Vector3(.008*walk*cos(phase-1.49),.006*walk*rear_beat,0.)
 	var front_tilt:=Vector3(.027*rib_beat*walk,.044*walk*cos(phase+1.1),-.038*walk*sin(phase))
 	var back_tilt:=Vector3(-.022*walk*rear_beat,.059*walk*cos(phase-1.2),.042*walk*cos(phase))
-	mid.y+=bound*(.017*sin(phase+1.65)-.019)
-	hip.y+=bound*(.016*sin(phase-1.4)-.012)
-	var fold:=bound*cos(phase+.84)
-	mid.z+=.015*fold
+	# Leading forefoot lands near phase .47. Compress after contact,
+	# then retract the hindquarters toward the chest before push-off.
+	var fold:=bound*cos(phase+1.50)
+	mid.y+=bound*(.023*sin(phase+.84)-.013)
+	hip.y+=bound*(.025*sin(phase-1.47)-.006)
+	mid.z+=.016*fold
 	hip.z-=.018*fold
-	front_tilt.x-=fold*.094
-	back_tilt.x+=fold*.096
+	front_tilt.x-=fold*.132
+	back_tilt.x+=fold*.164
+	mid+=Vector3(.007*shift,-.013*settle+.005*surge,-.014*settle)
+	hip+=Vector3(-.004*shift,.007*settle-.009*surge,.008*surge)
+	front_tilt.x+=.056*surge-.065*settle
+	back_tilt.x+=.038*settle
+	front_tilt.z+=.026*shift
+	mid.y-=.003*absf(shift)
 	# Shoulders lead the pelvis. Banking, side-step and heading lag are
 	# independent of the orbit camera and never turn the collision shape.
 	mid.x-=.014*curve
-	hip.x-=.046*pivot
-	front_tilt.y+=.155*curve
-	back_tilt.y-=.406*pivot
+	hip.x-=.031*pivot
+	front_tilt.y+=.153*curve+.14*lead
+	back_tilt.y-=.24*pivot
 	front_tilt.z+=.096*curve
 	back_tilt.z+=.054*pivot
 	var compress:=crouch
@@ -250,7 +284,10 @@ func core(jump:float):
 		recover=sin(PI*pow(after_landing/.24,.62))
 		mid.y-=.054*(1.-smoothstep(.0,.073,after_landing))
 	mid+=Vector3(0.,-.059*compress-.042*recover,.017*compress)
-	hip+=Vector3(0.,-.073*compress-.041*recover,-.012*compress)
+	hip+=Vector3(0.,-.073*compress-.039*recover,-.012*compress)
+	if jump<0. and after_landing<.24:
+		hip.y+=.016*(1.-smoothstep(.025,.079,after_landing))
+		hip.y-=.012*sin(PI*smoothstep(.048,.205,after_landing))
 	front_tilt.x+=.121*compress-.105*recover
 	back_tilt.x+=.132*compress
 	var hip_basis:=Basis.from_euler(back_tilt)
@@ -263,7 +300,7 @@ func core(jump:float):
 		var t:=smoothstep(.0,1.,along)
 		var center:Vector3=(haunch*here).lerp(torso*here,t)
 		var flex:=4.*along*(1.-along)
-		center.y+=flex*(.013*compress+.008*fold-.006*stretch)
+		center.y+=flex*(.013*compress+.019*fold-.006*stretch)
 		bone(key,center,hip_basis.slerp(chest_basis,t))
 	body_shadow.visible=airborne<.112
 	body_shadow.scale=Vector3.ONE*(1.-.999*airborne)
@@ -272,23 +309,27 @@ func core(jump:float):
 var tail_vectors:Array[Vector3]=[]
 
 func expression(_dt:float,jump:float):
-	var looking:=sin(time*1.03+.77*sin(time*1.391))*.088+sin(time*.61+.74)*.094
+	var watch:=fposmod(time,12.76)
+	var glance:=smoothstep(1.47,1.64,watch)-smoothstep(3.24,3.62,watch)
+	var noise:=smoothstep(6.78,6.94,watch)-smoothstep(8.67,9.20,watch)
+	var looking:=.193*glance-.248*noise+.027*sin(time*1.3)
 	var lift:=.0
 	if jump>=.0:
 		lift=.147*sin(TAU*jump+.1)
 	var idle:=(1.-sprint)*(1.-airborne)
 	var scanning:=idle*looking
-	var nod:=.028*cos(time*1.54)
+	var nod:=.012*cos(time*1.54)+idle*(.032*glance-.056*noise)-.071*braking
 	var talk:=voice*(.6+.4*sin(time*9.1))
 	var rotation_delta:=Vector3(nod-.072-.093*sprint+.092*crouch+lift-.23*sleepy+.132*touch+.13*talk,
-		scanning+.335*curve+.045*sprint*sin(cycle*TAU),-.051*curve-.042*idle*sin(time*.78))
+		scanning+.274*curve+lead+.027*sprint*sin(cycle*TAU),-.051*curve-.042*idle*sin(time*.78))
 	head_delta=Basis.from_euler(rotation_delta)
 	var back:Vector3=torso*home.Neck
 	var skull_origin:Vector3=torso*home.Head
 	var movement:Vector3=skull_origin-home.Head
 	movement.y*=lerpf(.69,.93,crouch+airborne*.25)
-	movement.y-=sprint*.015
-	movement.z-=.016*sprint+.006*crouch
+	movement.y-=sprint*.018+.008*trot-.007*gallop
+	movement.y-=.005*braking
+	movement.z-=.022*sprint+.006*crouch+.010*gallop
 	movement.x-=.034*rotation_delta.y
 	movement.y+=.005*idle*sin(time*1.78)+.012*talk
 	var aim:Vector3=home.Head+movement
@@ -306,9 +347,10 @@ func expression(_dt:float,jump:float):
 		var suffix:=".R" if s>0 else ".L"
 		var key:="Ear"+suffix
 		var clock:float=fposmod(time*(1. if s>0 else .87)+(3.1 if s>0 else .16),5.41)
-		var flick:=sin(PI*smoothstep(.0,.31,clock))
+		var flick:=sin(PI*smoothstep(.0,.31,clock))*(1.-.7*sprint)
 		var ear:=Vector3(.108*idle-.14*sprint-.21*flick,-s*(.154+.136*sprint+.3*flick),-s*(.055+.094*flick))
-		ear.y-=scanning*.41+.14*curve
+		ear.y-=scanning*.41+.14*curve+.42*lead
+		ear.x+=.15*braking-.10*surge-.1*noise*s
 		bone(key,skull*home[key],head_delta*Basis.from_euler(ear))
 		key="Fan"+suffix
 		var fan:=Vector3(.033*cos(time*2.7)+.096*talk,s*(.064*sprint+.148*talk),.021*sin(time*2.3))
@@ -318,7 +360,7 @@ func expression(_dt:float,jump:float):
 	var blink_left:=maxf(_blink(clock-2.677),_blink(clock-7.909))
 	coat.set_shader_parameter("blink",Vector2(lid,blink_left).lerp(Vector2.ONE,sleepy))
 	coat.set_shader_parameter("head_axes",motion.basis*head_delta)
-	coat.set_shader_parameter("gaze",Vector2(-1.48*curve-.67*idle*sin(time*2.63),.28+.65*lift+.26*cos(time*2.4)))
+	coat.set_shader_parameter("gaze",Vector2(-1.24*curve-2.31*lead-idle*(glance-noise)*.67,.28+.65*lift+.17*cos(time*2.4)-.4*braking))
 	coat.set_shader_parameter("alertness",.486+.18*sprint+.168*airborne-.047*cos(time*1.95))
 	coat.set_shader_parameter("pupil",.68-.041*cos(time*1.24)+.045*sprint)
 
@@ -330,7 +372,7 @@ func tail(dt:float,jump:float):
 	var idle:=(1.-sprint)*(1.-airborne)
 	var push:=.0
 	if jump>=0.:push=sin(jump*TAU-PI*.09)
-	var walk:=.163*sin(TAU*cycle-1.36)*sprint
+	var walk:=.113*sin(TAU*cycle-1.36)*sprint
 	for i in 20:
 		var t:=float(i)/19.
 		# A damped yaw lag is bounded in body space. Interpolating world
@@ -338,13 +380,15 @@ func tail(dt:float,jump:float):
 		# the flanks, or flip all the skin on the inside of a bend.
 		var bend:=.32+1.23*smoothstep(.0,.68,t)+.8*smoothstep(.61,1.,t)
 		var flow:float=-.157+.255*sin(PI*t)+.64*smoothstep(.72,1.,t)
-		flow-=.22*gallop
+		flow-=.25*trot-.17*gallop
+		flow+=.29*braking-.115*surge
 		var height:=lerpf(flow,bend,idle)
-		height+=.115*sin(time*2.03-3.1*t)*(.12+t)
+		height+=.044*sin(time*2.03-3.1*t)*(.12+t)
+		height+=.16*shift*smoothstep(.63,1.,t)
 		height+=airborne*(-.75*push-.2)+.18*crouch+.288*absf(curve)
-		var wave:=.184*sin(time*1.67-2.14*t)+.3*sin(time*.78+.23)*idle
+		var wave:=.094*sin(time*1.67-2.14*t)+.21*shift+.088*sin(time*.78+.23)*idle
 		var lateral:=wave*(.31+t)+walk-.31*curve
-		var lag:float=-.066*turn_speed*t
+		var lag:float=-.072*turn_speed*t
 		var desired:=Vector3(height,clampf(lateral+lag,-.27-t*1.09,.27+t*1.09),.0)
 		if i>=tail_vectors.size():tail_vectors.append(desired)
 		if dt<=0.:tail_vectors[i]=desired
@@ -353,7 +397,8 @@ func tail(dt:float,jump:float):
 			tail_vectors[i]=tail_vectors[i].lerp(desired,1.-exp(-dt*response))
 		var v:=tail_vectors[i]
 		var drape:=(-.409+.14*sin(time*1.483-1.15*t))*idle*smoothstep(.03,.62,t)
-		var axis:=haunch.basis*Basis(Vector3.BACK,drape)*Basis(Vector3.UP,v.y)*Basis(Vector3.RIGHT,-v.x)
+		var counter:=.107*gallop*cos(TAU*cycle+1.50)
+		var axis:=haunch.basis*Basis(Vector3.RIGHT,-counter)*Basis(Vector3.BACK,drape)*Basis(Vector3.UP,v.y)*Basis(Vector3.RIGHT,-v.x)
 		bone("Tail"+str(i),start,axis)
 		start+=axis.z*.016
 

@@ -87,8 +87,11 @@ func _start():
 				push_error("Arm %d missed shoulder at %.3f" % [i,t])
 				failed=true
 		print("Hug mm ",t," ",table)
+	_stop_and_turn(field)
+	_supporters()
 	for speed:float in [.85,2.1,3.8,4.5]:
 		_plant(m[0].player,speed)
+	_transition(m[0].player)
 	quit(1 if failed else 0)
 
 func _plant(player:Node3D,speed:float):
@@ -109,4 +112,84 @@ func _plant(player:Node3D,speed:float):
 	print("Loaded foot at ", speed," m/s, Z and Y error mm ",Vector2(drift,clearance_error)*1000.)
 	if drift>.004 or clearance_error>.005:
 		push_error("Boot lost contact")
+		failed=true
+
+func _stop_and_turn(field:Field):
+	# Track both boots in world space while the front six decelerate and turn.
+	var previous:Dictionary={}
+	var contacts:=0
+	var slide:=0.
+	var step:=0.
+	for i in range(252,600):
+		var t:=i/60.
+		field.tick(4.5+t,t)
+		for j in 6:
+			var who=field.roster[j].player
+			for k in 2:
+				var key:=j*2+k
+				var bone:String="foot"+who.SIDES[k]
+				var toe:Vector3=who.transform*(who.rig.transform*(who._at(bone)+who._delta(bone)*Vector3(0,-.09853,.178)))
+				if previous.has(key):
+					var old:Vector3=previous[key]
+					if maxf(old.y,toe.y)<.006:
+						slide=maxf(slide,old.distance_to(toe))
+						contacts+=1
+					if j==0 and i<=267:
+						step=maxf(step,old.distance_to(toe))
+				previous[key]=toe
+	print("Turf contacts ",contacts," / max slide / first stop step (mm at 60 Hz) ",Vector2(slide,step)*1000.)
+	if contacts<1900 or slide>.03 or step>.068:
+		push_error("Boot slipped on the turf or snapped at the stop")
+		failed=true
+
+func _supporters():
+	var fans:=preload("res://memory/arena/supporters.gd").new()
+	root.add_child(fans)
+	fans.build()
+	var previous:Dictionary={}
+	var travel:=0.
+	var reach:=0.
+	var gap:=0.
+	var back_reach:=0.
+	var back_elbow:=0.
+	for i in range(-60,931):
+		var t:=i/60.
+		fans.tick(4.5+t,t)
+		for f in fans.crowd:
+			for j in 2:
+				var joint:=f.arms[j*3+1]
+				var palm:=f.arms[j*3+2]
+				if previous.has(joint):
+					var delta:=joint.position.distance_to(previous[joint])
+					if f.variant>=0:travel=maxf(travel,delta)
+					else:back_elbow=maxf(back_elbow,delta)
+				previous[joint]=joint.position
+				if f.scarf:
+					var grip:Vector3=f.scarf.transform*Vector3((2.*j-1.)*fans.Loom.GRIP,0,0)
+					var center:=Vector3(0,.061,-.002) if f.variant>=0 else Vector3(0,.047,.0)
+					gap=maxf(gap,grip.distance_to(palm.transform*center))
+					var length:=f.arms[j*3].position.distance_to(joint.position)+joint.position.distance_to(palm.position)
+					if f.variant>=0:reach=maxf(reach,length)
+					else:back_reach=maxf(back_reach,length)
+	print("Near stands max elbow step / scarf arm length / all grips gap (mm at 60 Hz) ",Vector3(travel,reach,gap)*1000.)
+	print("Back stands max elbow step / scarf arm length (mm at 60 Hz) ",Vector2(back_elbow,back_reach)*1000.)
+	if previous.is_empty() or back_reach<.62 or back_elbow>.105 or back_reach>.662 or travel>.105 or reach<.58 or reach>.619 or gap>.0005:
+		push_error("Elbow popped or scarf lost contact")
+		failed=true
+	fans.free()
+
+func _transition(player:Node3D):
+	# A 2 m cycle mixes the walk and run. Check the toe-off and the loop seam.
+	player.stride=2.
+	var previous:=Vector3.ZERO
+	var step:=0.
+	for i in range(1001):
+		var travel:float=(1.+i*.001-.11*cos(player.phase))*player.stride
+		player.pose(.34,travel,(player.stride-.34)/.755,0,.0)
+		var toe:Vector3=player._at("foot.L")+player._delta("foot.L")*Vector3(0,-.09853,.178)
+		if i>0:step=maxf(step,toe.distance_to(previous))
+		previous=toe
+	print("Walk to run blend max toe step (mm per 0.001 cycle) ",step*1000.)
+	if step>.009:
+		push_error("Discontinuous walk to run blend")
 		failed=true

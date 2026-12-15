@@ -18,11 +18,21 @@ void fragment() {
 	vec2 mm=vec2(abs(front.x)-22.3,front.y+.7);
 	float radius=length(vec2(mm.x*.092,(mm.y-.205*mm.x)*.115));
 	float aa=clamp(fwidth(mm.x)*.64,.12,1.3);
-	ALBEDO=colour;
-	ROUGHNESS=roughness;
-	SPECULAR=.16;
+	// Skin.r is the underside pad mask, g is the bib, b the ear rim.
+	float pad = 1.-COLOR.r;
+	float bib = 1.-COLOR.g;
+	float fur_grazing = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+	vec3 fibres = texture(satin,UV+vec2(.00024,.00013)).rgb;
+	float breakup = clamp((fibres.g-.5)*.24+(surface.r-.5)*.13,-.08,.08);
+	colour*=1.+breakup+.095*bib*(.55+breakup);
+	colour*=mix(vec3(1.),vec3(1.055,.964,.932),1.-COLOR.b);
+	ALBEDO=mix(colour*(1.+.117*fur_grazing),vec3(.39,.133,.097)*(1.+breakup),pad);
+	ROUGHNESS=mix(max(.67,roughness+.043),.55,pad);
+	SPECULAR=mix(.13,.21,pad);
+	RIM=.047*(1.-pad);
+	RIM_TINT=.85;
 	NORMAL_MAP=vec3(surface.rg,1.);
-	NORMAL_MAP_DEPTH=.59*smoothstep(.96,1.32,radius);
+	NORMAL_MAP_DEPTH=mix(.67,.14,pad)*smoothstep(.96,1.32,radius);
 	if (radius<1.38) {
 		// Coordinates in the orbital plane survive skinning and bending.
 		// The dark strip is the lid in front of the sphere. It never frames
@@ -63,20 +73,23 @@ void fragment() {
 		vec3 n=vec3(side*(mm.x+1.90),mm.y-1.10,-1.);
 		n.z=-sqrt(max(8.,211.7-dot(n.xy,n.xy)));
 		vec3 normal=normalize(mat3(VIEW_MATRIX)*head_axes*n);
-		vec3 reflection=reflect(-VIEW,normal);
-		float window=falloff(length(reflection.xy-vec2(-.285,.263)),.114)*smoothstep(.15,.55,reflection.z);
-		float sky=smoothstep(.07,.615,reflection.y)*.206;
-		vec3 film=vec3(.64,.77,.94)*sky+vec3(.82,.87,.94)*window;
-		film+=vec3(.34,.36,.33)*falloff(length(reflection.xy-vec2(-.134,.304)),.056);
-		float pin=length((p-vec2(1.46*side-.94*parallax.x,2.035+.47*parallax.y))*vec2(1.14,1.));
-		float shine=falloff(pin,max(.78,aa*1.13))*smoothstep(.15,.55,dot(normal,VIEW));
-		film+=vec3(.43,.52,.62)*shine;
+		vec3 reflection=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normal);
+		// The broad skylight and small glints are reflected in world space.
+		// They move across the cornea as the head or the camera turns.
+		vec3 sky_dir=normalize(vec3(-.39,.51,-.89));
+		float window=falloff(length(reflection-sky_dir),.161);
+		float bounce=falloff(length(reflection-normalize(vec3(.32,.43,.83))),.136);
+		float sky=smoothstep(.04,.77,reflection.y)*.154;
+		vec3 film=vec3(.64,.77,.94)*sky+vec3(.74,.82,.96)*window;
+		film+=vec3(.71,.63,.54)*bounce;
+		film+=vec3(.48,.52,.56)*falloff(length(reflection-normalize(vec3(-.08,.90,-.43))),.086);
 		film+=vec3(.255,.205,.152)*falloff(edge-.37,.22)*smoothstep(.3,1.,bottom-chord+1.2);
 		ALBEDO=mix(ALBEDO,iris,opening);
 		NORMAL_MAP_DEPTH*=1.-opening;
 		NORMAL=normalize(mix(NORMAL,normal,opening));
 		ROUGHNESS=mix(max(ROUGHNESS,.68),.236,opening);
 		SPECULAR=mix(.14,.28,opening);
-		EMISSION=film*opening;
+		EMISSION=film*opening*(1.-.6*shadow);
+		RIM=0.;
 	}
 }

@@ -156,14 +156,13 @@ func tick(clock:float, elapsed:float) -> void:
 		var amount := smoothstep(.0,.6,beat-.79*path.delay)
 		if who.kit == Kit.OFFICIAL:
 			amount = smoothstep(1.91,2.34,elapsed)*(1.-smoothstep(2.86,3.47,elapsed))
-		who.locked=0
 		if index<5:
 			match index:
-				0:who.locked=(1 if elapsed>=6.52 else 0)+(2 if elapsed>=7.18 else 0)
-				1:who.locked=2 if elapsed>=6.21 else 0
-				2:who.locked=1 if elapsed>=7.14 else 0
-				3:who.locked=2 if elapsed>=8.52 else 0
-				4:who.locked=3 if elapsed>=9.71 else 0
+				0:who.hold=Vector2(smoothstep(5.81,6.52,elapsed),smoothstep(6.54,7.18,elapsed))
+				1:who.hold.y=smoothstep(5.58,6.21,elapsed)
+				2:who.hold.x=smoothstep(6.39,7.14,elapsed)
+				3:who.hold.y=smoothstep(7.86,8.52,elapsed)
+				4:who.hold=Vector2.ONE*smoothstep(9.06,9.71,elapsed)
 		who.press=0.
 		who.focus=0.
 		if who.kit==Kit.HOME:
@@ -177,6 +176,7 @@ func tick(clock:float, elapsed:float) -> void:
 				8,17:
 					who.press=smoothstep(.85,1.,t)
 					who.focus=.716*who.press
+		who.brake(path.duration+path.delay-beat,path.arrive,path.facing,d)
 		who.pose(clock,len*eased,speed,path.action,amount)
 		for i in 2:
 			var ankle := who.soles[i] if who.tier<2 else Vector3(.138-.276*i,0.,0.)
@@ -191,13 +191,13 @@ func tick(clock:float, elapsed:float) -> void:
 		var right := roster[1].player
 		var left := roster[2].player
 		var back := roster[4].player
-		right.embrace(1,scorer,0,Vector3(-.092,.083,-.045),smoothstep(5.58,6.21,elapsed))
-		left.embrace(0,scorer,1,Vector3(.078,.087,-.045),smoothstep(6.39,7.14,elapsed))
-		scorer.embrace(1,left,0,Vector3(-.054,-.082,-.134),smoothstep(6.54,7.18,elapsed))
-		scorer.embrace(0,right,1,Vector3(.032,-.054,-.121),smoothstep(5.81,6.52,elapsed))
-		back.embrace(0,right,1,Vector3(-.082,.071,-.056),smoothstep(9.06,9.71,elapsed))
-		back.embrace(1,left,0,Vector3(.042,-.13,-.126),smoothstep(9.06,9.71,elapsed))
-		roster[3].player.embrace(1,right,0,Vector3(-.039,.068,-.054),smoothstep(7.86,8.52,elapsed))
+		right.embrace(1,scorer,0,Vector3(-.092,.083,-.045),right.hold.y)
+		left.embrace(0,scorer,1,Vector3(.078,.087,-.045),left.hold.x)
+		scorer.embrace(1,left,0,Vector3(-.054,-.082,-.134),scorer.hold.y)
+		scorer.embrace(0,right,1,Vector3(.032,-.054,-.121),scorer.hold.x)
+		back.embrace(0,right,1,Vector3(-.082,.071,-.056),back.hold.x)
+		back.embrace(1,left,0,Vector3(.042,-.13,-.126),back.hold.y)
+		roster[3].player.embrace(1,right,0,Vector3(-.039,.068,-.054),roster[3].player.hold.y)
 	# Свободный мяч докатывается после остановки игры.
 	var roll := clampf((elapsed-.88)/6.7,0.,1.)
 	var s := 1.-(1.-roll)*(1.-roll)

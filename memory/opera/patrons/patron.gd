@@ -39,6 +39,14 @@ var _wave := .0
 var _kneel := .0
 var _umbrella := .0
 var _flowers := .0
+const STANCE := .588
+var _walking:=false
+var _closing:=0.
+var _pace:=0.
+var _last_heading:=.0
+var _curve:=.0
+var _yaw:=[0.,0.]
+var _boots:Array[Basis]=[Basis.IDENTITY,Basis.IDENTITY]
 var _holding := [false,false]
 var _anchors: Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
 var _grips: Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
@@ -209,40 +217,77 @@ func _hinge(a:Vector3,b:Vector3,bend:Vector3,first:float,second:float) -> Vector
 	var normal:=(bend-axis*axis.dot(bend)).normalized()
 	return a+axis*along+normal*sqrt(maxf(.00012,first*first-along*along))
 
-func _step(j:int,hips:Transform3D,moving:bool) -> void:
+# The sole and its heading stay in world space until the weight has left it.
+# Short steps at low speed. On a pause finish the step in flight and bring the
+# trailing foot in, even when the path follower has already reached zero speed.
+func _advance_feet(dt:float,speed:float) -> void:
+	if speed>.006:
+		if not _walking and _closing<=0.:
+			_last_heading=global_rotation.y
+			if not _initial:
+				_phase=.562 if _soles[0].z>=_soles[1].z else .062
+				for j in 2:
+					_anchors[j]=to_global(_soles[j]*stature)
+					_yaw[j]=_last_heading+_boots[j].get_euler().y
+					_holding[j]=true
+		_walking=true
+		_closing=.0
+		var heading:=global_rotation.y
+		var turning:=absf(angle_difference(_last_heading,heading))/maxf(dt,.001)
+		_last_heading=heading
+		_curve=lerpf(_curve,minf(2.4,turning),1.-exp(-dt*9.))
+		var cadence:=maxf(speed,.87)+.177*_curve
+		_pace=speed/cadence
+		_phase=fposmod(_phase+dt*cadence/(stature*_stride),1.)
+	elif _walking or _closing>0.:
+		if _walking:
+			_walking=false
+			_closing=1.036-fposmod(_phase,.5)
+		var d:=minf(dt*1.38,_closing)
+		_phase=fposmod(_phase+d,1.)
+		_closing-=d
+		_pace=.0
+
+func _boot(j:int) -> void:
 	var s:=1. if j else -1.
-	var suffix:="R" if j else "L"
-	var leg:="Thigh"+suffix
-	var calf:="Calf"+suffix
-	var boot:="Foot"+suffix
 	var u:=fposmod(_phase+.5*j,1.)
-	var ground:=.598
-	var t:=clampf((u-ground)/(1.-ground),.0,1.)
-	var swing:=sin(t*PI)
-	var advance:=(_stride*ground*.5)*_walk
-	var z:=lerpf(-advance,advance,u/ground) if u<ground else lerpf(advance,-advance,smoothstep(.0,1.,t))
-	var toe:=.046*smoothstep(.78,.93,t)*(1.-smoothstep(.93,1.,t))
-	toe+=-.256*swing*(1.-t)+.045*swing*t
-	toe*= _walk
-	var raised:=(.071*swing*_walk+.0)+.137*absf(sin(toe))
-	var foot_basis:=Basis(UP,-s*(.086-.048*_walk))*Basis(RT,toe)
-	var p:=Vector3(s*(.098-.019*_walk),raised,-.05+z+.045*s*sin(_seed_phase)*(1.-_walk))
-	# Keep stance feet fixed even through a gentle turn. Reject stale anchors
-	# after teleports or a sudden stop, then settle into a balanced stance.
-	if moving and u<ground:
-		if not _holding[j]:
-			_anchors[j]=to_global(p*stature)
+	var p:=Vector3(s*.098,.0,-.05+.045*s*sin(_seed_phase))
+	var yaw:float=-s*.086
+	var roll:=.0
+	if _walking or _closing>0. or _holding[0] or _holding[1]:
+		var heading:=global_rotation.y
+		var advance:=_stride*_pace
+		var stance:=Vector3(s*(.098-.019*_pace),0.,-.05+.045*s*sin(_seed_phase)*(1.-_pace))
+		var angle:=heading-s*(.086-.048*_pace)
+		if _initial or not _holding[j] and u<STANCE:
+			_anchors[j]=to_global((stance+Vector3.BACK*(minf(u,STANCE)-STANCE*.5)*advance)*stature)
+			_yaw[j]=angle
 			if not _initial and _walk>.38:
-				foot.emit(_anchors[j],global_rotation.y,int(s))
-		var local:=to_local(_anchors[j])/stature
-		local.y=.0
-		if local.distance_to(p)<.12:
-			p=p.lerp(local,_walk*(1.-smoothstep(.50,ground,u)))
+				foot.emit(_anchors[j],heading,int(s))
+			_holding[j]=true
+		p=to_local(_anchors[j])/stature
+		p.y=0.
+		yaw=wrapf(_yaw[j]-heading,-PI,PI)
+		if u<STANCE:
+			roll=(.095*(1.-smoothstep(.0,.088,u))-.289*smoothstep(.408,STANCE,u))*_pace
 		else:
-			_anchors[j]=to_global(p*stature)
-		_holding[j]=true
-	else:
-		_holding[j]=false
+			_holding[j]=false
+			var t:=(u-STANCE)/(1.-STANCE)
+			var part:=smoothstep(.0,1.,t)
+			# Estimate the next footprint from the forward distance left
+			# in the swing and half the next stance. No blending on the ground.
+			var goal:=stance+FWD*(1.-u+STANCE*.5)*advance
+			p=p.lerp(goal,part)
+			yaw=lerp_angle(yaw,angle-heading,part)
+			var swing:=sin(t*PI)
+			roll=_pace*(lerpf(-.289,.095,smoothstep(.189,.84,t))-.064*swing)
+			p.y=.057*pow(maxf(0.,swing),1.44)*(.29+.71*_walk)
+	var heading_basis:=Basis(UP,yaw)
+	var foot_basis:=heading_basis*Basis(RT,roll)
+	if roll!=0.:
+		# Rock around the heel strike or the curved toe box of the boot.
+		var edge:=Vector3.BACK*(.136 if roll>.0 else -.098+.083*roll)
+		p+=heading_basis*edge-foot_basis*edge
 	if guest==47 and _yield>=.0:p=_aside_foot(j,p)
 	if j==_rest_side and _foot_shift>=0.:
 		# A boot comes straight off its own mark and sets down on the same
@@ -253,7 +298,16 @@ func _step(j:int,hips:Transform3D,moving:bool) -> void:
 			foot_basis=Basis(UP,s*flex*.117)*foot_basis*Basis(RT,-.069*flex)
 			p+=Vector3(.013*s,.033,.036 if guest!=44 else -.019)*flex
 	_soles[j]=p
-	var ankle:=p+foot_basis*Vector3(0,.09,.05)
+	_boots[j]=foot_basis
+
+func _step(j:int,hips:Transform3D) -> void:
+	var s:=1. if j else -1.
+	var suffix:="R" if j else "L"
+	var leg:="Thigh"+suffix
+	var calf:="Calf"+suffix
+	var boot:="Foot"+suffix
+	var foot_basis:=_boots[j]
+	var ankle:=_soles[j]+foot_basis*Vector3(0,.09,.05)
 	var hip:=hips*_rest(leg)
 	var knee:=_hinge(hip,ankle,Vector3(.171*s,.0,-1.),.422,.394)
 	_joint(leg,hip,_aim(_rest(calf)-_rest(leg),knee-hip))
@@ -375,7 +429,7 @@ func _occlusion(dt:float,cat_global:Vector3) -> void:
 	actor.visible=fade>.004
 
 func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:float=1.) -> void:
-	_time+=dt
+	_time+=dt*(.932+.146*fposmod(guest*.381966,1.))
 	var k:=1. if _initial else 1.-exp(-dt*8.)
 	var power:=clampf(amount,0.,1.)
 	if close:_near_response(dt,cat_global)
@@ -392,7 +446,8 @@ func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:floa
 	_wave=lerpf(_wave,power if pose=="wave" else .0,k)
 	_umbrella=lerpf(_umbrella,1. if prop=="umbrella" else .0,k)
 	_flowers=lerpf(_flowers,1. if prop=="flowers" else .0,k)
-	_phase=fposmod(_phase+dt*maxf(.0,speed)/(stature*_stride),1.)
+	_advance_feet(dt,speed)
+	for j in 2:_boot(j)
 	var swing:=sin(_phase*TAU)
 	var step:=cos(_phase*TAU)
 	var breath:=sin(_time*2.087+_seed_phase)
@@ -408,6 +463,20 @@ func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:floa
 	if guest==47 and _yield>=.0:
 		lean+=Vector3(.039*sin(_yield*TAU),-.029*sin(PI*_yield),.017*sin(PI*_yield))
 	var hips_basis:=Basis(UP,-.092*step*_walk+.084*_shoulder+.056*weight)*Basis(Vector3.BACK,.041*weight)
+	if _walking or _closing>0. or _holding[0] or _holding[1]:
+		# Transfer the pelvis down just enough for the longest reach.
+		# Keep both lower legs at their authored length on a turn.
+		for j in 2:
+			var joint:=_rest("ThighR" if j else "ThighL")
+			var hip:=pivot+lean+hips_basis*(joint-pivot)
+			var ankle:=_soles[j]+_boots[j]*Vector3(0,.09,.05)
+			var span:=hip-ankle
+			var reach:=sqrt(maxf(.34,.814*.814-span.x*span.x-span.z*span.z))
+			var excess:=span.y-reach
+			# Let the knee soften before full extension, avoiding a sudden
+			# snap into a straight leg as the heel rolls away.
+			var cushion:=maxf(.0,.017-absf(excess))
+			lean.y-=maxf(.0,excess)+cushion*cushion/.068
 	var hips:=Transform3D(hips_basis,pivot+lean-hips_basis*pivot)
 	_joint("Hips",pivot+lean,hips_basis)
 	var chest_basis:=Basis.from_euler(Vector3(-.035-.043*_walk-.405*_kneel+.013*breath,.074*step*_walk+.044*sway+.332*_shoulder,.014*sway))
@@ -463,7 +532,7 @@ func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:floa
 		_joint("Skirt",hips*edge,hips_basis*Basis.from_euler(Vector3(.032*_walk*step+.103*_kneel-.068*air.z*_flutter_lag,.026*sway+.064*push,.109*push+.014*flutter*tug)))
 		cloth.set_shader_parameter("wind",wind)
 	for j in 2:
-		_step(j,hips,speed>.066)
+		_step(j,hips)
 		_hand(j,chest)
 	cloth.set_shader_parameter("blink",smoothstep(.995,1.,sin(_time*1.72+_seed_phase)))
 	_occlusion(dt,cat_global)

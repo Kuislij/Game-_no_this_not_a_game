@@ -22,7 +22,12 @@ var focus:=0.
 var press:=0.
 var tier:=0
 var ceremony:=false
-var locked:=0
+var hold:=Vector2.ZERO
+var to_stop:=INF
+var finish_pose:=Transform3D.IDENTITY
+var post_pose:=Transform3D.IDENTITY
+var runway:=1.
+var support:=1.
 var rig:Node3D
 var run:Animation
 var idle:Animation
@@ -108,6 +113,27 @@ func _sample(t:float,cycle:float,mix_in:float) -> void:
 	for tag in SIDES:
 		skeleton.set_bone_pose_rotation(ids["clavicle"+tag],skeleton.get_bone_rest(ids["clavicle"+tag]).basis.get_rotation_quaternion())
 
+# Predict the final footprint in the moving rig, including a change of yaw.
+# This is a per-sample hint. Ceremony poses and arbitrary replay seeks do not
+# depend on what was rendered on the preceding frame.
+func brake(seconds:float, destination:Vector3, heading:float, course:Vector3) -> void:
+	to_stop=seconds
+	if seconds<=0. or tier>=2:return
+	var zone:=clampf(stride*.392,.358,.878)
+	var remaining:=destination-position
+	runway=sqrt(remaining.length()/zone)
+	if runway>=1.:return
+	# Roll off the penultimate planted boot first. Choose it from the
+	# incoming gait, independently of frame rate and of the final yaw.
+	var phase_at_plant:=fposmod((course.length()-.624*zone)/stride+.11*cos(phase)+1.,1.)
+	support=1. if phase_at_plant<.303 or phase_at_plant>.803 else -1.
+	var yaw:=Basis(Vector3.UP,heading)
+	var bearing:=Basis(Vector3.UP,atan2(-course.x,-course.z))
+	var rig_space:=(basis*rig.basis).inverse()
+	var post:=remaining-course.normalized()*(.395*zone)
+	finish_pose=Transform3D(rig_space*yaw*rig.basis,rig_space*remaining)
+	post_pose=Transform3D(rig_space*bearing.slerp(yaw,.28)*rig.basis,rig_space*post)
+
 func _leg(side:float,tag:String,p:float,move:float,hop:float) -> void:
 	var hip:="upperleg01"+tag
 	var shin:="lowerleg01"+tag
@@ -117,40 +143,62 @@ func _leg(side:float,tag:String,p:float,move:float,hop:float) -> void:
 	var l:=_origin(shoe)-_origin(shin)
 	var b:=_at(shoe)
 	var roll:=_delta(shoe)
-	var active:=smoothstep(.0,.32,move)
+	var active:=smoothstep(.0,.94,move)
 	var step_size:=stride/stature
 	var trot:=smoothstep(1.48,2.52,step_size)
-	var end:=lerpf(.46,.277,trot)
+	var end:=lerpf(.46,.37-.056*smoothstep(2.26,3.24,step_size),trot)
 	var pitch:=roll.get_euler().x
 	var fixed:=Vector3(.158*side,_origin(shoe).y,-side*.058)
-	# Roll from heel to studs. Remove the displacement travelled by the
-	# root while this boot is planted, in metres rather than animation time.
-	if p<=end or p>.91:
-		var s:=p-1. if p>.91 else p
-		pitch=lerpf(-.056*(1.-smoothstep(.0,.09,s))+.28*smoothstep(.35,.49,s),pitch,trot)
-		var pivot:=.178 if pitch>0. else -.052
-		var h:=_origin(shoe).y
-		var contact:=h*cos(pitch)+pivot*sin(pitch)
-		var z:=step_size*(.185-.09*trot-s)+pivot*(1.-cos(pitch))+h*sin(pitch)
-		var opacity:=smoothstep(.91,1.,p) if p>.91 else 1.-smoothstep(end-.07,end,p)
-		b=b.lerp(Vector3(side*.081,contact,z),opacity)
-		roll=roll.slerp(Basis.from_euler(Vector3(pitch,.064*side,0.)),opacity)
-	if trot<1. and p>=end:
+	if trot<1. and p>end-.049:
 		# Walking uses a longer double-support phase than the running Action.
 		# The toe releases first, advances clear of the turf and lands on the heel.
-		var swing:=(p-end)/(1.-end)
+		var swing:=maxf(.0,(p-end)/(1.-end))
 		var walk_pitch:=.231+.267*sin(swing*TAU)-.287*smoothstep(.35,1.,swing)
 		var h:=_origin(shoe).y
 		var pivot:=.178 if walk_pitch>0. else -.052
 		var rise:=sin(PI*swing)
 		var clearance:=h*cos(walk_pitch)+pivot*sin(walk_pitch)+.096*pow(maxf(.0,rise),1.21)
-		var walking_z:=step_size*(.185-p+smoothstep(.0,1.,swing))+pivot*(1.-cos(walk_pitch))+h*sin(walk_pitch)
+		var walking_z:=step_size*(.185-.09*trot-p+smoothstep(.0,1.,swing))+pivot*(1.-cos(walk_pitch))+h*sin(walk_pitch)
 		b=Vector3(side*(.081+.037*rise),clearance,walking_z).lerp(b,trot)
 		roll=Basis.from_euler(Vector3(walk_pitch,.064*side,0.)).slerp(roll,trot)
-	b=fixed.lerp(b,active)
-	roll=Basis(Vector3.UP,.115*side).slerp(roll,active)
+	# Roll from heel to studs. Remove the displacement travelled by the
+	# root while this boot is planted, in metres rather than animation time.
+	if p<=end or p>.91:
+		var s:=p-1. if p>.91 else p
+		pitch=lerpf(-.056*(1.-smoothstep(.0,.09,s))+.231*smoothstep(end-.132,end,s),pitch,trot)
+		var pivot:=.178 if pitch>0. else -.052
+		var h:=_origin(shoe).y
+		var contact:=h*cos(pitch)+pivot*sin(pitch)
+		var z:=step_size*(.185-.09*trot-s)+pivot*(1.-cos(pitch))+h*sin(pitch)
+		var opacity:=smoothstep(.91,1.,p) if p>.91 else 1.-smoothstep(end-.049,end,p)
+		b=b.lerp(Vector3(side*.081,contact,z),opacity)
+		roll=roll.slerp(Basis.from_euler(Vector3(pitch,.064*side,0.)),opacity)
+	# The sole must clear the turf when the clip rolls off the toe. Test
+	# against the rotated sole, not the height of the animated ankle.
+	var release:=end-lerpf(.016,.064,trot)
+	var air:=smoothstep(release,release+.14,p)*(1.-smoothstep(.74,.942,p))
+	var clearance_floor:=lerpf(.034,.059,trot)*air*active
+	var stance:=Basis(Vector3.UP,.115*side)
+	if runway<1.:
+		# Plant one boot on the approach, step onto the leading foot, then
+		# draw up the other leg. Both anchors are fixed in the world.
+		var post:=side==support
+		var place:=1.-smoothstep(.793,1.,runway) if post else 1.-smoothstep(.394,.795,runway)
+		var destination:=finish_pose*fixed
+		var target_roll:=finish_pose.basis*stance
+		clearance_floor=(clearance_floor+.193*place)*(1.-place)
+		if post:
+			var draw_up:=1.-smoothstep(.0,.387,runway)
+			destination=(post_pose*Vector3(.108*side,fixed.y,.0)).lerp(destination,draw_up)
+			target_roll=(post_pose.basis*stance).slerp(target_roll,draw_up)
+			clearance_floor+=.196*draw_up*(1.-draw_up)
+		b=b.lerp(destination,place)
+		roll=roll.slerp(target_roll,place)
+	else:
+		b=fixed.lerp(b,active)
+		roll=stance.slerp(roll,active)
 	var lowest:=minf((roll*Vector3(0,-.09853,-.052)).y,(roll*Vector3(0,-.09853,.178)).y)
-	b.y=maxf(-lowest,b.y)+hop
+	b.y=maxf(-lowest+clearance_floor,b.y)+hop
 	var k:=_joint_point(a,b,Vector3(side*.14,0,1),u.length(),l.length())
 	_rotate(hip,Basis(Quaternion(u.normalized(),(k-a).normalized())))
 	_rotate(shin,Basis(Quaternion(l.normalized(),(b-k).normalized())))
@@ -285,14 +333,19 @@ func _cheer(j:int,t:float,action:int,weight:float) -> void:
 			target=target.lerp(Vector3(.17*side,.193+.229*pump,.232-.12*pump),press)
 			forward=forward.lerp(Vector3(.084*side,1.,.05),press)
 			grip=lerpf(grip,.84,press)
-	var shoulder:=_delta("spine01")*Basis(Vector3.BACK,side*shrug*weight)
+	# Settle both clavicles before teammates look up their contact points.
+	# Switching abruptly at full reach used to snap a raised elbow down.
+	var relax:=1.-smoothstep(.24,.982,hold[j])
+	var shoulder:=_delta("spine01")*Basis(Vector3.BACK,side*shrug*weight*relax)
 	_rotate("clavicle"+tag,shoulder)
 	_reach(j,_at("upperarm01"+tag)+target,pole,forward,index_up,grip,weight)
 
 func _face(t:float,joy:float,look:float) -> void:
 	var delta:=_delta("head")
-	var cry:=.5+.5*sin(t*5.6+phase)
-	_rotate("jaw",delta*Basis(Vector3.RIGHT,joy*(.064+.101*cry)))
+	# Hold the shout on the exhale, leave an uneven pause for breath.
+	var breath:=.5+.5*sin(t*(2.18+.26*cos(phase))+phase)
+	var cry:=smoothstep(.087,.82,breath)*(.83+.17*sin(8.7*t+phase))
+	_rotate("jaw",delta*Basis(Vector3.RIGHT,joy*(.028+.145*cry)))
 	for j in 2:
 		var s:=1.-2.*j
 		var tag:String=SIDES[j]
@@ -305,21 +358,26 @@ func pose(t:float,travel:float,speed:float,action:int,amount:float) -> void:
 	var cycle:=fposmod(travel/stride+.11*cos(phase)+1.,1.)
 	var moving:=smoothstep(.0,.68,speed)
 	var mix_in:=moving*clampf(speed*.205+.163,.21,1.)
+	if runway<1.:mix_in*=smoothstep(.14,.88,runway)
 	_sample(t,cycle,mix_in)
 	var joy:=amount if kit in [Kit.HOME,Kit.HOME_KEEPER] else 0.
 	var heavy:=amount if action==Action.TIRED else 0.
 	var wave:=sin(t*(5.18+.36*sin(phase))+phase)
 	var pulse:=smoothstep(.12,1.,wave)
 	var spring:=joy*(1.-moving)*(1.-press)*(.5+.5*cos(phase)) if action in [Action.FIST,Action.ARMS_UP,Action.WAIVE] else 0.
+	if to_stop<.52:spring*=smoothstep(.032,.341,-to_stop)
 	var hop:=.108*spring*pulse
+	var brace:=smoothstep(.0,.37,runway)*(1.-smoothstep(.56,1.,runway))
 	var center:=skeleton.get_bone_pose_position(0)
-	center.y+=hop-.034*spring*maxf(0.,-wave)-.018*(1.-mix_in)-.029*press
+	center.y+=hop-.034*spring*maxf(0.,-wave)-.018*(1.-mix_in)-.029*press-.026*brace
 	center.x+=.028*sin(2.4*t+phase)*joy+.024*focus*press
 	skeleton.set_bone_pose_position(0,center)
 	if tier<2:
 		for j in 2:
 			_leg(1.-2.*j,SIDES[j],fposmod(cycle+.5*j,1.),moving,hop)
-	var bow:=.263*heavy-.094*joy+.049*wave*joy+.091*press
+	to_stop=INF
+	runway=1.
+	var bow:=.263*heavy-.094*joy+.049*wave*joy+.091*press+.076*brace
 	var sway:=.068*joy*sin(2.48*t+phase)-.116*focus*press
 	_rotate("spine02",_delta("spine02")*Basis.from_euler(Vector3(bow,focus*.263,sway)))
 	var look:=focus*.63+.235*sin(t*1.95+phase)*joy
@@ -327,11 +385,12 @@ func pose(t:float,travel:float,speed:float,action:int,amount:float) -> void:
 	if tier==0:_face(t,joy,look)
 	if amount>.0 and action not in [Action.RUN,Action.TIRED]:
 		for j in 2:
-			if locked&(1<<j):continue
+			if hold[j]>=1.:continue
 			var drive:=1.-mix_in*(.51+.16*sin(phase+j))
 			# Overhead gestures clear the shoulders even during the sprint.
 			# Blending a raised wrist halfway with a running arm looks like a shrug.
-			if ceremony or action in [Action.ARMS_UP,Action.WAIVE]:drive=1.
+			var fist:=action==Action.FIST and j==actor%2
+			if ceremony or fist or action in [Action.ARMS_UP,Action.WAIVE]:drive=1.
 			var delay:=.146*j if action==Action.ARMS_UP else .04*j
 			_cheer(j,t,action,smoothstep(delay,.9+.1*j,amount)*drive)
 

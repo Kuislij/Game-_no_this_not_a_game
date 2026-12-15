@@ -134,6 +134,9 @@ func measure():
 		if absf(clip.length-a.actor.APEX)>.001: failures+=1
 	var slip:=0.
 	var clearance:=10.
+	var last_pos:=Vector3.ZERO
+	var last_speed:=Vector3.ZERO
+	var jump_change:=0.
 	for frame in range(469):
 		var time:=frame/120.
 		hall.tick(time-hall.age)
@@ -142,10 +145,18 @@ func measure():
 			var foot:Vector3=actor.pointe()
 			var free:Vector3=actor.free_toe()
 			var pos:Vector3=actor.position
+			if actor.role==0:
+				var speed:=(pos-last_pos)*120.
+				if time>=3.40:
+					jump_change=maxf(jump_change,last_speed.distance_to(speed))
+				last_speed=speed
+				last_pos=pos
 			if actor.role>0 or time<=3.52:
 				slip=maxf(slip,foot.distance_to(actor.PLACES[actor.role]))
 			clearance=minf(clearance,free.y-.98)
 			poses.store_line("%.5f,%s,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f"%[time,actor.role,pos.x,pos.y,pos.z,foot.x,foot.y,foot.z,free.x,free.y,free.z])
 	poses.close()
 	print("Max planted drift ",slip*1000," mm. Free toe minimum clearance ",clearance*1000," mm")
-	if slip>.0001 or clearance<-.001: failures+=1
+	# At release, a mismatched vertical tangent looks like a second kick.
+	print("Peak soloist velocity change per 1/120 s during takeoff ",jump_change," m/s")
+	if slip>.0001 or clearance<-.001 or jump_change>.82: failures+=1

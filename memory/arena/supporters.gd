@@ -151,8 +151,11 @@ func _arm(f: Fan, j: int, palm: Vector3) -> void:
 	var shoulder := f.torso.transform*Vector3(sign_x*.189,1.394,0)
 	var wrist := palm-Vector3.UP*.047 if not f.scarf else palm - f.scarf.basis.y*.047
 	var axis := wrist-shoulder
+	if not f.scarf:
+		axis = axis.limit_length(.646)
+		wrist = shoulder+axis
 	var d := axis.normalized()
-	var out := Vector3(.38*sign_x,-.63,.678)
+	var out := Vector3(.75*sign_x,-.74,.139).lerp(Vector3(.76*sign_x,-.11,.434),smoothstep(-.19,.41,axis.y))
 	var bend := (out-d*out.dot(d)).normalized()
 	var elbow := shoulder + axis*.51 + bend*sqrt(maxf(.003,.328*.328-axis.length_squared()*.25))
 	_bone(f.arms[j*3],shoulder,elbow)
@@ -201,7 +204,11 @@ func tick(clock: float, after_goal: float) -> void:
 		var t := clock * (3.4+f.phase*.23) + f.phase
 		var wave := after_goal - 7.3 - absf(pos.x)*.084 - f.phase*.063
 		var lift := smoothstep(.1,.74,wave)*(1.-smoothstep(.85,1.85,wave))
-		var bounce := .009*sin(t)+.031*lift
+		# The back rows follow the whistle seat by seat, then join the wave.
+		var beat := after_goal-actors.WHISTLE-.089-.032*absf(pos.x)-.27*(1.+cos(f.phase))
+		var rise := smoothstep(.0,.694+.142*cos(2.*f.phase),beat)
+		var pulse := smoothstep(.09,.49,beat)*(1.-smoothstep(.59,1.14,beat))
+		var bounce := .009*sin(t)+.031*lift+.022*pulse
 		var weight := sin(.45*t+.6*f.phase)
 		var lean := .032*weight
 		f.torso.rotation.z = lean
@@ -210,18 +217,31 @@ func tick(clock: float, after_goal: float) -> void:
 		f.torso.position.x = .032*weight
 		f.torso.position.y = bounce
 		f.head.position = Vector3(-.013*weight,1.46+bounce,0)
-		f.head.rotation = Vector3(-.076+.067*sin(t*.7)+.147*lift, .227*sin(.47*t)+.095*sin(.13*t),.058*cos(.47*t)+lean)
+		f.head.rotation = Vector3(-.128+.067*sin(t*.7)+.114*lift+.094*rise+.1*pulse, .227*sin(.47*t)+.095*sin(.13*t),.058*cos(.47*t)+lean)
 		if f.scarf:
-			f.scarf.position = Vector3(.059*sin(t*.51),1.997+.034*cos(t)+lift*.063,-.147+.035*cos(t*.76))
-			f.scarf.rotation = Vector3(-.093,.052*sin(t),.092*sin(t*.88+f.phase))
+			var z := lerpf(-.381,-.154,rise)-.135*sin(PI*rise)
+			var y := lerpf(1.283,1.928,rise)+.032*cos(t)+lift*.057+.043*pulse
+			f.scarf.position = Vector3(.05*sin(t*.51),y,z+.031*cos(t*.76))
+			f.scarf.rotation = Vector3(-.093,.052*sin(t),.072*sin(t*.88+f.phase))
+			for j in 2:
+				var side:=2.*j-1.
+				var shoulder:=f.torso.transform*Vector3(.189*side,1.394,0)
+				var arm:=f.scarf.transform*Vector3(side*Loom.GRIP,-.047,.0)-shoulder
+				var reach:=sqrt(maxf(.0,.646*.646-arm.x*arm.x-arm.z*arm.z))
+				f.scarf.position.y-=maxf(.0,arm.y-reach)
 			for j in 2:
 				_arm(f,j,f.scarf.transform*Vector3((j*2.-1)*Loom.GRIP,0,0))
 		else:
 			for j in 2:
 				var s := j*2.-1.
-				var target := Vector3(s*(.047+.097*(1.+cos(t*1.93))),1.449+.069*sin(t)+.15*lift,-.386-.047*weight)
-				if f.activity == 0 or f.activity == 3 and j == 1:
-					target = Vector3(s*.236,1.826+.098*sin(t+j)+.167*lift,-.247-.058*sin(t*.5))
+				var clap := smoothstep(.04,.93,.5+.5*cos(t*1.93+.491*sin(t*.46)))
+				var target := Vector3(s*(.047+.19*clap),1.246+.212*rise+.069*sin(t)+.13*lift,-.386-.047*weight)
+				if f.activity != 2:
+					var progress := rise-.39*rise*(1.-rise) if j==0 else rise
+					if f.activity==3 and j==0:progress*=.39
+					var low := Vector3(.121*s,1.166+.05*sin(.716*t+j),-.319)
+					var high := Vector3(s*.236,1.826+.098*sin(t+j)+.152*lift+.097*pulse,-.227-.058*sin(t*.5))
+					target=low.lerp(high,progress)+Vector3(.074*s,.0,-.124)*sin(PI*progress)
 				_arm(f,j,target)
 		var base := f.pivot.transform
 		for i in f.rows.size():

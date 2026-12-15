@@ -88,6 +88,8 @@ func probe():
 		print("Grip error mm ",1000.*handle," contact ",ids[kind]," vertices ",samples[0].size()+samples[1].size()," probes ",int(a)," | min/toe/heel/peak (mm) ",Vector4(penetration,worst_toe,worst_heel,peak)*1000.)
 		if handle>.0001 or peak<.04 or maxf(worst_toe,worst_heel)>.0005 or penetration<-.0005 or a<80:failed=true
 		human.free()
+	for hz in [30,60,120]:
+		if not _walk_on_marks(hz):failed=true
 	print("Boot and grip tests ","FAILED" if failed else "OK")
 	quit(1 if failed else 0)
 
@@ -96,3 +98,45 @@ func minimum(pose:Transform3D, sample:PackedVector3Array) ->float:
 	for p in sample:
 		low=minf(low,(pose*p).y)
 	return low
+
+# A height-only test cannot catch a foot sliding along a perfectly flat floor.
+# Measure the same two material points while the sole is flat. Allow heel and
+# toe roll during weight transfer. Exercise a curve and a full stop separately.
+func _walk_on_marks(hz:int) -> bool:
+	var dt:=1./hz
+	var slip:=0.
+	var probes:=0
+	var longest:=0.
+	var worst_turn:=0.
+	for id in [58,65,69]:
+		for mode in 3:
+			var guest:=Actor.new()
+			root.add_child(guest)
+			guest.build(5,id)
+			var last:=[Transform3D.IDENTITY,Transform3D.IDENTITY]
+			var planted:=[false,false]
+			for frame in range(hz*5):
+				var t:=frame*dt
+				if mode==1:guest.rotation.y=1.56*smoothstep(.71,2.14,t)
+				var speed:=1.06 if mode!=2 else 1.06*(1.-smoothstep(.97,1.31,t)+smoothstep(2.34,3.11,t))
+				guest.position-=guest.basis.z*speed*dt
+				guest.tick(dt,speed,Vector3(0,0,-10))
+				for j in 2:
+					var f:=guest.rig.find_bone("FootR" if j else "FootL")
+					var h:=guest.rig.find_bone("ThighR" if j else "ThighL")
+					var boot:=guest.rig.get_bone_global_pose(f)
+					var hip:=guest.rig.get_bone_global_pose(h).origin
+					longest=maxf(longest,hip.distance_to(boot.origin))
+					var world:=guest.rig.global_transform*boot
+					var holds:=absf(guest.sole(2*j-1).y)<.00001
+					if holds and planted[j]:
+						for point in [Vector3(0,-.09,.075),Vector3(0,-.09,-.14)]:
+							var drift:float=(last[j]*point).distance_to(world*point)
+							slip=maxf(slip,drift)
+							if mode==1:worst_turn=maxf(worst_turn,drift)
+							probes+=1
+					planted[j]=holds
+					last[j]=world
+			guest.free()
+	print("Soles ",hz," Hz, ",probes," probes. Peak slide mm ",slip*1000.,", turn mm ",worst_turn*1000.,", reach m ",longest)
+	return slip<.001 and longest<.8161 and probes>hz*20

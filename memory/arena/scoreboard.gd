@@ -102,14 +102,16 @@ func tick(elapsed: float) -> void:
 		var rising := smoothstep(.50,1.92,elapsed) if i==4 else smoothstep(.13,1.08,elapsed+.51*cos(i*2.52))
 		crew[i].focus=clampf((4.-i)*.214,-.7,.7)*rising
 		crew[i].press=rising if i in [3,5] else 0.
-		crew[i].locked=0
-		if i==1 and elapsed>=.83 or i==3 and elapsed>=.87:crew[i].locked=1
-		if i==5 and elapsed>=.96 or i==6 and elapsed>=1.21:crew[i].locked=2
+		match i:
+			1:crew[i].hold.x=smoothstep(.15,.83,elapsed)
+			3:crew[i].hold.x=smoothstep(.26,.87,elapsed)
+			5:crew[i].hold.y=smoothstep(.34,.96,elapsed)
+			6:crew[i].hold.y=smoothstep(.48,1.21,elapsed)
 		crew[i].pose(elapsed,0.,0.,ACTS[i],rising)
-	crew[1].embrace(0,crew[2],1,Vector3(.06,.046,-.091),smoothstep(.15,.83,elapsed))
-	crew[3].embrace(0,crew[4],1,Vector3(.036,-.074,-.134),smoothstep(.26,.87,elapsed))
-	crew[5].embrace(1,crew[4],0,Vector3(-.03,-.061,-.133),smoothstep(.34,.96,elapsed))
-	crew[6].embrace(1,crew[5],0,Vector3(-.036,.09,-.05),smoothstep(.48,1.21,elapsed))
+	crew[1].embrace(0,crew[2],1,Vector3(.06,.046,-.091),crew[1].hold.x)
+	crew[3].embrace(0,crew[4],1,Vector3(.036,-.074,-.134),crew[3].hold.x)
+	crew[5].embrace(1,crew[4],0,Vector3(-.03,-.061,-.133),crew[5].hold.y)
+	crew[6].embrace(1,crew[5],0,Vector3(-.036,.09,-.05),crew[6].hold.y)
 	var leader:=crew[4] as Holder
 	cup.transform=leader.transform*Transform3D(Holder.FLIP,Vector3.ZERO)*leader.cup_pose
 	queue_redraw()
