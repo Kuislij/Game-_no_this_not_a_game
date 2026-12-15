@@ -57,6 +57,7 @@ func _run() -> void:
 						_capture("walk")
 					game.controls = Vector2(0,-1)
 			"curtain":
+				if t>0.71: _capture("paw")
 				if t>1.02: _capture("touch")
 			"show":
 				if t>1.27: _capture("box")

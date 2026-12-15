@@ -50,6 +50,7 @@ func _exercise() -> void:
 		sky.env.fog_depth_begin = 57
 		sky.env.fog_depth_end = 118
 		await _view("front",Vector3(0,2.1,43),Vector3(0,9,-2),39)
+		await _view("capital",Vector3(3.83,12.79,1.91),Vector3(2.42,13.55,-0.535),37)
 		await _view("corner",Vector3(44,2.5,26),Vector3(4,8,-9),35)
 		sky.env.fog_depth_begin = 5
 		sky.env.fog_depth_end = 36

@@ -1,7 +1,7 @@
 extends Node3D
 ## Static details share one MultiMesh per mesh / surface class. All dimensions in metres.
 
-enum { STONE, METAL, VELVET, LIT, GLASS, PLAIN, SLAB, ICE, BODY, HEAD, PIT_BODY, PIT_HEAD, CRYSTAL }
+enum { STONE, METAL, VELVET, LIT, GLASS, PLAIN, SLAB, ICE, BODY, HEAD, PIT_BODY, PIT_HEAD, CRYSTAL, PATINA, GILT, WALNUT }
 const IVORY := Color("f5e8ce")
 const BRASS := Color("cc9c52")
 const DARK := Color("2c2930")
