@@ -2,7 +2,10 @@ extends Node3D
 ## Пантомима после финального свистка. Позиции ниже принадлежат эпизоду
 ## воспоминания и не воспроизводят реальную расстановку игроков.
 const Player := preload("res://memory/arena/footballer.gd")
-const Shape := preload("res://memory/arena/shape.gd")
+const Ball := preload("res://memory/arena/silver/Matchball.glb")
+const LINEUP := [33,7,8,11,5,17,18,22,26,27,30]
+const MODELS := ["Hero0","Hero1","Hero2","Hero3","Hero4","Hero5","Mid0","Mid1","Mid2","Far1","Keeper",
+	"Mid4","Mid5","Mid6","Far2","Far3","Far4","Far5","Far6","Far7","Far8","FarGK","Mid7"]
 const Kit := Player.Kit
 const Action := Player.Action
 const ROLL := .117
@@ -23,6 +26,8 @@ var roster: Array[Route] = []
 var wardrobe := {}
 var ball := Node3D.new()
 var contact: PlaneMesh
+var last_clock:=-1.
+var last_beat:=-2.
 
 func build() -> void:
 	position.y = GRASS_Y
@@ -31,8 +36,8 @@ func build() -> void:
 	_actor(Kit.HOME, 9, Vector2(-4.4,-52), Vector2(-2.0,-48.9),164.,.0,2.1,Action.ARMS_UP)
 	_actor(Kit.HOME, 7, Vector2(.9,-56),Vector2(-1.347,-48.776),149.,.10,3.54,Action.FIST)
 	_actor(Kit.HOME, 8, Vector2(-13.1,-48.3),Vector2(-2.616,-49.02),-148.,.13,4.52,Action.EMBRACE)
-	_actor(Kit.HOME, 3, Vector2(8.2,-59.2),Vector2(-.712,-49.214),125.,.48,5.51,Action.OPEN)
-	_actor(Kit.HOME, 5, Vector2(-4.7,-69.7),Vector2(-2.084,-49.582),-163.,.56,6.53,Action.CLAP)
+	_actor(Kit.HOME, 3, Vector2(8.2,-59.2),Vector2(-.776,-49.046),151.,.48,5.51,Action.OPEN)
+	_actor(Kit.HOME, 5, Vector2(-4.7,-69.7),Vector2(-1.966,-49.408),-174.,.56,6.53,Action.CLAP)
 	_actor(Kit.HOME, 4, Vector2(-20.1,-63.9),Vector2(-3.42,-49.766),-128.,.33,7.23,Action.WAIVE)
 	_actor(Kit.HOME, 11, Vector2(22.9,-59.2),Vector2(4.4,-51.87),116.,.54,8.35,Action.CLAP)
 	_actor(Kit.HOME, 6, Vector2(6.6,-85.35),Vector2(4.47,-65.),154.,1.16,11.15,Action.ARMS_UP)
@@ -87,9 +92,14 @@ func _shadow(parent:Node3D, size:float, y := .016) -> MeshInstance3D:
 func _actor(team:int,id:int,start:Vector2,end:Vector2,face:float,delay:float,length:float,pose:int) -> void:
 	var path := Route.new()
 	path.player = Player.new()
-	path.player.name = "Kit%d_Shirt%02d" % [team,id]
-	path.player.dress(team,id,wardrobe)
+	var index:=roster.size()
+	var number:int=LINEUP[index] if index<11 else id
+	path.player.name = "Kit%d_Shirt%02d" % [team,number]
 	add_child(path.player)
+	var model:String=MODELS[index]
+	path.player.dress(team,number,wardrobe,model,index%6)
+	var speed:=start.distance_to(end)/(.84*length)
+	path.player.stride=clampf(.755*speed+.34,1.1,3.24)
 	path.origin = Vector3(start.x,0,start.y)
 	path.arrive = Vector3(end.x,0,end.y)
 	path.facing = deg_to_rad(face)
@@ -100,39 +110,32 @@ func _actor(team:int,id:int,start:Vector2,end:Vector2,face:float,delay:float,len
 	for i in 2:
 		path.boot_shadows.append(_shadow(path.player,.45,.014))
 	roster.append(path)
-	if id > 0:
-		var bib := Label3D.new()
-		bib.text = str(id)
-		bib.position = Vector3(0,.29,.145)
-		bib.font_size = 82
-		bib.outline_size = 3
-		bib.font = preload("res://assets/nunito.ttf")
-		bib.pixel_size = .0032
-		bib.modulate = Color("10222a") if team == Kit.AWAY else Color("f5e8d2")
-		bib.outline_modulate = Color("30261c")
-		path.player.body.add_child(bib)
 
 func _ball() -> void:
 	add_child(ball)
-	var obj := Shape.new()
-	obj.sides = 18
-	obj.orb(Vector3.ZERO,Vector3.ONE*ROLL,Color("f7f0dc"),14)
-	obj.sides = 5
-	for i in 12:
-		var y := 1. - (i+.5)/6.
-		var r := sqrt(1.-y*y)
-		var a := i*2.39996323
-		var point := Vector3(r*cos(a),y,r*sin(a))
-		obj.orb(point*.109,Vector3(.04,.011,.04),Color("282535"),3,Basis(Quaternion(Vector3.UP,point)))
-	var leather := MeshInstance3D.new()
-	leather.mesh = obj.make(.48)
-	leather.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var leather:=Ball.instantiate()
 	ball.add_child(leather)
 	_shadow(ball,.35,-.102)
 
 func tick(clock:float, elapsed:float) -> void:
 	var beat := maxf(0.,elapsed-BEAT)
+	# In the aisle and during the screen close-up, the field is outside the
+	# lens. At the wide end only the closest group needs 30 independent poses/s.
+	var previous:=last_clock
+	var cut:=last_beat<4.2 and elapsed>=4.2
+	last_clock=clock
+	last_beat=elapsed
+	if elapsed<4.2 and previous>=0. and floori(clock*6.)==floori(previous*6.):return
+	var near:=elapsed>=4.2 and elapsed<10.
+	var update_group:=cut or near or floori(clock*30.)!=floori(previous*30.)
+	var index:=-1
 	for path in roster:
+		index+=1
+		var distance_rate:=24. if path.player.tier==1 else 15.
+		if index<6:
+			if not update_group:continue
+		elif not cut and floori(clock*distance_rate+index*.417)==floori(previous*distance_rate+index*.417):
+			continue
 		var d := path.arrive-path.origin
 		var len := d.length()
 		var t := clampf((beat-path.delay)/path.duration,0.,1.)
@@ -153,24 +156,48 @@ func tick(clock:float, elapsed:float) -> void:
 		var amount := smoothstep(.0,.6,beat-.79*path.delay)
 		if who.kit == Kit.OFFICIAL:
 			amount = smoothstep(1.91,2.34,elapsed)*(1.-smoothstep(2.86,3.47,elapsed))
+		who.locked=0
+		if index<5:
+			match index:
+				0:who.locked=(1 if elapsed>=6.52 else 0)+(2 if elapsed>=7.18 else 0)
+				1:who.locked=2 if elapsed>=6.21 else 0
+				2:who.locked=1 if elapsed>=7.14 else 0
+				3:who.locked=2 if elapsed>=8.52 else 0
+				4:who.locked=3 if elapsed>=9.71 else 0
+		who.press=0.
+		who.focus=0.
+		if who.kit==Kit.HOME:
+			match who.actor:
+				33:
+					who.press=smoothstep(5.58,6.21,elapsed)
+					who.focus=.84*who.press-1.42*smoothstep(6.6,7.44,elapsed)
+				7,11:
+					who.press=smoothstep(.86,1.,t)
+					who.focus=-.709*who.press
+				8,17:
+					who.press=smoothstep(.85,1.,t)
+					who.focus=.716*who.press
 		who.pose(clock,len*eased,speed,path.action,amount)
 		for i in 2:
-			var ankle := who.legs[3*i+2].position
+			var ankle := who.soles[i] if who.tier<2 else Vector3(.138-.276*i,0.,0.)
 			var weight := 1.-smoothstep(.082,.29,ankle.y)
 			var card := path.boot_shadows[i]
-			card.position = Vector3(ankle.x,.015,ankle.z-.051)
-			card.rotation.y = who.legs[3*i+2].rotation.y
+			card.position = Vector3(ankle.x,.015,ankle.z)
+			card.rotation.y = .124-.248*i
 			card.scale = Vector3(.279,.02,.56)*maxf(.04,weight)
-	# После пробежки тройка за плечи. Четвёртый догоняет со стороны поля.
-	var scorer := roster[0].player
-	var right := roster[1].player
-	var left := roster[2].player
-	var back := roster[4].player
-	right.embrace(1,scorer.body,Vector3(-.129,.494,.069),smoothstep(5.58,6.21,elapsed))
-	left.embrace(0,scorer.body,Vector3(-.036,.542,.069),smoothstep(6.39,7.14,elapsed))
-	scorer.embrace(1,left.body,Vector3(.034,.32,.115),smoothstep(6.54,7.18,elapsed))
-	back.embrace(0,right.body,Vector3(.188,.425,.043),smoothstep(9.06,9.71,elapsed))
-	back.embrace(1,left.body,Vector3(-.175,.431,.091),smoothstep(9.06,9.71,elapsed))
+	if update_group:
+		# После пробежки тройка за плечи. Четвёртый догоняет со стороны поля.
+		var scorer := roster[0].player
+		var right := roster[1].player
+		var left := roster[2].player
+		var back := roster[4].player
+		right.embrace(1,scorer,0,Vector3(-.092,.083,-.045),smoothstep(5.58,6.21,elapsed))
+		left.embrace(0,scorer,1,Vector3(.078,.087,-.045),smoothstep(6.39,7.14,elapsed))
+		scorer.embrace(1,left,0,Vector3(-.054,-.082,-.134),smoothstep(6.54,7.18,elapsed))
+		scorer.embrace(0,right,1,Vector3(.032,-.054,-.121),smoothstep(5.81,6.52,elapsed))
+		back.embrace(0,right,1,Vector3(-.082,.071,-.056),smoothstep(9.06,9.71,elapsed))
+		back.embrace(1,left,0,Vector3(.042,-.13,-.126),smoothstep(9.06,9.71,elapsed))
+		roster[3].player.embrace(1,right,0,Vector3(-.039,.068,-.054),smoothstep(7.86,8.52,elapsed))
 	# Свободный мяч докатывается после остановки игры.
 	var roll := clampf((elapsed-.88)/6.7,0.,1.)
 	var s := 1.-(1.-roll)*(1.-roll)

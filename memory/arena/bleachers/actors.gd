@@ -11,6 +11,7 @@ const BUILD := [.892,1.046,.878,.991,1.044,1.]
 var library := {}
 var individual: Array[ShaderMaterial] = []
 var sleeves := {}
+var pair := {}
 var lower := ShaderMaterial.new()
 var contact := ShaderMaterial.new()
 
@@ -34,7 +35,7 @@ func cast(at:Vector3,id:int,pose:int) -> Vector2i:
 	if at.y==0 and seat>=1 and seat<=4:
 		return Vector2i([4,5,0,1][seat-1],[0,2,1,3][seat-1])
 	if at.y< -1. and absi(seat)<=4:
-		return Vector2i(id,pose if absi(seat)!=3 else (3 if seat>0 else 2))
+		return Vector2i(3 if seat==-4 else id,pose if absi(seat)!=3 else (3 if seat>0 else 2))
 	return Vector2i(-1,-1)
 
 func dress(f,id:int,clothes:ShaderMaterial,legs:MeshInstance3D) -> void:
@@ -52,6 +53,7 @@ func dress(f,id:int,clothes:ShaderMaterial,legs:MeshInstance3D) -> void:
 		individual.append(sleeve)
 		sleeves[id]=sleeve
 	f.anim=sleeves[id]
+	f.head.material_override=f.anim
 	for i in [0,1,3,4]:
 		f.arms[i].material_override=f.anim
 	if f.starts_seated:
@@ -63,6 +65,9 @@ func dress(f,id:int,clothes:ShaderMaterial,legs:MeshInstance3D) -> void:
 		f.arms[k].mesh=library[gesture]
 		f.arms[k].material_override=sleeves[id]
 	if f.row<0:
+		if seat in [3,4]:
+			pair[seat]=f
+			f.arms[5 if seat==3 else 2].mesh=library["Salute"]
 		# Keep the front pair's silhouettes and the open centre of the frame.
 		f.pivot.position.z=-3.11+.019*cos(f.phase)
 		return
@@ -92,7 +97,7 @@ func _joint(node:Node3D,a:Vector3,b:Vector3) -> void:
 	rotation.y*=d.length()
 	node.transform=Transform3D(rotation,a)
 
-func _bend(f,j:int,hand:Vector3,wrist_basis:Basis) -> void:
+func _bend(f,j:int,hand:Vector3,wrist_basis:Basis,embrace:=.0) -> void:
 	var side:=j*2.-1.
 	var shoulder:Vector3=f.torso.transform*Vector3(.186*side*BUILD[f.variant],1.393,.0)
 	var palm_center:=Vector3(0,.061,-.002) if f.scarf else Vector3(0,.082,.022)
@@ -102,6 +107,7 @@ func _bend(f,j:int,hand:Vector3,wrist_basis:Basis) -> void:
 	var pole:=Vector3(.59*side,-.822,.331)
 	if not f.scarf:
 		pole=pole.lerp(Vector3(.23*side,-.74,.61),smoothstep(.023,.289,line.y))
+	pole=pole.lerp(Vector3(.19*side,.603 if j==1 else -.677,.93),embrace)
 	var bend:=(pole-dir*pole.dot(dir)).normalized()
 	var elbow:=shoulder+line*.516+bend*sqrt(maxf(.0019,.307*.307-line.length_squared()*.25))
 	if not f.scarf and f.activity!=2:
@@ -163,7 +169,44 @@ func _hands(f,t:float,cheer:float,pulse:float,seated:float,offset:Vector3,lean:f
 		target.z-=.49*sin(lean)
 		_bend(f,j,target,wrist)
 
-func act(f,clock:float,after:float) -> void:
+func _greeting(f,clock:float,look:float) -> void:
+	# A brief glance along the aisle as the camera passes the two empty seats.
+	f.head.rotation=f.head.rotation.lerp(Vector3(-.413,1.18,.042*cos(clock*2.7)),look)
+	var glove:Node3D=f.arms[2]
+	var base:=glove.basis
+	base.x*=-1.
+	var hand:=glove.position+base*Vector3(0,.082,.022)
+	var turn:=Basis(Vector3.UP,1.18)*Basis(Vector3.RIGHT,-.55+.41*sin(11.*clock))
+	var salute:=Vector3(-.475,1.039+.046*sin(8.7*clock),.209+.072*cos(11.*clock))
+	_bend(f,0,hand.lerp(salute,look),base.slerp(turn,look))
+
+func embrace(clock:float,after:float) -> void:
+	if after<9.3 or after>15.5 or pair.size()!=2: return
+	# Both neighbours have already posed. Targets are in the opposite jacket's
+	# space so the supporting palm follows the shoulder through a shared rock.
+	for seat:int in [3,4]:
+		var f=pair[seat]
+		var neighbour=pair[7-seat]
+		var high:=seat==3
+		var j:=1 if high else 0
+		var side:=1. if high else -1.
+		var t:=after-(9.91 if high else 10.214)
+		var hug:=smoothstep(.0,.673,t)*(1.-smoothstep(3.427,4.31,t))
+		if hug<.001: continue
+		var glove:Node3D=f.arms[3*j+2]
+		var basis:=glove.basis
+		basis.x*=side
+		var hand:=glove.position+basis*Vector3(0,.082,.022)
+		var reach:=Vector3(.026,1.366,.197) if high else Vector3(.014,1.119,.157)
+		if high: reach.z+=.037*pow(.5+.5*sin(clock*13.),2.)
+		var target:Vector3=neighbour.pivot.transform*(neighbour.torso.transform*reach)
+		target=f.pivot.transform.affine_inverse()*target
+		var pass_over:=4.*hug*(1.-hug)
+		var arc:=Vector3(0,.236 if high else -.069,.223)*pass_over
+		var goal:=Basis(Vector3.FORWARD,side*(1.912 if high else 1.459))
+		_bend(f,j,hand.lerp(target,hug)+arc,basis.slerp(goal,hug),hug)
+
+func act(f,clock:float,after:float,aisle_x:float=-10.) -> void:
 	var phase:float=f.phase
 	var t:=clock*(3.28+phase*.195)+phase
 	var beat:=after-WHISTLE
@@ -190,15 +233,28 @@ func act(f,clock:float,after:float) -> void:
 	var weight:=sin(.537*t+.6*phase)
 	var rock:=.031*weight
 	var bounce:=.006*sin(t)+.023*pulse
+	var face_neighbour:=0.
+	if f.row<0 and f.stall in [3,4]:
+		var sign_x:=1. if f.stall==3 else -1.
+		var time:=after-(9.49 if f.stall==3 else 9.79)
+		var turn:=smoothstep(.0,.537,time)*(1.-smoothstep(2.747,3.669,time))
+		var join:=smoothstep(.32,1.212,time)*(1.-smoothstep(3.561,4.806,time))
+		face_neighbour=-sign_x*turn
+		rock+=join*(-.153*sign_x+.06*sin(clock*4.85))
+		bounce+=.016*join*sin(clock*7.7)
 	var hip:=Vector3(.0,.895,.0)
 	var bend:=1.382*seated
 	var offset:=Vector3(.014*weight,bounce+.414*(cos(bend)-1.),.414*sin(bend))
-	f.torso.rotation=Vector3(-lean-.036*cos(t*.4),.072*sin(t*.42+phase),rock)
+	f.torso.rotation=Vector3(-lean-.036*cos(t*.4),.072*sin(t*.42+phase)+.263*face_neighbour,rock)
 	f.torso.scale.z=1.+.014*sin(t*.614)
 	f.torso.position=hip+offset-f.torso.basis*hip
 	f.head.position=f.torso.transform*Vector3(.0,1.457,.0)
 	f.head.rotation=Vector3(-.136+.05*sin(t*.7)+.143*cheer, .214*sin(.517*t)+.126*sin(.136*t),.05*cos(.47*t)+rock)
+	f.head.rotation.y+=face_neighbour*1.126
 	if f.scarf:
 		_scarf(f,t,cheer,pulse)
 	else:
 		_hands(f,t,cheer,pulse,seated,offset,lean)
+		if f.row==0 and f.stall==1 and after<.0:
+			var look:=smoothstep(-5.3,-4.29,aisle_x)*(1.-smoothstep(-2.87,-1.69,aisle_x))
+			if look>.0: _greeting(f,clock,look)

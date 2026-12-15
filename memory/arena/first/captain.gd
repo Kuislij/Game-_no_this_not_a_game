@@ -1,82 +1,6 @@
 extends "res://memory/arena/footballer.gd"
-## Первый игрок с чашей. HM08 обращён к +Z, игровой манекен к -Z.
-## Все позы ниже вычисляются в пространстве исходного скелета.
-const KIT := preload("res://memory/arena/first/captain.glb")
-const EYE := preload("res://memory/arena/first/kit.gdshader")
-const FLIP := Basis(Vector3.UP,PI)
-const LABELS := ["AthleteSkin","BrownEyes","Eyebrows","Lashes","CroppedHair","Teeth","HomeShirt","HomeShorts","Boots","HomeSocks","Sole","BootLaces"]
 
-var skeleton:Skeleton3D
-var suit:MeshInstance3D
-var rest:Dictionary={}
-var ids:Dictionary={}
 var cup_pose:=Transform3D.IDENTITY
-var rest_height:=0.
-var former_scale:=1.
-
-func dress(style:int,number:int,_wardrobe:Dictionary) -> void:
-	kit=style
-	actor=number
-	phase=fposmod(actor*2.35+kit*.314,TAU)
-	former_scale=.976+.049*(.5+.5*cos(actor*4.32+kit))
-	body=Node3D.new()
-	add_child(body)
-	var rig:=KIT.instantiate() as Node3D
-	add_child(rig)
-	rig.basis=FLIP
-	skeleton=rig.get_node("Athlete/Skeleton3D")
-	suit=skeleton.get_node("Captain")
-	suit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	suit.extra_cull_margin=.65
-	for surface in suit.mesh.get_surface_count():
-		var src:=suit.mesh.surface_get_material(surface) as StandardMaterial3D
-		var m:=ShaderMaterial.new()
-		m.shader=EYE
-		m.set_shader_parameter("layer",LABELS.find(src.resource_name))
-		if src.albedo_texture:
-			m.set_shader_parameter("dye",src.albedo_texture)
-		suit.set_surface_override_material(surface,m)
-	for i in skeleton.get_bone_count():
-		var label:=skeleton.get_bone_name(i)
-		ids[label]=i
-		rest[label]=skeleton.get_bone_global_rest(i)
-	rest_height=_origin("root").y
-
-func _origin(key:String) -> Vector3:
-	return rest[key].origin
-
-func _at(key:String) -> Vector3:
-	return skeleton.get_bone_global_pose(ids[key]).origin
-
-func _rotate(key:String,delta:Basis) -> void:
-	var tr:=Transform3D(delta*rest[key].basis,_at(key))
-	skeleton.set_bone_global_pose(ids[key],tr)
-
-func _joint_point(a:Vector3,c:Vector3,hint:Vector3,upper:float,lower:float) -> Vector3:
-	var d:=c-a
-	var span:=maxf(.001,d.length())
-	var axis:=d/span
-	var reach:=(upper*upper-lower*lower+span*span)/(span*2.)
-	var sideways:=(hint-axis*hint.dot(axis)).normalized()
-	return a+axis*reach+sideways*sqrt(maxf(.00001,upper*upper-reach*reach))
-
-func _frame(along:Vector3,hint:Vector3) -> Basis:
-	var z:=along.normalized()
-	var x:=hint.cross(z).normalized()
-	return Basis(x,z.cross(x),z)
-
-func _leg(side:float,tag:String,hop:float) -> void:
-	var hip:="upperleg01"+tag
-	var shin:="lowerleg01"+tag
-	var shoe:="foot"+tag
-	var a:=_at(hip)
-	var rest_upper:=_origin(shin)-_origin(hip)
-	var rest_lower:=_origin(shoe)-_origin(shin)
-	var b:=Vector3(.158*side,_origin(shoe).y+hop,-side*.044)
-	var knee:=_joint_point(a,b,Vector3(side*.104,0,1),rest_upper.length(),rest_lower.length())
-	_rotate(hip,Basis(Quaternion(rest_upper.normalized(),(knee-a).normalized())))
-	_rotate(shin,Basis(Quaternion(rest_lower.normalized(),(b-knee).normalized())))
-	_rotate(shoe,Basis(Vector3.UP,.099*side))
 
 func _grip(side:float,tag:String,amount:float) -> void:
 	var arm:="upperarm01"+tag
@@ -113,7 +37,6 @@ func _grip(side:float,tag:String,amount:float) -> void:
 	var neutral:=Basis(Quaternion((fore_rot*along).normalized(),aim))*fore_rot
 	_rotate(ulna,neutral.orthonormalized().slerp(twist.orthonormalized(),.747))
 	skeleton.set_bone_global_pose(ids[hand],Transform3D(hand_delta*rest[hand].basis,wrist))
-	palms[0 if side>0. else 1]=FLIP*wrist
 	# Each knuckle follows the taper at its own height. Thumbs close behind
 	# the socket, the other four fingers travel towards the viewer.
 	for finger in range(1,6):
@@ -125,14 +48,14 @@ func _grip(side:float,tag:String,amount:float) -> void:
 			var length:=.021
 			if j<3:length=_origin(name_prefix+str(j+1)+tag).distance_to(_origin(bone))
 			var angle:=atan2(start.z,side*start.x)
-			var radius:=.12375+.011*smoothstep(-.046,.009,start.y)
-			if finger==5:radius=.11612
+			var radius:=.12565+.011*smoothstep(-.046,.009,start.y)
+			if finger==5:radius=.11881
 			# Fix each pad in cup space. The index lies on the upper lip and
 			# the ring and little fingers curl under the taper.
 			var dy:=.0026
 			if finger==2:
 				dy+=.00134+.00038*side
-				radius-=.00104
+				radius+=.00063+.00048*side
 			elif finger==4:
 				dy-=.00132
 				radius-=.00056
@@ -140,35 +63,39 @@ func _grip(side:float,tag:String,amount:float) -> void:
 				radius-=.0003
 			if finger==1:
 				length=-length
-				radius=.13952
+				radius=.13818
 				dy=.0025
 			angle+=length/radius
 			var end:=Vector3(side*radius*cos(angle),start.y+dy,radius*sin(angle))
 			var dir:=(cup_pose.basis*(end-start)).normalized()
 			_rotate(bone,Basis(Quaternion((hand_delta*axis).normalized(),dir))*hand_delta)
 
+
 func pose(t:float,_travel:float,_speed:float,_action:int,amount:float) -> void:
-	var pulse:=.5+.5*sin(t*5.91+phase)
-	var jump:=maxf(.0,2.2*(pulse-.55))*amount*(.085+.059*sin(phase))
-	var lift:=.01*sin(t*3.+phase)+jump
-	var lean:=-.089+.15*amount
-	var twist:=.079*sin(t*3.2+phase)
-	body.transform=Transform3D(Basis.from_euler(Vector3(lean,twist,0)),Vector3(.0,.953+lift,.0))
-	var center:=FLIP*(body.transform*Vector3(.0,.443+.326+.193*amount,-.223)+Vector3.UP*.014)*former_scale
-	# Finish extending the elbows under the plinth, clear of the temples.
-	center.y+=(.068-.32*jump)*smoothstep(.05,1.,amount)
-	center.z=maxf(center.z,lerpf(.376,.224,smoothstep(.467,.992,amount)))
-	cup_pose=Transform3D(Basis(Vector3.BACK,.056*sin(t*3.)),center)
+	var load_in:=smoothstep(.07,.53,t)*(1.-smoothstep(.54,.91,t))
+	var settle:=smoothstep(1.48,1.81,t)*(1.-smoothstep(1.81,2.13,t))
+	var rock:=sin(t*3.47-.43)
+	var lean:=.117*load_in-.124*amount
+	var twist:=.074*rock
+	var dip:=-.064*load_in+.024*settle+.008*sin(t*3.)
+	var shift:=.031*rock
+	var center:=Vector3(shift+.013*twist,1.393+.548*amount+dip,.389-.181*smoothstep(.43,1.,amount))
+	var side_hold:=1.-smoothstep(.21,.89,amount)
+	center.x+=.152*side_hold
+	center.y+=.014*sin(t*5.7)*amount-.061*side_hold
+	cup_pose=Transform3D(Basis.from_euler(Vector3(.043*rock,.084*rock,-.116*side_hold+.046*sin(t*3.))),center)
+	_sample(t,0.,0.)
 	var pelvis:Transform3D=rest["root"]
-	pelvis.origin.y=rest_height-.027+.007*sin(t*3.+phase)+.563*jump
+	pelvis.origin+=Vector3(shift,-.04+.72*dip,-.031*(1.-amount))
 	skeleton.set_bone_global_pose(ids["root"],pelvis)
-	_rotate("spine04",Basis.from_euler(Vector3(-lean*.48,twist*.5,.0)))
-	_rotate("spine02",Basis.from_euler(Vector3(-lean,twist,.0)))
-	_rotate("head",Basis.from_euler(Vector3(-.054-.17*amount+.046*sin(t*2.6+phase),.104*sin(t*1.61+phase),.047*cos(t*2.+phase))))
+	_rotate("spine04", Basis.from_euler(Vector3(lean*.48,twist*.5,0)))
+	_rotate("spine02", Basis.from_euler(Vector3(lean,twist,0)))
+	_rotate("head",Basis.from_euler(Vector3(.081-.364*amount+.046*sin(t*2.6),.104*sin(t*1.61)+.31*side_hold,.047*cos(t*2.))))
+	_face(t,.47+.53*amount,.07*rock)
 	for j in 2:
 		var side:=1.-j*2.
-		var tag:=".L" if j==0 else ".R"
-		_leg(side,tag,.0)
-		var raise_shoulder:=Basis(Vector3.BACK,side*(.236+.217*amount))
-		_rotate("clavicle"+tag,Basis.from_euler(Vector3(-lean,twist,0.))*raise_shoulder)
+		var tag:String=SIDES[j]
+		_leg(side,tag,0.,0.,0.)
+		var raise_shoulder:=Basis(Vector3.BACK,side*(.161+.333*amount))
+		_rotate("clavicle"+tag,Basis.from_euler(Vector3(lean,twist,0.))*raise_shoulder)
 		_grip(side,tag,amount)

@@ -22,7 +22,10 @@ const SAMPLES:={
 	"crossing":["climb",5.78,7.71],
 	"jump":["climb",14.99,17.1],
 	"orchestra":["show",.65,3.88],
+	"row":["row",1.14,3.44],
 	"whistle":["pan",1.82,3.83],
+	"pitch":["pan",4.7,9.75],
+	"lens":["victory",1.65,3.22],
 	"bowl":["pan",10.12,14.94],
 	"arch":["park",1.15,10.9]
 }
@@ -64,7 +67,7 @@ func play_take(game,which:String):
 	window.mode=Window.MODE_WINDOWED
 	window.borderless=true
 	window.size=VIEW
-	window.position=Vector2i.ZERO
+	# Respect the window position supplied to the review command.
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var actual:=window.get_texture().get_image().get_size()
@@ -268,11 +271,12 @@ func shutter(which:String):
 	await pause_for(.82)
 	if g.shots.size()!=prior+1 or not g.shots.back():
 		failures+=1
-	elif captures and which=="still":
+	elif captures and which in ["still","victory"]:
 		# Save the actual print from the in-game album after the shutter,
 		# without replaying the frame or drawing the finder reticle over it.
 		var photo:Image=g.shots.back().get_image()
-		if photo==null or photo.save_png(output+"first-photo.png")!=OK:failures+=1
+		var filename:="first-photo.png" if which=="still" else "second-photo.png"
+		if photo==null or photo.save_png(output+filename)!=OK:failures+=1
 
 func stadium():
 	g.player.show()

@@ -24,11 +24,12 @@ func _still(tag: String) -> void:
 		push_error("Не удалось сохранить снимок " + filename)
 		quit(1)
 	if comparisons and tag in ["refCorner","refSide","finder","pitch1","board","supporter","row"]:
-		frame.save_webp("res://art/stands/"+tag+".webp",true,.87)
+		# A private kit may be active. Keep comparisons out of the art tree.
+		frame.save_webp("res://build/arena/"+tag+".webp",true,.87)
 		if tag in ["supporter","row"]:
 			var before := "res://build/arena/before/%s_1280.png" % tag
 			if FileAccess.file_exists(before):
-				Image.load_from_file(before).save_webp("res://art/stands/previous_"+tag+".webp",true,.87)
+				Image.load_from_file(before).save_webp("res://build/arena/previous_"+tag+".webp",true,.87)
 
 func _walk() -> bool:
 	var player := preload("res://memory/player.tscn").instantiate()
@@ -142,13 +143,13 @@ func _rehearsal() -> bool:
 		stand.tick(.1)
 		for path in team:
 			var actor := path.player
-			for i in actor.arms.size():
-				if not actor.arms[i].transform.is_finite() or not actor.legs[i].transform.is_finite():
+			for i in actor.skeleton.get_bone_count():
+				if not actor.skeleton.get_bone_global_pose(i).is_finite():
 					push_error("Повреждённая поза " + str(actor.name))
 					return false
 		if frame == 56:
-			var shoulder := team[0].player.body.to_global(Vector3(-.129,.494,.069))
-			var palm := team[1].player.arms[5].global_position
+			var shoulder := team[0].player.shoulder(0,Vector3(-.092,.083,-.045))
+			var palm := team[1].player.palm_center(1)
 			if shoulder.distance_to(palm)>.068:
 				push_error("Промах руки в сцене у штрафной " + str(shoulder.distance_to(palm)))
 				return false

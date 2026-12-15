@@ -19,15 +19,21 @@ void fragment(){
 	vec2 p = UV*vec2(318.,35.);
 	float edge = min(1.,.51/max(.01,length(fwidth(p))));
 	float loop = 6.28318*(p.y+.72*abs(fract(p.x)-.5));
-	float stitch = .81 + edge*(.163*cos(loop)+.086*cos(6.28318*p.x));
-	float fibres = .96+.04*cos(3.14159*(p.x*1.5+p.y*1.6));
+	float stitch = .919 + edge*(.142*cos(loop)+.068*cos(6.28318*p.x));
+	float border = min(UV.y,1.-UV.y);
+	float binding = smoothstep(.001,.007,border)*(1.-smoothstep(.012,.024,border));
+	stitch *= 1.+binding*.124-.107*(1.-smoothstep(.0,.004,border));
+	float fibres = .981+edge*.048*cos(3.14159*(p.x*1.5+p.y*1.6));
 	// The opposite knitted face has its own correctly oriented lettering.
 	vec2 face_uv = vec2(FRONT_FACING ? UV.x : 1.-UV.x,UV.y);
 	vec3 shade = texture(pattern,face_uv).rgb*stitch*fibres;
 	if(UV.x<.0005 || UV.x>.9995) shade *= .50+.47*step(.48,fract(UV.y*8.));
-	if(!FRONT_FACING) NORMAL = -NORMAL;
+	NORMAL = faceforward(NORMAL,-VIEW,NORMAL);
+	// The scalloped loop twists catch the overhead banks of floodlights.
+	vec3 tilt = mat3(VIEW_MATRIX)*MODEL_NORMAL_MATRIX*vec3(sin(6.28318*p.x),sin(loop),.0);
+	NORMAL = normalize(NORMAL+.117*edge*(tilt-NORMAL*dot(NORMAL,tilt)));
 	ALBEDO = shade;
 	ROUGHNESS = .91;
-	RIM = .15;
+	RIM = .183;
 	RIM_TINT = .81;
 }

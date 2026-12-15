@@ -4,10 +4,19 @@ extends Node3D
 const Wardrobe := preload("res://memory/arena/wardrobe.gd")
 const Loom := preload("res://memory/arena/knit.gd")
 
+const SECOND := preload("res://memory/arena/bleachers/second.glb")
+
+class Row:
+	var instances := MultiMesh.new()
+	var capacity := 0
+	var used := 0
+
 class Fan:
 	var pivot: Node3D
-	var torso: MeshInstance3D
-	var head: MeshInstance3D
+	var torso: Node3D
+	var head: Node3D
+	var rows: Array[Row] = []
+	var parts: Array[Node3D] = []
 	var arms: Array[Node3D] = []
 	var scarf: Node3D
 	var phase := 0.
@@ -23,6 +32,8 @@ class Fan:
 var actors := preload("res://memory/arena/bleachers/actors.gd").new()
 var crowd: Array[Fan] = []
 var wardrobes := []
+var racks := {}
+var batches := {}
 var cloth: ShaderMaterial
 var fabric: Array[ShaderMaterial] = []
 var rng := RandomNumberGenerator.new()
@@ -31,6 +42,11 @@ func build() -> void:
 	rng.seed = 20090520
 	var atelier := Wardrobe.new()
 	cloth = atelier.cloth
+	var distant := SECOND.instantiate()
+	for child in distant.get_children():
+		if child is MeshInstance3D:
+			racks[str(child.name)]=child.mesh
+	distant.free()
 	var loom := Loom.new()
 	for i in Wardrobe.COUNT:
 		var material := ShaderMaterial.new()
@@ -43,6 +59,9 @@ func build() -> void:
 		_fan(Vector3(i*.6,.47,.843), posmod(i+1,4), -1)
 		if abs(i)>1:
 			_fan(Vector3(i*.60,-1.602,-3.11), 1 if abs(i)==2 else 3 if abs(i)==4 else 2, 5 if i==-2 else 0 if i==2 else -1)
+	for row: Row in batches.values():
+		row.instances.instance_count = row.capacity
+	racks.clear()
 	tick(.0,-1.0)
 
 func _piece(parent: Node3D, model: Mesh) -> MeshInstance3D:
@@ -50,6 +69,40 @@ func _piece(parent: Node3D, model: Mesh) -> MeshInstance3D:
 	part.mesh = model
 	parent.add_child(part)
 	return part
+
+# Joint pivots retain the same animated transforms. The secondary rows share a
+# single geometry submission per style and garment instead of one per limb.
+func _joint(f: Fan, model: Mesh, textile: ShaderMaterial, shadow := false) -> Node3D:
+	var joint := Node3D.new()
+	f.pivot.add_child(joint)
+	if not batches.has(model):
+		var batch := Row.new()
+		batch.instances.transform_format = MultiMesh.TRANSFORM_3D
+		batch.instances.mesh = model
+		var shared := MultiMeshInstance3D.new()
+		shared.multimesh = batch.instances
+		shared.material_override = textile
+		if not shadow:
+			shared.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shared)
+		batches[model] = batch
+	var row: Row = batches[model]
+	row.capacity += 1
+	f.rows.append(row)
+	f.parts.append(joint)
+	return joint
+
+func _secondary(f: Fan, id: int, pose: int) -> void:
+	var suffix := str(id)
+	_joint(f,racks["Legs"+suffix],cloth,true)
+	f.torso = _joint(f,racks["Coat"+suffix],cloth,true)
+	f.head = _joint(f,racks["Face"+suffix],cloth)
+	for i in 2:
+		f.arms.append(_joint(f,racks["Arm"+suffix],cloth))
+		f.arms.append(_joint(f,racks["Cuff"+suffix],cloth))
+		f.arms.append(_joint(f,racks[("Grip" if pose==1 else "Palm")+suffix],cloth))
+	if pose==1:
+		f.scarf = _joint(f,wardrobes[id][6],fabric[id])
 
 func _fan(at: Vector3, pose: int, role: int) -> void:
 	var f := Fan.new()
@@ -71,17 +124,20 @@ func _fan(at: Vector3, pose: int, role: int) -> void:
 	add_child(f.pivot)
 	f.activity = pose
 	f.phase = rng.randf()*TAU
+	if nearby.x<0:
+		_secondary(f,id,pose)
+		crowd.append(f)
+		return
 	var legs:=_piece(f.pivot,outfit[0])
 	f.torso = _piece(f.pivot,outfit[1])
 	f.head = _piece(f.pivot,outfit[2])
 	for i in 2:
 		f.arms.append(_piece(f.pivot,outfit[3]))
 		f.arms.append(_piece(f.pivot,outfit[4]))
-		f.arms.append(_piece(f.pivot,outfit[7 if pose==1 or (nearby.x>=0 and pose==3) else 5]))
+		f.arms.append(_piece(f.pivot,outfit[7 if pose==1 or pose==3 else 5]))
 	if pose == 1:
 		f.scarf = _piece(f.pivot,outfit[6])
-	if nearby.x>=0:
-		actors.dress(f,id,cloth,legs)
+	actors.dress(f,id,cloth,legs)
 	crowd.append(f)
 
 func _bone(node: Node3D, a: Vector3, b: Vector3) -> void:
@@ -110,14 +166,27 @@ func _arm(f: Fan, j: int, palm: Vector3) -> void:
 	if j==0:
 		glove.basis.x *= -1.
 
+func _within(frustum: Array[Plane], center: Vector3) -> bool:
+	# Margin includes an extended scarf and the shadow from the upper row.
+	for plane in frustum:
+		if plane.distance_to(center) > 2.45:
+			return false
+	return true
+
 func tick(clock: float, after_goal: float) -> void:
 	cloth.set_shader_parameter("story_time",clock)
+	actors.lower.set_shader_parameter("story_time",clock)
+	actors.contact.set_shader_parameter("story_time",clock)
 	for item in actors.individual:
 		item.set_shader_parameter("story_time",clock)
 	for knit in fabric:
 		knit.set_shader_parameter("story_time",clock)
 	var active := get_viewport().get_camera_3d()
 	var camera_at := active.global_position if active else Vector3(0,3,-7)
+	var planes: Array[Plane] = []
+	if active: planes = active.get_frustum()
+	for row: Row in batches.values():
+		row.used = 0
 	for f in crowd:
 		var pos := f.pivot.position
 		# При свободном вращении камеры ближайший зритель не загораживает кота.
@@ -125,7 +194,9 @@ func tick(clock: float, after_goal: float) -> void:
 		if not f.pivot.visible:
 			continue
 		if f.variant>=0:
-			actors.act(f,clock,after_goal)
+			actors.act(f,clock,after_goal,camera_at.x)
+			continue
+		if not _within(planes,pos+Vector3.UP):
 			continue
 		var t := clock * (3.4+f.phase*.23) + f.phase
 		var wave := after_goal - 7.3 - absf(pos.x)*.084 - f.phase*.063
@@ -152,3 +223,11 @@ func tick(clock: float, after_goal: float) -> void:
 				if f.activity == 0 or f.activity == 3 and j == 1:
 					target = Vector3(s*.236,1.826+.098*sin(t+j)+.167*lift,-.247-.058*sin(t*.5))
 				_arm(f,j,target)
+		var base := f.pivot.transform
+		for i in f.rows.size():
+			var row := f.rows[i]
+			row.instances.set_instance_transform(row.used,base*f.parts[i].transform)
+			row.used += 1
+	for row: Row in batches.values():
+		row.instances.visible_instance_count = row.used
+	actors.embrace(clock,after_goal)

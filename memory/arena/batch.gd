@@ -23,13 +23,56 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, other := C
 	idx.push_back(i+2)
 	idx.push_back(i+3)
 
+func _edge(a: Vector3,b: Vector3,v: Vector3,tint: Color) -> void:
+	xyz.push_back(a+v)
+	xyz.push_back(b+v)
+	rgb.push_back(tint)
+	rgb.push_back(tint)
+
+func _tube(base: int,count: int) -> void:
+	# Два кольца. На общем ребре профиля у соседних граней общие вершины.
+	var last := base+(count-1)*2
+	for j in count:
+		var step := base+j*2
+		idx.push_back(last)
+		idx.push_back(last+1)
+		idx.push_back(step+1)
+		idx.push_back(last)
+		idx.push_back(step+1)
+		idx.push_back(step)
+		last = step
+
 func beam(a: Vector3, b: Vector3, r: float, col: Color) -> void:
 	var dir := (b - a).normalized()
 	var ortho := Vector3.RIGHT if absf(dir.y) > 0.9 else Vector3.UP
 	var x := dir.cross(ortho).normalized() * r
-	var y := dir.cross(x)
-	quad(a-x, b-x, b+x, a+x, col.darkened(0.33), col)
-	quad(a-y, b-y, b+y, a+y, col, col.lightened(0.15))
+	var y := x.cross(dir)
+	var base := xyz.size()
+	var shade := col.darkened(.28)
+	var hi := col.lightened(.103)
+	_edge(a,b,-x-y,shade)
+	_edge(a,b,x-y,shade)
+	_edge(a,b,x+y,hi)
+	_edge(a,b,y-x,hi)
+	_tube(base,4)
+
+func rail(a: Vector3,b: Vector3,r: float,col: Color) -> void:
+	# Шестигранная труба поручня с высветленной верхней гранью.
+	var dir := (b-a).normalized()
+	var axis := Vector3.RIGHT if absf(dir.y)>.93 else Vector3.UP
+	var x := dir.cross(axis).normalized()*r
+	var y := x.cross(dir)*.866
+	var edge := x*.5
+	var base := xyz.size()
+	var hi := col.lightened(.17)
+	var shade := col.darkened(.31)
+	_edge(a,b,x,col)
+	_edge(a,b,edge+y,hi)
+	_edge(a,b,y-edge,hi)
+	_edge(a,b,-x,col)
+	_edge(a,b,-edge-y,shade)
+	_edge(a,b,edge-y,shade)
+	_tube(base,6)
 
 func mesh() -> ArrayMesh:
 	var data := []

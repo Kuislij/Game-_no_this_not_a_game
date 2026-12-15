@@ -15,9 +15,12 @@ const PALE := Color("b7794c")
 const RED := Color("9b2d16")
 
 var geometry := Batch.new()
+var bays: Array[Batch] = []
+var gallery := preload("res://memory/arena/structure/concourse.gd").new()
 var rand := RandomNumberGenerator.new()
 var crowd := ShaderMaterial.new()
 var lights := ShaderMaterial.new()
+var soffit := ShaderMaterial.new()
 var people := PackedFloat32Array()
 var flags := PackedFloat32Array()
 var pennants := ShaderMaterial.new()
@@ -26,15 +29,29 @@ var seat_fraction := 0.
 
 func build() -> void:
 	rand.seed = 20090520
-	_grass()
+	preload("res://memory/arena/turf.gd").mount(self,geometry)
+	# Секции по 45° отсекаются камерой независимо при взгляде вдоль рядов.
+	var apron := geometry
+	for i in 8:
+		bays.append(Batch.new())
 	# Профиль, число рядов, глубина проступи и подъём.
 	_tier(0, 15.6, -14.2, 31, 0.80, 0.40)
 	_tier(1, 41.5, 0.0, 13, 0.82, 0.47)
 	_tier(2, 50.2, 8.6, 21, 0.84, 0.53)
 	_roof()
-	geometry.add(self, "SteelAndTerraces")
+	gallery.mount(self)
 	lights.shader = preload("res://memory/arena/bowl_lights.gdshader")
-	$SteelAndTerraces.material_override = lights
+	var stairs := Node3D.new()
+	stairs.name = "SteelAndTerraces"
+	add_child(stairs)
+	for i in bays.size():
+		bays[i].add(stairs,"Concrete%d" % i)
+	if not apron.xyz.is_empty():
+		apron.add(stairs,"Corners")
+	for item in stairs.get_children():
+		if item is MeshInstance3D:
+			item.material_override = lights
+	bays.clear()
 	geometry = null
 	_fill()
 
@@ -42,44 +59,10 @@ func tick(clock: float, after_goal: float) -> void:
 	crowd.set_shader_parameter("story_time", clock)
 	crowd.set_shader_parameter("cheer", after_goal)
 	lights.set_shader_parameter("cheer", after_goal)
+	soffit.set_shader_parameter("cheer",after_goal)
+	gallery.finish.set_shader_parameter("cheer",after_goal)
 	pennants.set_shader_parameter("story_time",clock)
 	pennants.set_shader_parameter("cheer",after_goal)
-
-func _grass() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(90.0, 125.0)
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://memory/arena/grass.gdshader")
-	plane.material = mat
-	var grass := MeshInstance3D.new()
-	grass.mesh = plane
-	grass.position = C + UP*GRASS_Y
-	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(grass)
-	for end: int in [-1,1]:
-		var goal := C + Vector3(0,GRASS_Y,52.5 * end)
-		var bar := goal+UP*2.44
-		var deep := Vector3.BACK*(2.1*end)
-		for edge: int in [-1,1]:
-			var r := Vector3.RIGHT*(edge * 3.66)
-			geometry.beam(goal+r,bar+r,.075,WHITE)
-			geometry.beam(goal+r+deep,bar+r+deep,.03,STEEL)
-			geometry.beam(bar+r,bar+r+deep,.032,WHITE)
-			geometry.beam(goal+r,goal+r+deep,.032,WHITE)
-			var corner := goal+Vector3.RIGHT*(34.*edge)
-			geometry.beam(corner,corner+UP*1.52,.04,WHITE)
-			geometry.quad(corner+UP*1.53,corner+Vector3(.4,1.5,.1),corner+Vector3(.4,1.2,.1),corner+UP*1.23,ORANGE)
-		geometry.beam(bar-Vector3.RIGHT*3.66,bar+Vector3.RIGHT*3.66,.08,LAMP)
-		for i in 41:
-			var r := Vector3.RIGHT*(i-20.0)*.183
-			geometry.beam(goal+r+deep,bar+r+deep,.012,WHITE)
-			geometry.beam(bar+r+deep,bar+r,.012,WHITE)
-		for i in 14:
-			var q := goal+deep+UP*(2.44*i/13.)
-			geometry.beam(q+Vector3.RIGHT*3.66,q-Vector3.RIGHT*3.66,.012,WHITE)
-			for edge: int in [-1,1]:
-				var r := Vector3.RIGHT*edge*3.66
-				geometry.beam(q+r,q+r-deep,.012,WHITE)
 
 # 24 пролёта у ворот, 36 вдоль кромки, 14 на каждом скруглении.
 func _rim(i: int, r: float, y: float) -> Vector3:
@@ -101,37 +84,15 @@ func _panel(i: int, r0: float, y0: float, r1: float, y1: float, tint: Color, oth
 
 func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float) -> void:
 	for i in SECTIONS:
+		geometry = bays[floori(i/22.)]
 		var opening := posmod(i+3,6) == 0
 		var section := posmod(i,88)
 		if i>=38 and section in [6,18,45,56,67]:
 			if level==2:
-				_ribbon(i,r-.839,y-.449,.949,"ДОНБАСС  АРЕНА")
+				_ribbon(i,r-1.106,y-.407,.913,"ДОНБАСС  АРЕНА")
 			elif level==0:
-				_ribbon(i,r-2.151,y-.094,.68,"ШАХТЁР   •   ДОНЕЦК")
-		if level > 0:
-			_panel(i,r-.68,y-2.62,r-.68,y-.96,DARK,STEEL)
-			_panel(i,r-.68,y-.96,r-.68,y+.08,RED if i%7 else ORANGE, ORANGE)
-			if i < 7 or i > 16 or level == 2:
-				_panel(i,r-.68,y+.08,r-.68,y+.155,WHITE)
-			_panel(i,r-.68,y-.96,r-.68,y-1.05,PALE)
-			if level == 2:
-				_panel(i,r-.713,y-2.37,r-.713,y-1.49,DARK if i%7 else Color("934628"),Color("677283") if i%7 else Color("df9553"))
-				_panel(i,r-.714,y-1.51,r-.714,y-1.45,STEEL if i%6 else LAMP)
-				geometry.beam(_rim(i,r-.72,y-2.38),_rim(i,r-.72,y-1.41),.086,DARK)
-				_suite(i,r,y)
-			_panel(i,r-.68,y-2.62,r+13.,y-2.62,DARK)
-			if level == 2:
-				_panel(i,r-.54,y-3.39,r-.54,y-2.61,PALE if i%3 else STEEL, DARK)
-				_panel(i,r-.54,y-3.32,r-.54,y-3.26,LAMP if i%4 else STEEL)
-		else:
-			_panel(i,r-.25,y-.65,r-.25,y+.46,Color("24212c"))
-			_panel(i,r-2.,y-.51,r-2.,y+.30, RED if i%4 else DARK, ORANGE if i%4 else STEEL)
-			_panel(i,r-2.,y+.30,r-2.,y+.36,WHITE)
-		var hand := _rim(i,r-.44,y+.83)
-		var foot := _rim(i,r-.44,y)
-		if hand.distance_to(Vector3.ZERO) > 10:
-			geometry.beam(foot,hand,.035,STEEL)
-			geometry.beam(hand,_rim(i+1,r-.44,y+.83),.046,WHITE)
+				_ribbon(i,r-2.329,y-.094,.692,"ШАХТЁР   •   ДОНЕЦК")
+		_front(i,r,y,level)
 		for k in rows:
 			var d := r + k*depth
 			var h := y + k*rise
@@ -141,30 +102,17 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 			var stripe := (i>1 and i<22) or (i>89 and i<110) or (i>39 and i<72) or (i>127 and i<160)
 			var black := stripe and (level == 0 or (level == 1 and (i < 25 or (i>88 and i<112))))
 			var coat := Color("242027") if black else Color("8c291a")
-			var stair := Color("242331") if entry else Color("74798a")
-			if level != 1 or i < 7 or i > 16 or k > 1:
-				_panel(i,d-depth*.5,h,d+depth*.5,h,stair if opening else coat, DARK)
-				_panel(i,d+depth*.5,h,d+depth*.5,h+rise,DARK, stair if opening else coat)
-			if opening and not entry and a.distance_to(Vector3.ZERO)>10.0:
-				_steps(i,d,h,k,depth,rise)
-			if opening and k == rows-7 and a.distance_to(Vector3.ZERO) > 10.:
-				var ra := _rim(i,d-.3,h)
-				var rb := _rim(i+1,d-.3,h)
-				geometry.quad(ra,rb,rb+UP*2.25,ra+UP*2.25,DARK)
-				geometry.beam(ra+UP*2.25, rb+UP*2.25,.075,WHITE)
-				for p in [ra, rb]:
-					geometry.beam(p,p+UP*2.25,.055,STEEL)
-				var mid := (ra+rb)*.5
-				var green := Color("329469")
-				geometry.beam(ra.lerp(rb,.31)+UP*2.21,ra.lerp(rb,.69)+UP*2.21,.171,green)
-				geometry.beam(mid+UP*2.075,mid+UP*2.303,.12,LAMP)
-				for lip: Vector3 in [ra,rb]:
-					var edge := lip.lerp(mid,.142)
-					var tangent := (mid-lip).normalized()
-					var outside := (C-lip).normalized()*.633
-					geometry.beam(edge+UP*.925,edge+outside+UP*.925,.056,WHITE)
-					geometry.beam(edge+outside+UP*.925,edge+outside,.052,STEEL)
-					geometry.beam(edge+tangent*.045+UP*2.41,edge+tangent*.045+UP*2.72,.035,STEEL)
+			var landing := level==1 and i>=7 and i<=16 and k<2
+			var corridor := opening and a.distance_to(Vector3.ZERO)>10.
+			if not landing:
+				if not corridor:
+					_panel(i,d-depth*.5,h,d+depth*.5,h,coat,DARK)
+					_panel(i,d+depth*.5,h,d+depth*.5,h+rise,DARK,coat)
+				elif not entry:
+					_steps(i,d,h,k,depth,rise)
+				elif k==rows-7:
+					var limit := d-.5*depth
+					gallery.span("Portal",_rim(i,limit,h),_rim(i+1,limit,h),i,level,rise/.47,depth/.82)
 			if opening:
 				continue
 			var tangent := (b-a).normalized()
@@ -220,84 +168,73 @@ func _fill() -> void:
 	item.name = "Crowd"
 	item.multimesh = mm
 	crowd.shader = preload("res://memory/arena/stands.gdshader")
+	crowd.set_shader_parameter("terraces",preload("res://memory/arena/bleachers/terraces.png"))
 	item.material_override = crowd
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(item)
 	people.clear()
 	_flag_mesh()
 
-func _roof_point(i: int,t: float) -> Vector3:
-	var d := _rim(i,48.,0.)-C
-	var n := Vector2(d.x/76., d.z/94.).normalized()
-	var x := n.x * (57.+49.*t)
-	var z := n.y * (77.+49.*t)
-	# Подъём к северной трибуне, выпуклая внутренняя кромка.
-	return C + Vector3(x,27.7-.048*z+.023*x+3.1*sin(t*PI),z)
+func _fixture_bank(tag: String, mesh: Mesh, mounts: PackedVector3Array, limit := .0) -> void:
+	var bank := MultiMesh.new()
+	bank.transform_format = MultiMesh.TRANSFORM_3D
+	bank.mesh = mesh
+	bank.instance_count = mounts.size()
+	for i in mounts.size():
+		var p := mounts[i]
+		var normal := C-p
+		normal.y = 0.
+		normal = normal.normalized()
+		var axes := Basis(UP.cross(normal),UP,normal)
+		bank.set_instance_transform(i,Transform3D(axes,p))
+	var item := MultiMeshInstance3D.new()
+	item.name = tag
+	item.multimesh = bank
+	if limit<0.:
+		item.visibility_range_end = -limit
+	elif limit>0.:
+		item.visibility_range_begin = limit
+	item.material_override = soffit
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(item)
 
 func _roof() -> void:
+	# Фермы и узлы в Blender. Пустышки в экспорте задают точки подвеса,
+	# корпуса и оптика разделяются всеми прожекторными блоками.
+	var model := preload("res://memory/arena/structure/Canopy.glb").instantiate()
 	var lamps := PackedVector3Array()
-	for i in SECTIONS:
-		var base := _roof_point(i,.86)
-		var below := _rim(i,68.,19.65)
-		geometry.quad(below, _rim(i+1,68.,19.65), _roof_point(i+1,.86),base,Color("141927"),Color("1c2a43"))
-		geometry.beam(below,base,.14,STEEL)
-		var rib := _roof_point(i,.56) - UP*4.8
-		var near_rib := _roof_point(i+1,.56) - UP*4.8
-		geometry.beam(below,near_rib,.092,Color("586485"))
-		geometry.beam(below,rib,.081,STEEL)
-		geometry.beam(below.lerp(rib,.39),_rim(i+1,68.,19.65).lerp(near_rib,.39),.082,STEEL)
-		geometry.beam(below+UP*.19,_rim(i+1,68.,19.84),.081,RED if i%4==0 else PALE)
-		if i%3==0:
-			geometry.beam(_rim(i,67.,19.8),_roof_point(i,.36)-UP*4.,.23,Color("485575"))
-		for j in 10:
-			var a := _roof_point(i,j*.1)
-			var b := _roof_point(i+1,j*.1)
-			var c := _roof_point(i+1,(j+1)*.1)
-			var d := _roof_point(i,(j+1)*.1)
-			var web := 2.4+sin(.314159*j)*2.8
-			var low := a-UP*web
-			var next := d-UP*(2.4+sin(.314159*(j+1))*2.8)
-			var t := float(j)/10.
-			var top := Color("556986").lerp(Color("16213d"), t) if j < 3 else Color("1e2943").lerp(Color("101227"), t)
-			geometry.quad(a,b,c,d,top,top.darkened(.09))
-			geometry.beam(a,b,.055,STEEL)
-			geometry.beam(a,d,.048,WHITE if j < 3 else STEEL)
-			if i%2 == 0:
-				geometry.beam(low,next,.093,Color("8999ad"))
-				geometry.beam(low,a,.056,STEEL)
-				geometry.beam(low,d,.068,STEEL)
-				geometry.beam(low,_roof_point(i+2,j*.1)-UP*web,.069,STEEL)
-				geometry.beam(low,b,.049,STEEL)
-			if j in [1,3,5,7]:
-				var cross := b-UP*web
-				geometry.beam(low,cross,.057,Color("66758d"))
-				geometry.beam(low,b,.049,Color("6d7f9d"))
-				geometry.beam(cross,a,.054,Color("536079"))
-				geometry.beam(low+UP*.453,cross+UP*.453,.041,STEEL)
-			if j==3 and i%14==1:
-				_speakers(low,b-a)
-			if j == 2 and (i+1)%5 != 0:
-				var origin := low-UP*.48
-				var span := b-a
-				geometry.beam(origin,origin+span,.39,DARK)
-				for k in 4:
-					var lamp := origin + span*((k+.5)*.25)
-					geometry.beam(lamp-span*.101-UP*.34,lamp+span*.101-UP*.34,.24,LAMP)
-				if i%5 == 2:
-					lamps.append(origin+span*.5-UP*.45)
-		var lip := _roof_point(i,0.)
-		var edge := _roof_point(i+1,0.)
-		geometry.beam(lip,edge,.15,WHITE)
-		geometry.beam(lip-UP*2.38,edge-UP*2.38,.13,STEEL)
-		geometry.beam(lip,edge-UP*2.38,.074,WHITE)
-		geometry.beam(edge,lip-UP*2.38,.069,STEEL)
-		geometry.beam(lip-UP*1.41,edge-UP*1.41,.054,STEEL)
-	_glare(lamps)
+	var stacks := PackedVector3Array()
+	var halo := PackedVector3Array()
+	var parts := {}
+	soffit.shader = preload("res://memory/arena/structure/truss.gdshader")
+	for element in model.get_children():
+		var tag := str(element.name)
+		if tag.begins_with("Lamp"):
+			lamps.append(element.position)
+			halo.append(element.position-UP*.97)
+		elif tag.begins_with("Stack"):
+			stacks.append(element.position)
+		elif element is MeshInstance3D:
+			if tag.begins_with("Sector"):
+				element.owner = null
+				model.remove_child(element)
+				element.material_override = soffit
+				element.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(element)
+			else:
+				parts[tag] = element.mesh
+	model.free()
+	# Шесть оптических чаш в каждом подвесе. В общем плане на одну
+	# приходится 3–8 пикселей, достаточно укороченного профиля отражателя.
+	_fixture_bank("NearOptics",parts["Projector"],lamps,-47.)
+	_fixture_bank("Optics",parts["Spot"],lamps,47.)
+	_fixture_bank("SoundRig",parts["Array"],stacks)
+	_glare(halo)
 
 func _glare(points: PackedVector3Array) -> void:
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.,.04,.12,.32,1.])
-	gradient.colors = PackedColorArray([Color(1.,1.,1.), Color(.98,.98,1.,.79), Color(.58,.68,1.,.295), Color(.33,.41,.69,.138), Color(.20,.24,.46,0.)])
+	gradient.offsets = PackedFloat32Array([0.,.057,.136,.346,1.])
+	gradient.colors = PackedColorArray([Color(.91,.97,1.,.714), Color(.79,.87,1.,.47), Color(.61,.74,1.,.184), Color(.37,.45,.69,.084), Color(.22,.28,.45,0.)])
 	var tex := GradientTexture2D.new()
 	tex.width = 128
 	tex.height = 128
@@ -313,7 +250,7 @@ func _glare(points: PackedVector3Array) -> void:
 	mat.albedo_texture = tex
 	mat.disable_receive_shadows = true
 	var panel := QuadMesh.new()
-	panel.size = Vector2(23.,23.)
+	panel.size = Vector2(15.7,11.8)
 	panel.material = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -321,7 +258,7 @@ func _glare(points: PackedVector3Array) -> void:
 	mm.instance_count = points.size()
 	for i in points.size():
 		var p := points[i]
-		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,p + Vector3.DOWN*0.25 + .6*(C-p).normalized()))
+		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,p + .71*(C-p).normalized()))
 	var lights := MultiMeshInstance3D.new()
 	lights.name = "Floodlights"
 	lights.multimesh = mm
@@ -365,57 +302,72 @@ func _flag_mesh() -> void:
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(item)
 	flags.clear()
-# Бетонный проход разбит на полуступени. Поручни прерываются у портала.
+
+# Несущий пояс, навесные экраны и выступающая галерея лож.
+func _front(i: int,r: float,y: float,level: int) -> void:
+	var aisle := level==1 and i>=7 and i<=16
+	var depth := 2. if level==0 else .779
+	var top := .302 if level==0 else (-.194 if aisle else .025)
+	var a := _rim(i,r-depth,y+top)
+	var b := _rim(i+1,r-depth,y+top)
+	gallery.span("Marquee",a,b,i,level,.926 if level==0 else 1.)
+	if level==2:
+		gallery.span("Suite",a,b,i,level)
+		_panel(i,r-.63,y-3.397,r-.63,y-2.627,Color("3b4755"),DARK)
+		_panel(i,r-.63,y-3.341,r-.63,y-3.252,PALE if i%4==0 else STEEL)
+		_panel(i,r-.71,y-2.676,r+13.,y-2.676,DARK)
+	elif level==1:
+		_panel(i,r-.594,y-2.61,r-.594,y-1.03,DARK,Color("38414a"))
+		_panel(i,r-.594,y-2.61,r+13.,y-2.61,DARK)
+		if i%2==0:
+			geometry.beam(_rim(i,r-.636,y-2.55),_rim(i,r-.636,y-1.044),.086,STEEL)
+		_panel(i,r-.692,y-1.411,r-.692,y-1.34,PALE if i%3 else LAMP)
+	else:
+		_panel(i,r-.25,y-.65,r-.25,y+.46,Color("24212c"))
+		_panel(i,r-2.,y-.511,r-.25,y-.511,Color("333541"))
+	if not aisle:
+		var hand := _rim(i,r-.44,y+.83)
+		var foot := _rim(i,r-.44,y)
+		var neighbour := _rim(i+1,r-.44,y+.83)
+		geometry.rail(foot,hand,.038,STEEL)
+		geometry.rail(hand,neighbour,.043,Color("a7aeb7"))
+		geometry.beam(hand-UP*.36,neighbour-UP*.36,.026,STEEL)
+		if hand.distance_to(neighbour)>3.5:
+			var middle := hand.lerp(neighbour,.5)
+			geometry.beam(middle-UP*.83,middle,.033,STEEL)
+
 func _steps(i:int, d:float, y:float, k:int, depth:float, rise:float) -> void:
-	var a := _rim(i,d,y)
-	var b := _rim(i+1,d,y)
-	var c := _rim(i,d+depth*.5,y+rise*.5)
-	var f := _rim(i+1,d+depth*.5,y+rise*.5)
-	var nose := Color("bba995")
-	geometry.quad(a,b,b+UP*rise*.5,a+UP*rise*.5,Color("4a4b54"),Color("73717a"))
-	geometry.quad(a+UP*rise*.5,b+UP*rise*.5,f,c,Color("6c7583"))
-	geometry.beam(a+UP*rise*.5,b+UP*rise*.5,.024,nose)
-	if k%4==0:
-		geometry.beam(a.lerp(b,.072)+UP*.137,a.lerp(b,.219)+UP*.137,.051,PALE)
-		geometry.beam(a.lerp(b,.781)+UP*.137,a.lerp(b,.928)+UP*.137,.051,PALE)
-	for side in [.086,.914]:
+	# Две проступи на шаг кресел, алюминиевая оковка и дежурные огни.
+	var start := d-depth*.5
+	var finish := d+depth*.5
+	var a := _rim(i,start,y)
+	var b := _rim(i+1,start,y)
+	var c := _rim(i,finish,y+rise)
+	var f := _rim(i+1,finish,y+rise)
+	var stone := Color("808696") if k%3 else Color("9396a1")
+	var face := Color("535967")
+	for half in 2:
+		var radius := start+.5*depth*half
+		var height := y+.5*rise*half
+		_panel(i,radius,height,radius+.5*depth,height,stone,face)
+		_panel(i,radius+.5*depth,height,radius+.5*depth,height+.5*rise,face,Color("747988"))
+		_panel(i,radius+.5*depth-.023,height+.5*rise-.047,radius+.5*depth-.023,height+.5*rise,Color("b8a48c"))
+	if k%3==0:
+		var lip := b-a
+		for pos: float in [.115,.801]:
+			var p := a+lip*pos+UP*.114
+			geometry.beam(p,p+lip*.084,.047,Color("ffcea0"))
+	var lanes := [ .076,.924 ]
+	if a.distance_to(b)>4.4:
+		lanes.append(.5)
+	for side: float in lanes:
 		var root := a.lerp(b,side)
-		var behind := _rim(i,d+depth,y+rise).lerp(_rim(i+1,d+depth,y+rise),side)
+		var behind := c.lerp(f,side)
 		if k%2==0:
-			geometry.beam(root,root+UP*.96,.029,STEEL)
-		geometry.beam(root+UP*.97,behind+UP*.97,.031,Color("98a2ae"))
-		geometry.beam(root+UP*.49,behind+UP*.49,.023,STEEL)
-
-func _suite(i: int,r:float,y:float) -> void:
-	var left := _rim(i,r-.757,y-2.37)
-	var right := _rim(i+1,r-.757,y-2.37)
-	var window := Color("343749") if i%5 else Color("705148")
-	for k in 3:
-		var a := left.lerp(right,(k+.05)/3.)
-		var b := left.lerp(right,(k+.95)/3.)
-		var warm := posmod(i*43+k*17,13)<3
-		var reflected := Color("d2a775") if warm else Color("586985")
-		geometry.quad(a,b,b+UP*.826,a+UP*.826,window,reflected)
-		geometry.beam(a,a+UP*.834,.031,DARK)
-		if warm:
-			geometry.beam(a.lerp(b,.224)+UP*.725,a.lerp(b,.776)+UP*.725,.04,Color("ffdfaa"))
-	geometry.beam(left+UP*.34,right+UP*.34,.023,STEEL)
-	geometry.beam(left,right,.042,WHITE)
-
-func _speakers(at:Vector3,span:Vector3) -> void:
-	var center := at+span*.43
-	var x := span.normalized()*.568
-	var path := (C-at).normalized()
-	var carrier := center-UP*.849
-	for s in [-1,1]:
-		geometry.beam(center+x*s,carrier+x*s,.039,STEEL)
-	geometry.beam(carrier+x,carrier-x,.081,STEEL)
-	for j in 6:
-		var upper := carrier-UP*.342*j+path*j*j*.018
-		var lower := upper-UP*.307+path*(.06*j)
-		geometry.quad(upper-x,upper+x,lower+x,lower-x,Color("1f2631"),Color("131622"))
-		geometry.beam(lower+x,lower-x,.019,STEEL)
-		geometry.beam(lower,lower+UP*.061+path*.05,.039,PALE)
+			geometry.rail(root,root+UP*.97,.034,STEEL)
+			geometry.beam(root,root+UP*.112,.063,DARK)
+		geometry.rail(root+UP*.971,behind+UP*.971,.039,Color("acb8c5"))
+		geometry.beam(root+UP*.476,behind+UP*.476,.026,STEEL)
 
 func _ribbon(i:int,r:float,y:float,height:float,line:String) -> void:
 	var anchor := _rim(i,r,y)

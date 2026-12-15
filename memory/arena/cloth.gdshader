@@ -49,7 +49,15 @@ void vertex(){
 		float blink=smoothstep(.996,1.,sin(story_time*1.86+phase));
 		float eye=(1.-smoothstep(.69,1.09,radius))*(1.-smoothstep(-.076,-.049,VERTEX.z));
 		if(group==7) VERTEX.z+=.019*blink;
-		if(group==0) VERTEX.y+=eye*blink*(.154-VERTEX.y)*.919;
+		if (group==0) {
+			VERTEX.y+=eye*blink*(.154-VERTEX.y)*.919;
+			// A short call lifts the cheeks and drops the jaw. Keep the top lip fixed.
+			float call = smoothstep(.335,.926,sin(2.31*story_time+phase));
+			float jaw = (1.-smoothstep(.078,.106,VERTEX.y))*smoothstep(.001,.043,VERTEX.y);
+			float face = (1.-smoothstep(-.086,-.041,VERTEX.z))*(1.-smoothstep(.025,.069,abs(VERTEX.x)));
+			VERTEX.y-=.008*jaw*face*call;
+			VERTEX.x*=1.+.037*call*face*jaw;
+		}
 	}
 	local = VERTEX;
 }
@@ -87,6 +95,11 @@ void fragment(){
 		glint=.154;
 		rim=.19;
 		tint*=.922+.081*smoothstep(.02,.135,p.y);
+		float cheeks = length(vec2(abs(p.x)-.049,p.y-.124));
+		float flush = (1.-smoothstep(.005,.033,cheeks))*(1.-smoothstep(-.091,-.064,p.z));
+		tint*=mix(vec3(1.),vec3(1.088,.939,.921),flush);
+		float lips=length(vec2(p.x* .274,p.y-.092));
+		tint*=mix(vec3(1.),vec3(1.016,.873,.862),(1.-smoothstep(.005,.011,lips))*step(p.z,-.113));
 	}else if(cut==1){
 		float strand=924.*(p.x+.321*p.y+.71*p.z)+.724*sin(77.*p.y)+2.5*sin(119.*p.z);
 		float strand2 = .071*cos(strand*1.76)+.23*(noise(floor(grain*vec2(531.,73.)))-.5);
@@ -138,6 +151,14 @@ void fragment(){
 			}
 			if(style>3.5 && style<4.5) tint *= vec3(.748,.94,.851);
 			if(style>1.5 && style<2.5) tint *= vec3(1.384,.776,.816);
+			if(style>2.5 && style<3.5) tint *= vec3(.82,.871,1.148);
+			// Worn panel edges and narrow amber piping across the shoulder yoke.
+			float join=abs(p.y-1.339+.023*sin(p.x*9.));
+			float stripe=1.-smoothstep(.004,.008,join);
+			float rim_edge=smoothstep(.048,.116,p.z);
+			if(style>.5 && (style<1.5 || style>4.5)) {
+				tint=mix(tint,vec3(.904,.343,.066),.78*stripe*rim_edge);
+			}
 		}
 	}else if(cut==4){
 		float crease = sin(99.*p.y+13.*p.x+sin(54.*p.x+p.z*31.));
@@ -149,6 +170,11 @@ void fragment(){
 	}else{
 		rough=.311;
 		glint=.51;
+		if (cut==7) {
+			float white=smoothstep(.441,.659,tint.g);
+			tint=mix(tint,vec3(.87,.833,.769),white*.52);
+			rough=.217;
+		}
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? tint : pow(tint,vec3(2.2));
 	RIM = rim;

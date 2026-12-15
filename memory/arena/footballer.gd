@@ -1,301 +1,365 @@
 extends Node3D
-## Собственный раздельный риг. Продольная ось конечности — локальная Y.
-## Горизонтальные смещения стоп задаются пройденным расстоянием.
-const Shape := preload("res://memory/arena/shape.gd")
-const ORANGE := Color("ea590f")
-const COAL := Color("1f2027")
-const GREEN := Color("0d6b43")
-const WHITE := Color("ede6db")
-const SKIN := [Color("c68a63"),Color("92563c"),Color("8b563d"),Color("c89776"),Color("aa6949")]
-const HAIR := [Color("251e1d"),Color("18171b"),Color("201715"),Color("634831"),Color("34211d")]
-
+## HM08 and the two Actions share a bind pose. All IK targets are in rig space
+## (+Z forward). The field uses -Z forward and converts at the scene boundary.
 enum Kit { HOME, AWAY, HOME_KEEPER, AWAY_KEEPER, OFFICIAL }
 enum Action { RUN, OPEN, ARMS_UP, FIST, CLAP, EMBRACE, CALL, TIRED, WAIVE, DIVE, HOLD }
 
-var body: Node3D
-var head: Node3D
-var arms: Array[Node3D] = []
-var legs: Array[Node3D] = []
-var kit: int
-var actor: int
-var phase: float
-var relaxed: Mesh
-var closed: Mesh
-var palms: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO]
+const FLIP := Basis(Vector3.UP,PI)
+const CLIPS := preload("res://memory/arena/squad/Stride.glb")
+const SIDES := [".L",".R"]
+const FABRIC := preload("res://memory/arena/squad/dress.gd")
 
-static func _hand(skin: Color, keeper: bool, fist: bool) -> ArrayMesh:
-	var a := Shape.new()
-	a.sides = 8
-	var hue := WHITE if keeper else skin
-	# Ладонь и пять отдельных пальцев. Захват и расправленные пальцы
-	# переключаются в момент завершения жеста. Поворот задан запястьем.
-	a.loft(Vector3.ZERO,[
-		Vector4(-.019,.029,.026,0),Vector4(.019,.037,.026,.004),
-		Vector4(.044,.045,.026,.001),Vector4(.075,.042,.023,.002),
-		Vector4(.085,.028,.019,-.002),Vector4(.09,.003,.003,0)
-	],hue,.82)
-	a.sides = 6
-	for i in 4:
-		var x := i*.021-.032
-		var length := .066-.014*absf(1.-i)
-		var base := Vector3(x,.071,.002)
-		var hinge := base+Vector3(x*.12,length*.57,-.012)
-		var tip := base+Vector3(x*.45,length,-.038)
-		if fist:
-			hinge = base+Vector3(0,.021,-.021)
-			tip = base+Vector3(0,-.013,-.04)
-		a.rod(base,hinge,.011,hue)
-		a.orb(hinge,Vector3.ONE*.011,hue,3)
-		a.rod(hinge,tip,.0097,hue)
-		a.orb(tip,Vector3.ONE*.0097,hue,3)
-	var thumb := Vector3(.039,.042,-.028) if fist else Vector3(.053,.046,-.024)
-	var end := Vector3(.013,.065,-.047) if fist else Vector3(.061,.069,-.041)
-	a.rod(Vector3(.023,.011,-.007),thumb,.016,hue)
-	a.orb(thumb,Vector3.ONE*.015,hue,4)
-	a.rod(thumb,end,.013,hue)
-	a.orb(end,Vector3.ONE*.013,hue,4)
-	if keeper:
-		for i in a.xyz.size():
-			a.xyz[i] *= 1.21
-		a.rod(Vector3.ZERO,Vector3.UP*.021,.043,COAL)
-	return a.make(.9)
+var kit:int
+var actor:int
+var phase:float
+var skeleton:Skeleton3D
+var suit:MeshInstance3D
+var rest:Dictionary={}
+var ids:Dictionary={}
+var stride:=2.5
+var stature:=1.
+var focus:=0.
+var press:=0.
+var tier:=0
+var ceremony:=false
+var locked:=0
+var rig:Node3D
+var run:Animation
+var idle:Animation
+var tracks:PackedInt32Array
+var keys:PackedInt32Array
+var soles: Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
 
-static func _shirt(a: Shape, hue: Color, trim: Color) -> void:
-	var shadow := hue.darkened(.21)
-	a.loft(Vector3.ZERO, [
-		Vector4(-.05,.13,.099,.0),Vector4(-.038,.171,.128,.018),
-		Vector4(.02,.18,.13,.015),Vector4(.049,.17,.12,.016),
-		Vector4(.095,.174,.127,.013),Vector4(.119,.169,.122,.012),
-		Vector4(.133,.171,.123,.009),Vector4(.17,.16,.118,.016),
-		Vector4(.183,.162,.116,.012),Vector4(.25,.171,.124,.006),
-		Vector4(.316,.19,.134,-.002),Vector4(.39,.204,.137,-.006),
-		Vector4(.46,.22,.115,-.012),Vector4(.51,.189,.101,-.008),
-		Vector4(.55,.086,.084,-.011),Vector4(.56,.063,.071,-.011)
-	],hue,.9,Basis.IDENTITY,[shadow,trim,hue,shadow,hue,hue.darkened(.07),hue,hue.darkened(.08),hue,hue,hue,hue,hue,hue,trim,trim])
-	for i in a.xyz.size():
-		var p := a.xyz[i]
-		var intensity := 1.-smoothstep(.15,.43,p.y)
-		var fold := sin(17.*p.x+42.*p.y+13.*p.z)*intensity
-		p.y += .011*fold
-		p.z += .004*fold
-		a.xyz[i] = p
-		a.rgb[i] = a.rgb[i].darkened(.035+.039*fold)
-	a.sides = 7
-	for side: int in [-1,1]:
-		a.rod(Vector3(.104*side,.544,-.005),Vector3(.191*side,.506,-.005),.015,trim)
-		a.rod(Vector3(.067*side,.534,-.09),Vector3(0.,.482,-.126),.011,trim)
-		a.rod(Vector3(.065*side,.527,-.089),Vector3(0.,.478,-.124),.003,WHITE)
-		a.rod(Vector3(.096*side,.526,-.068),Vector3(.182*side,.466,-.073),.008,trim)
-		a.rod(Vector3(.166*side,.115,-.047),Vector3(.187*side,.394,-.064),.008,trim)
-		a.rod(Vector3(.165*side,.072,.0),Vector3(.199*side,.378,.0),.011,trim)
-	# Миниатюрная нашивка и кант по шву.
-	a.orb(Vector3(-.085,.414,-.13),Vector3(.021,.027,.005),trim,5)
-	a.orb(Vector3(-.085,.414,-.134),Vector3(.015,.021,.005),hue.lightened(.47),5)
-	a.rod(Vector3(.059,.395,-.138),Vector3(.105,.404,-.128),.006,trim)
+func dress(style:int,number:int,wardrobe:Dictionary,model:="Hero0",variant:=0) -> void:
+	kit=style
+	actor=number
+	tier=2 if model.begins_with("Far") else (1 if model.begins_with("Mid") else 0)
+	phase=fposmod(actor*2.35+kit*.314,TAU)
+	stature=.983+.041*cos(phase)
+	if style in [Kit.HOME_KEEPER,Kit.AWAY_KEEPER]: stature=1.054
+	if number==33: stature=1.
+	if not wardrobe.has(model):
+		wardrobe[model]=load("res://memory/arena/squad/"+model+".glb")
+	rig=wardrobe[model].instantiate()
+	add_child(rig)
+	rig.basis=FLIP.scaled(Vector3.ONE*stature)
+	skeleton=rig.get_node("Athlete/Skeleton3D")
+	suit=skeleton.get_node("Strip")
+	suit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	suit.extra_cull_margin=.58
+	FABRIC.apply(suit,kit,actor,variant)
+	if not wardrobe.has("Run"):
+		var lib:=CLIPS.instantiate()
+		var anim:=lib.get_node("AnimationPlayer") as AnimationPlayer
+		wardrobe.Run=anim.get_animation("Run")
+		wardrobe.Idle=anim.get_animation("Idle")
+		lib.free()
+		for i in skeleton.get_bone_count():
+			var label:=skeleton.get_bone_name(i)
+			ids[label]=i
+			rest[label]=skeleton.get_bone_global_rest(i)
+		wardrobe.ids=ids
+		wardrobe.rest=rest
+	ids=wardrobe.ids
+	rest=wardrobe.rest
+	run=wardrobe.Run
+	idle=wardrobe.Idle
+	for i in range(1,run.get_track_count()):
+		var bone:=run.track_get_path(i).get_subname(0)
+		if tier>0 and (bone.begins_with("finger") or i>=56):continue
+		keys.append(ids[bone])
+		tracks.append(i)
 
-# Повторное использование выкроек между 3D-сценой игры и повтором на экране.
-static func clothes(style: int, variant: int) -> Array:
-	var keeper := style in [Kit.HOME_KEEPER,Kit.AWAY_KEEPER]
-	var jersey: Color = [ORANGE, WHITE,Color("eed45a"),Color("4e8fb3"),Color("171928")][style]
-	var trim: Color = [COAL, GREEN, COAL, WHITE, Color("f5d960")][style]
-	var pants: Color = [COAL,GREEN,COAL,Color("30354b"),COAL][style]
-	var skin: Color = SKIN[variant]
-	var hair: Color = HAIR[variant]
-	var parts := []
-	var a := Shape.new()
-	a.sides = 18
-	_shirt(a,jersey,trim)
-	a.orb(Vector3(0,-.045,.019),Vector3(.168,.098,.126),pants)
-	a.rod(Vector3(0,.521,-.013),Vector3(0,.642,-.023),.06,skin)
-	parts.append(a.make(.73))
-	a = Shape.new()
-	a.sides = 20
-	a.loft(Vector3.ZERO,[
-		Vector4(.006,.009,.006,-.079),Vector4(.012,.035,.038,-.065),
-		Vector4(.036,.054,.072,-.025),Vector4(.051,.063,.078,-.019),Vector4(.081,.073,.092,-.008),
-		Vector4(.122,.078,.092,-.006),Vector4(.161,.081,.099,.0),
-		Vector4(.211,.068,.071,.003), Vector4(.225,.005,.006,.003)
-	],skin)
-	a.orb(Vector3(0,.182,.009),Vector3(.083,.047+(variant%3)*.009,.102),hair)
-	a.orb(Vector3(0,.142,.048),Vector3(.078,.081,.063),hair)
-	a.orb(Vector3(0,.091,-.099),Vector3(.012,.019,.014),skin)
-	a.orb(Vector3(0,.128,-.095),Vector3(.012,.025,.009),skin)
-	a.sides = 6
-	for sign_x: int in [-1,1]:
-		a.orb(Vector3(.075*sign_x,.09,-.004),Vector3(.012,.023,.014),skin)
-		a.rod(Vector3(.014*sign_x,.12,-.098),Vector3(.049*sign_x,.123,-.079),.006,hair)
-		a.orb(Vector3(.028*sign_x,.109,-.093),Vector3(.012,.004,.003),Color("cdb7a1"))
-		a.orb(Vector3(.028*sign_x,.109,-.096),Vector3(.005,.004,.002),COAL)
-		a.rod(Vector3(.069*sign_x,.12,-.037),Vector3(.077*sign_x,.17,-.007),.009,hair)
-	a.orb(Vector3(0,.05,-.095),Vector3(.021,.008,.006),skin.darkened(.42))
-	if style in [Kit.HOME,Kit.HOME_KEEPER]:
-		a.orb(Vector3(0,.054,-.10),Vector3(.016,.003,.003),Color("e0d0bd"))
-	for i in 12:
-		var x := .053*sin(i*1.381)
-		var z := .066*cos(i*1.381)
-		a.orb(Vector3(x,.209+.009*sin(2.99*i),z),Vector3(.026,.013+.006*(variant%2),.036),hair.lightened(.017),4)
-	parts.append(a.make(.8))
-	for upper in [true,false]:
-		a = Shape.new()
-		a.sides = 8
-		if upper:
-			a.loft(Vector3.ZERO, [
-				Vector4(-.18,.016,.018,0),Vector4(-.08,.068,.073,0),
-				Vector4(.1,.085,.081,0),Vector4(.448,.074,.078,0),Vector4(.469,.076,.079,0),Vector4(.54,.075,.078,0),
-				Vector4(.6,.077,.075,0),Vector4(.63,.057,.056,0),
-				Vector4(.79,.055,.05,0),Vector4(1.09,.042,.044,0)
-			],jersey,1.,Basis.IDENTITY,[jersey,jersey,jersey,jersey,trim,jersey,trim,trim,jersey if keeper else skin,jersey if keeper else skin])
-		else:
-			a.loft(Vector3.ZERO,[
-				Vector4(-.11,.042,.043,0),Vector4(.21,.054,.052,0),
-				Vector4(.71,.038,.043,0),Vector4(1.02,.03,.031,0)
-			],jersey if keeper else skin)
-		parts.append(a.make(.81))
-	parts.append(_hand(skin,keeper,false))
-	a = Shape.new()
-	a.sides = 10
-	a.loft(Vector3.ZERO,[
-		Vector4(-.09,.080,.088,0),Vector4(.16,.095,.113,0),
-		Vector4(.55,.095,.109,0),Vector4(.587,.096,.11,0),Vector4(.652,.093,.106,0),
-		Vector4(.683,.086,.083,0),Vector4(.894,.066,.075,0),
-		Vector4(1.076,.05,.058,0)
-	],skin,.9,Basis.IDENTITY,[pants,pants,pants,jersey,pants,skin,skin,skin])
-	parts.append(a.make(.74))
-	a = Shape.new()
-	a.sides = 8
-	var sock := jersey if style in [Kit.HOME,Kit.AWAY] else pants
-	a.loft(Vector3.ZERO,[
-		Vector4(-.087,.053,.054,0),Vector4(.104,.055,.066,0),
-		Vector4(.19,.059,.067,0),Vector4(.229,.063,.07,0),Vector4(.257,.064,.071,0),
-		Vector4(.38,.063,.078,0),Vector4(.86,.039,.043,0),Vector4(1.,.039,.044,0)
-	],sock,1.,Basis.IDENTITY,[skin,skin,trim,sock,trim,sock,sock,sock])
-	parts.append(a.make(.8))
-	a = Shape.new()
-	a.sides = 8
-	var boot: Color = [COAL,WHITE,COAL,Color("dd8049"),COAL][variant]
-	a.loft(Vector3.ZERO,[
-		Vector4(-.075,.052,.13,-.071),Vector4(-.047,.057,.139,-.075),
-		Vector4(-.018,.054,.119,-.058),Vector4(.024,.043,.063,.0),
-		Vector4(.029,.002,.001,0)
-	],boot,.76,Basis.IDENTITY,[COAL,boot,boot,boot,COAL])
-	for i in 3:
-		a.rod(Vector3(-.027,-.004-i*.007,-.058-i*.017),Vector3(.027,-.004-i*.007,-.058-i*.017),.003,WHITE.darkened(.2))
-	parts.append(a.make(.66))
-	parts.append(_hand(skin,keeper,true))
-	return parts
+func _origin(key:String) -> Vector3:
+	return rest[key].origin
 
-func _piece(mesh: Mesh) -> Node3D:
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(part)
-	return part
+func _at(key:String) -> Vector3:
+	return skeleton.get_bone_global_pose(ids[key]).origin
 
-func dress(style: int, number: int, wardrobe: Dictionary) -> void:
-	kit = style
-	actor = number
-	var variant := posmod(actor*7+kit,SKIN.size())
-	var key := style*10+variant
-	if not wardrobe.has(key):
-		wardrobe[key] = clothes(style,variant)
-	var models: Array = wardrobe[key]
-	relaxed = models[4]
-	closed = models[8]
-	body = _piece(models[0])
-	head = _piece(models[1])
-	for i in 2:
-		for j in 3:
-			arms.append(_piece(models[2+j]))
-			legs.append(_piece(models[5+j]))
-	phase = fposmod(actor*2.35+kit*.314,TAU)
-	scale = Vector3.ONE*(.976+.049*(.5+.5*cos(actor*4.32+kit)))
+func _delta(key:String) -> Basis:
+	return (skeleton.get_bone_global_pose(ids[key]).basis*rest[key].basis.transposed()).orthonormalized()
 
-func _bone(node:Node3D, a:Vector3, b:Vector3) -> void:
-	var d := b-a
-	var axis := Basis(Quaternion(Vector3.UP,d.normalized()))
-	axis.y *= d.length()
-	node.transform = Transform3D(axis,a)
+func _rotate(key:String,delta:Basis) -> void:
+	skeleton.set_bone_global_pose(ids[key],Transform3D(delta*rest[key].basis,_at(key)))
 
-func _joint(a:Vector3, b:Vector3, hint:Vector3, radius:float) -> Vector3:
-	var d := (b-a).normalized()
-	var bend := (hint-d*hint.dot(d)).normalized()
-	return a.lerp(b,.512) + bend*sqrt(maxf(.00032,radius*radius-.25*a.distance_squared_to(b)))
+func _joint_point(a:Vector3,c:Vector3,hint:Vector3,upper:float,lower:float) -> Vector3:
+	var d:=c-a
+	var span:=maxf(.001,d.length())
+	var axis:=d/span
+	var reach:=(upper*upper-lower*lower+span*span)/(span*2.)
+	var sideways:=(hint-axis*hint.dot(axis)).normalized()
+	return a+axis*reach+sideways*sqrt(maxf(.00001,upper*upper-reach*reach))
 
-func pose(t:float, travel:float, speed:float, action:int, amount:float) -> void:
-	var run := clampf(speed/3.6,.0,1.0)
-	var walking := smoothstep(.015,.75,speed)
-	var angle := phase + TAU*travel/(1.58 if kit in [Kit.AWAY, Kit.AWAY_KEEPER,Kit.OFFICIAL] else 2.04)
-	var cycle := sin(angle)
-	var pulse := .5+.5*sin(t*5.91+phase)
-	var jump := .0
-	if action in [Action.ARMS_UP,Action.FIST,Action.OPEN,Action.HOLD]:
-		jump = maxf(0.,2.2*(pulse-.55))*amount*(.085+.059*sin(phase))
-	var lift := .01*sin(t*3.+phase)+walking*(.017+.039*run)*absf(cycle)+jump
-	var tired := amount if action == Action.TIRED else .0
-	var hip := Vector3(.026*cycle*walking,.953+lift,.0)
-	var lean := -.089-.20*run-.38*tired+.15*amount*(1.-tired)
-	var shoulder_turn := .153*walking*cycle+.079*sin(t*3.2+phase)
-	body.transform = Transform3D(Basis.from_euler(Vector3(lean,shoulder_turn,-.038*cycle*walking)),hip)
-	head.position = body.transform*Vector3(0,.579,-.028)
-	head.rotation = Vector3(lean*.22-.24*tired+.083*sin(t*2.6+phase),.24*sin(t*1.61+phase),.068*cos(t*2.+phase))
+func _frame(along:Vector3,hint:Vector3) -> Basis:
+	var z:=along.normalized()
+	var x:=hint.cross(z).normalized()
+	return Basis(x,z.cross(x),z)
+
+func _sample(t:float,cycle:float,mix_in:float) -> void:
+	var a:=fposmod(t+phase,idle.length)
+	var b:=cycle*run.length
+	skeleton.set_bone_pose_position(0,idle.position_track_interpolate(0,a).lerp(run.position_track_interpolate(0,b),mix_in))
+	for j in keys.size():
+		var track:=tracks[j]
+		var q:=idle.rotation_track_interpolate(track,a)
+		if mix_in>0.:
+			q=q.slerp(run.rotation_track_interpolate(track,b),mix_in)
+		skeleton.set_bone_pose_rotation(keys[j],q)
+	for tag in SIDES:
+		skeleton.set_bone_pose_rotation(ids["clavicle"+tag],skeleton.get_bone_rest(ids["clavicle"+tag]).basis.get_rotation_quaternion())
+
+func _leg(side:float,tag:String,p:float,move:float,hop:float) -> void:
+	var hip:="upperleg01"+tag
+	var shin:="lowerleg01"+tag
+	var shoe:="foot"+tag
+	var a:=_at(hip)
+	var u:=_origin(shin)-_origin(hip)
+	var l:=_origin(shoe)-_origin(shin)
+	var b:=_at(shoe)
+	var roll:=_delta(shoe)
+	var active:=smoothstep(.0,.32,move)
+	var step_size:=stride/stature
+	var trot:=smoothstep(1.48,2.52,step_size)
+	var end:=lerpf(.46,.277,trot)
+	var pitch:=roll.get_euler().x
+	var fixed:=Vector3(.158*side,_origin(shoe).y,-side*.058)
+	# Roll from heel to studs. Remove the displacement travelled by the
+	# root while this boot is planted, in metres rather than animation time.
+	if p<=end or p>.91:
+		var s:=p-1. if p>.91 else p
+		pitch=lerpf(-.056*(1.-smoothstep(.0,.09,s))+.28*smoothstep(.35,.49,s),pitch,trot)
+		var pivot:=.178 if pitch>0. else -.052
+		var h:=_origin(shoe).y
+		var contact:=h*cos(pitch)+pivot*sin(pitch)
+		var z:=step_size*(.185-.09*trot-s)+pivot*(1.-cos(pitch))+h*sin(pitch)
+		var opacity:=smoothstep(.91,1.,p) if p>.91 else 1.-smoothstep(end-.07,end,p)
+		b=b.lerp(Vector3(side*.081,contact,z),opacity)
+		roll=roll.slerp(Basis.from_euler(Vector3(pitch,.064*side,0.)),opacity)
+	if trot<1. and p>=end:
+		# Walking uses a longer double-support phase than the running Action.
+		# The toe releases first, advances clear of the turf and lands on the heel.
+		var swing:=(p-end)/(1.-end)
+		var walk_pitch:=.231+.267*sin(swing*TAU)-.287*smoothstep(.35,1.,swing)
+		var h:=_origin(shoe).y
+		var pivot:=.178 if walk_pitch>0. else -.052
+		var rise:=sin(PI*swing)
+		var clearance:=h*cos(walk_pitch)+pivot*sin(walk_pitch)+.096*pow(maxf(.0,rise),1.21)
+		var walking_z:=step_size*(.185-p+smoothstep(.0,1.,swing))+pivot*(1.-cos(walk_pitch))+h*sin(walk_pitch)
+		b=Vector3(side*(.081+.037*rise),clearance,walking_z).lerp(b,trot)
+		roll=Basis.from_euler(Vector3(walk_pitch,.064*side,0.)).slerp(roll,trot)
+	b=fixed.lerp(b,active)
+	roll=Basis(Vector3.UP,.115*side).slerp(roll,active)
+	var lowest:=minf((roll*Vector3(0,-.09853,-.052)).y,(roll*Vector3(0,-.09853,.178)).y)
+	b.y=maxf(-lowest,b.y)+hop
+	var k:=_joint_point(a,b,Vector3(side*.14,0,1),u.length(),l.length())
+	_rotate(hip,Basis(Quaternion(u.normalized(),(k-a).normalized())))
+	_rotate(shin,Basis(Quaternion(l.normalized(),(b-k).normalized())))
+	_rotate(shoe,roll)
+	soles[0 if side>0. else 1]=rig.basis*(_at(shoe)+roll*Vector3(0,-.09853,.061))
+
+# The two arm segments share the twist with the ulna. Turn the radius
+# progressively into the hand frame before posing the fingers.
+func _reach(j:int,target:Vector3,pole:Vector3,direction:Vector3,index_up:Vector3,curl:float,weight:float) -> void:
+	if weight<=0.:return
+	var tag:String=SIDES[j]
+	var arm:="upperarm01"+tag
+	var fore:="lowerarm01"+tag
+	var hand:="wrist"+tag
+	var a:=_at(arm)
+	var upper:=_origin(fore)-_origin(arm)
+	var lower:=_origin(hand)-_origin(fore)
+	var d:=_at(hand).lerp(target,weight)-a
+	var b:=a+d.limit_length(upper.length()+lower.length()-.001)
+	var elbow:=_joint_point(a,b,(_at(fore)-a).normalized().lerp(pole,weight),upper.length(),lower.length())
+	var bend:=elbow-a
+	var lift:=b-elbow
+	var ru:=_frame(bend,lift)*_frame(upper,lower).transposed()
+	var rf:=_frame(lift,bend)*_frame(lower,upper).transposed()
+	var palm:=_origin("finger3-1"+tag)-_origin(hand)
+	var width:=_origin("finger2-1"+tag)-_origin("finger5-1"+tag)
+	# Limit wrist extension, especially during the transition from a
+	# running arm swing to a shoulder touch.
+	var along_arm:=lift.normalized()
+	var aim:=direction.normalized()
+	var deviation:=along_arm.angle_to(aim)
+	if deviation>.665:aim=along_arm.slerp(aim,.665/deviation)
+	var hand_frame:=_frame(aim,index_up)*_frame(palm,width).transposed()
+	var rh:=_delta(hand).slerp(hand_frame,weight)
+	# Limit the interpolated wrist too. A blend between the downward idle
+	# palm and the raised palm can otherwise pass through full extension.
+	var axis_now:=(rh*palm).normalized()
+	var angle_now:=axis_now.angle_to(along_arm)
+	var limit:=.41+.255*smoothstep(.72,1.,weight)
+	if angle_now>limit:
+		var bent:=along_arm.slerp(axis_now,limit/angle_now)
+		rh=Basis(Quaternion(axis_now,bent))*rh
+	_rotate(arm,ru)
+	_rotate(fore,rf)
+	var ulna:="lowerarm02"+tag
+	var along:=_origin(hand)-_origin(ulna)
+	var twist:=Basis(Quaternion((rh*along).normalized(),(rf*along).normalized()))*rh
+	_rotate(ulna,rf.slerp(twist,.73))
+	_rotate(hand,rh)
+	if tier!=0:return
+	var side:=1.-j*2.
+	var forward:=(rh*palm).normalized()
+	var inside:=forward.cross(rh*width).normalized()*side
+	var across:=inside.cross(forward)*side
+	var flex:=lerpf(.29,curl,weight)
+	for f in range(1,6):
+		for k in range(1,4):
+			var label:="finger%d-%d%s"%[f,k,tag]
+			var axis:Vector3=rh*rest[label].basis.y
+			var to:Vector3
+			if f==1:
+				to=forward*(.65+.16*k)+inside*(.89-.24*k)-across*(.32*k-.37)
+			else:
+				var angle:float=[.88,2.06,3.21][k-1]*flex*(.94+.05*(f-2))
+				to=forward*cos(angle)+inside*sin(angle)+across*(3.28-f)*.078*(1.-flex)
+			_rotate(label,Basis(Quaternion(axis.normalized(),to.normalized()))*rh)
+
+func _cheer(j:int,t:float,action:int,weight:float) -> void:
+	var side:=1.-2.*j
+	var tag:String=SIDES[j]
+	var beat:=sin(t*(5.32+.34*cos(phase))+phase+side*.54)
+	var pump:=.5+.5*beat
+	var target:=Vector3(.32*side,.36+.084*beat,.207)
+	var forward:=Vector3(.36*side,1.,.04)
+	var index_up:=Vector3(-.26*side,0.,.9)
+	var pole:=Vector3(.41*side,-.51,-.85)
+	var grip:=.18
+	var shrug:=.34
+	match action:
+		Action.FIST:
+			if j==(actor%2):
+				target=Vector3(.124*side,.238+.213*pump,.248-.144*pump)
+				forward=Vector3(-.28*side,.9,.09)
+				grip=.91
+			else:
+				target=Vector3(.109*side,-.274+.135*pump,.338)
+				forward=Vector3(-.32*side,.065,.63)
+				index_up=Vector3.UP
+				shrug=.065
+				grip=.79
+		Action.EMBRACE, Action.OPEN:
+			target=Vector3(.411*side,.058+.139*beat,.215)
+			forward=Vector3(.84*side,.33+.38*beat,.34)
+			index_up=Vector3(0,1,.28)
+			shrug=.207
+		Action.CLAP:
+			var separation:=.044+.177*pow(.5+.5*cos(t*12.23+phase),1.2)
+			target=Vector3((separation-.188)*side,.044+.098*beat-(.109 if ceremony else 0.),.377)
+			forward=Vector3(-.207*side,.809,.55)
+			index_up=Vector3(0,.66,-1.)
+			pole=Vector3(.69*side,-1.,-.284)
+			shrug=.103
+		Action.WAIVE:
+			target=Vector3(side*(.239+.134*beat),.363,.247)
+			forward=Vector3(side*.78*beat,1.,.122)
+		Action.CALL:
+			shrug=.048
+			if j==0:
+				target=Vector3(-.121,.103,.21)
+				forward=Vector3(-.64,.654,-.08)
+				grip=.69
+				pole=Vector3(.72*side,-.99,.23)
+			else:
+				target=Vector3(side*.44,.06,.24)
+				forward=target
+	if kit==Kit.HOME and ceremony:
+		if actor==5 and j==0 or actor==17 and j==1:
+			target=Vector3(side*.019,.313+.124*pump,.203)
+			forward=Vector3(side*.18,1.,.04)
+			grip=.896
+			pole=Vector3(.58*side,-.51,-.47)
+		elif actor==7 and j==1:
+			target=Vector3(-.007,.304+.13*pump,.163)
+			forward=Vector3(.155,.91,.01)
+		elif actor==11 and j==0:
+			target=Vector3(.049,.188+.205*pump,.289-.148*pump)
+			forward=Vector3(-.15,.85,.132)
+			grip=.92
+			shrug=.26
+	elif kit==Kit.HOME and press>.001:
+		if actor==11 and j==0 or actor==8 and j==1:
+			target=target.lerp(Vector3(.17*side,.193+.229*pump,.232-.12*pump),press)
+			forward=forward.lerp(Vector3(.084*side,1.,.05),press)
+			grip=lerpf(grip,.84,press)
+	var shoulder:=_delta("spine01")*Basis(Vector3.BACK,side*shrug*weight)
+	_rotate("clavicle"+tag,shoulder)
+	_reach(j,_at("upperarm01"+tag)+target,pole,forward,index_up,grip,weight)
+
+func _face(t:float,joy:float,look:float) -> void:
+	var delta:=_delta("head")
+	var cry:=.5+.5*sin(t*5.6+phase)
+	_rotate("jaw",delta*Basis(Vector3.RIGHT,joy*(.064+.101*cry)))
 	for j in 2:
-		var s := j*2.-1.
-		var step := sin(angle+PI*j)
-		var up := maxf(0.,cos(angle+PI*j))
-		var root := hip+Vector3(s*.088,-.03,.0)
-		var ankle := Vector3(s*(.139+.025*cycle),.081+jump+walking*up*(.098+.19*run),-step*(.22+.153*run)*walking+.058*s*(1.-walking))
-		var knee := _joint(root,ankle,Vector3(s*.11,0.,-1.),.438)
-		_bone(legs[j*3],root,knee)
-		_bone(legs[j*3+1],knee,ankle)
-		legs[j*3+2].position = ankle
-		legs[j*3+2].rotation = Vector3(-up*run*.76,-s*.13,.0)
-		var shoulder := body.transform*Vector3(.181*s,.443,-.003)
-		var running := Vector3(.059*s,-.54+.177*run,.305*step*walking-.095)
-		var motion := running
-		var sway := .09*sin(t*5.25+phase+j)
-		match action:
-			Action.OPEN: motion = Vector3(s*(.446+sway*.5),.136+sway+.108*s,-.287)
-			Action.ARMS_UP: motion = Vector3(s*(.183+sway),.464+sway*.76,-.157-.095*s)
-			Action.FIST: motion = Vector3(s*.109,.436+sway,-.169) if j==1 else Vector3(-.248,-.093+sway,-.386)
-			Action.CLAP: motion = Vector3(s*(-.151+.102*(1.+cos(t*13.+phase))),.364,-.333)
-			Action.EMBRACE: motion = Vector3(s*.254,.069+sway*.4,-.438) if j==0 else Vector3(.394,.215+sway,-.153)
-			Action.CALL: motion = Vector3(-.173,.187,-.149) if j==1 else Vector3(-.558,.104,-.158)
-			Action.TIRED: motion = Vector3(s*.063,-.52,.04)
-			Action.WAIVE: motion = Vector3(s*.342,.248+sway,-.362)
-			Action.HOLD: motion = Vector3(s*(-.035),.326+.193*amount,-.22)
-		var wrist := shoulder+running.lerp(motion,amount if action!=Action.HOLD else 1.)
-		var elbow := _joint(shoulder,wrist,Vector3(s*.447,-.52,.633),.305)
-		_bone(arms[j*3],shoulder,elbow)
-		_bone(arms[j*3+1],elbow,wrist)
-		var hand := arms[j*3+2] as MeshInstance3D
-		hand.position = wrist
-		var fist := action in [Action.FIST,Action.HOLD] or (j==1 and action==Action.ARMS_UP) or (amount<.2 and run>.5)
-		var form := closed if fist else relaxed
-		if hand.mesh != form:
-			hand.mesh = form
-		var up_hand := ((wrist-elbow).normalized()+Vector3(0,.15,-.17)).normalized()
-		var right := up_hand.cross(Vector3(s,.05,.171)).normalized()
-		hand.basis = Basis(right,up_hand,right.cross(up_hand))
-		palms[j] = wrist
-# После шага всех участников используем окончательное положение плеча
-# партнёра. Кисть остаётся на форме при движении и подпрыгивании вдвоём.
-func embrace(j: int, partner: Node3D, at: Vector3, weight: float) -> void:
-	if weight<=0.:
-		return
-	var s := j*2.-1.
-	var goal := to_local(partner.to_global(at))
-	var shoulder := arms[j*3].position
-	var hand := arms[j*3+2] as MeshInstance3D
-	var wrist := hand.position.lerp(goal,weight)
-	wrist = shoulder+(wrist-shoulder).limit_length(.603)
-	var outside := Vector3(s*.43,.33,.544)
-	var elbow := arms[j*3+1].position.lerp(_joint(shoulder,wrist,outside,.305),weight)
-	_bone(arms[j*3],shoulder,elbow)
-	_bone(arms[j*3+1],elbow,wrist)
-	hand.mesh = relaxed
-	hand.position = wrist
-	var dir := (wrist-elbow).normalized()
-	var y := (dir+Vector3(0.,-.46,-.23)).normalized()
-	var x := y.cross(Vector3(s,.05,.171)).normalized()
-	hand.basis = Basis(x,y,x.cross(y))
-	palms[j] = wrist
+		var s:=1.-2.*j
+		var tag:String=SIDES[j]
+		_rotate("eye"+tag,delta*Basis.from_euler(Vector3(-.04*joy,look*.32,0)))
+		_rotate("oris03"+tag,delta*Basis.from_euler(Vector3(.139*joy,0,.26*s*joy)))
+		_rotate("levator05"+tag,delta*Basis(Vector3.BACK,.24*s*joy))
+		_rotate("risorius03"+tag,delta*Basis(Vector3.BACK,-.146*s*joy))
+
+func pose(t:float,travel:float,speed:float,action:int,amount:float) -> void:
+	var cycle:=fposmod(travel/stride+.11*cos(phase)+1.,1.)
+	var moving:=smoothstep(.0,.68,speed)
+	var mix_in:=moving*clampf(speed*.205+.163,.21,1.)
+	_sample(t,cycle,mix_in)
+	var joy:=amount if kit in [Kit.HOME,Kit.HOME_KEEPER] else 0.
+	var heavy:=amount if action==Action.TIRED else 0.
+	var wave:=sin(t*(5.18+.36*sin(phase))+phase)
+	var pulse:=smoothstep(.12,1.,wave)
+	var spring:=joy*(1.-moving)*(1.-press)*(.5+.5*cos(phase)) if action in [Action.FIST,Action.ARMS_UP,Action.WAIVE] else 0.
+	var hop:=.108*spring*pulse
+	var center:=skeleton.get_bone_pose_position(0)
+	center.y+=hop-.034*spring*maxf(0.,-wave)-.018*(1.-mix_in)-.029*press
+	center.x+=.028*sin(2.4*t+phase)*joy+.024*focus*press
+	skeleton.set_bone_pose_position(0,center)
+	if tier<2:
+		for j in 2:
+			_leg(1.-2.*j,SIDES[j],fposmod(cycle+.5*j,1.),moving,hop)
+	var bow:=.263*heavy-.094*joy+.049*wave*joy+.091*press
+	var sway:=.068*joy*sin(2.48*t+phase)-.116*focus*press
+	_rotate("spine02",_delta("spine02")*Basis.from_euler(Vector3(bow,focus*.263,sway)))
+	var look:=focus*.63+.235*sin(t*1.95+phase)*joy
+	_rotate("head",_delta("head")*Basis.from_euler(Vector3(.216*heavy-.142*joy+.068*wave*joy,look,-.62*sway)))
+	if tier==0:_face(t,joy,look)
+	if amount>.0 and action not in [Action.RUN,Action.TIRED]:
+		for j in 2:
+			if locked&(1<<j):continue
+			var drive:=1.-mix_in*(.51+.16*sin(phase+j))
+			# Overhead gestures clear the shoulders even during the sprint.
+			# Blending a raised wrist halfway with a running arm looks like a shrug.
+			if ceremony or action in [Action.ARMS_UP,Action.WAIVE]:drive=1.
+			var delay:=.146*j if action==Action.ARMS_UP else .04*j
+			_cheer(j,t,action,smoothstep(delay,.9+.1*j,amount)*drive)
+
+# Target a patch on the lateral deltoid or the upper back of the other
+# skinned player. Coordinates follow their actual shoulder, including recoil.
+func shoulder(j:int,offset:Vector3) -> Vector3:
+	return rig.global_transform*(_at("upperarm01"+SIDES[j])+_delta("spine01")*offset)
+
+func palm_center(j:int) -> Vector3:
+	var tag:String=SIDES[j]
+	return rig.global_transform*(_at("wrist"+tag).lerp(_at("finger3-1"+tag),.79))
+
+func embrace(j:int,partner:Node3D,near_arm:int,offset:Vector3,weight:float) -> void:
+	if weight<=0.:return
+	var s:=1.-2.*j
+	var dest:Vector3=rig.global_transform.affine_inverse()*partner.shoulder(near_arm,offset)
+	var shoulder_pos:=_at("upperarm01"+SIDES[j])
+	var d:=(dest-shoulder_pos).normalized()
+	var back:=offset.z<-.068
+	var approach:=Vector3(d.x,-.25 if not back else -.48,d.z+.39).normalized()
+	var thumb:=Vector3(.0,1.,.04) if back else Vector3(.0,.11,1.)
+	var pole:=Vector3(-.14*s,-.524 if back else .272,-.98)
+	var upper:=(_origin("lowerarm01"+SIDES[j])-_origin("upperarm01"+SIDES[j])).length()
+	var lower:=(_origin("wrist"+SIDES[j])-_origin("lowerarm01"+SIDES[j])).length()
+	# Solve to the palm pad rather than the wrist. The hand can bend
+	# slightly over the shoulder, without flexing back on itself.
+	var elbow:=_joint_point(shoulder_pos,dest,pole,upper,lower+.086)
+	var support:=(dest-elbow).normalized()
+	var angle:=support.angle_to(approach)
+	if angle>.405:approach=support.slerp(approach,.405/angle)
+	_reach(j,dest-.089*approach,pole,approach,thumb,.129,weight)

@@ -45,8 +45,14 @@ func _light() -> void:
 	sun.light_color = Color("e8f1ff")
 	sun.light_energy = .77
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 13.0
-	sun.shadow_opacity = .8
+	# На уровне глаз в проходе значимы тени вдоль первой десятки метров.
+	# Два каскада оставляют больше разрешения под лапами и на профилях.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = .332
+	sun.directional_shadow_max_distance = 10.0
+	sun.shadow_normal_bias = .72
+	sun.shadow_bias = .046
+	sun.shadow_opacity = .81
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-24.,27.,0.)
@@ -56,7 +62,7 @@ func _light() -> void:
 	var accent := OmniLight3D.new()
 	accent.position = Vector3(-.25,1.66,-.42)
 	accent.light_color = Color("ffbf73")
-	accent.light_energy = .42
+	accent.light_energy = .351
 	accent.omni_range = 1.98
 	add_child(accent)
 
