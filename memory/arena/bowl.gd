@@ -18,6 +18,7 @@ var geometry := Batch.new()
 var rand := RandomNumberGenerator.new()
 var crowd := ShaderMaterial.new()
 var people := PackedFloat32Array()
+var distant_count := 0
 
 func build() -> void:
 	rand.seed = 20090520
@@ -98,6 +99,10 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 			if i < 7 or i > 16 or level == 2:
 				_panel(i,r-.68,y+.08,r-.68,y+.155,WHITE)
 			_panel(i,r-.68,y-.96,r-.68,y-1.05,PALE)
+			if level == 2:
+				_panel(i,r-.713,y-2.37,r-.713,y-1.49,DARK if i%7 else Color("934628"),Color("677283") if i%7 else Color("df9553"))
+				_panel(i,r-.714,y-1.51,r-.714,y-1.45,STEEL if i%6 else LAMP)
+				geometry.beam(_rim(i,r-.72,y-2.38),_rim(i,r-.72,y-1.41),.14,DARK)
 			_panel(i,r-.68,y-2.62,r+13.,y-2.62,DARK)
 			if level == 2:
 				_panel(i,r-.54,y-3.39,r-.54,y-2.61,PALE if i%3 else STEEL, DARK)
@@ -137,11 +142,11 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 			var count := maxi(2,roundi(a.distance_to(b)/.52))
 			for j in count:
 				var base := a.lerp(b, (j+0.5)/count)
-				if base.z > -5.5 and absf(base.x+2.7) < 11. and base.y < 3.5:
+				if base.z > -3.72 and absf(base.x) < 11.8 and base.y < 1.0:
 					continue
 				var tint := rand.randf()
 				if black:
-					tint *= .76
+					tint *= .58
 				_viewer(base, tangent, tint, i / float(SECTIONS))
 
 func _viewer(p: Vector3, tangent: Vector3, tint: float, wave: float) -> void:
@@ -152,6 +157,7 @@ func _viewer(p: Vector3, tangent: Vector3, tint: float, wave: float) -> void:
 		tangent.x,0,-tangent.z,p.x,
 		0,1.0,0,p.y,
 		tangent.z,0,tangent.x,p.z,
+		# В Compatibility при INSTANCE_CUSTOM явно заполняем и цвет экземпляра.
 		1.,1.,1.,1.,f,wave,v,tint
 	]))
 
@@ -173,7 +179,8 @@ func _fill() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = batch.mesh()
-	mm.instance_count = int(people.size() / 20)
+	distant_count = int(people.size() / 20)
+	mm.instance_count = distant_count
 	mm.buffer = people
 	var item := MultiMeshInstance3D.new()
 	item.name = "Crowd"
@@ -183,6 +190,7 @@ func _fill() -> void:
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(item)
 	people.clear()
+
 func _roof_point(i: int,t: float) -> Vector3:
 	var d := _rim(i,48.,0.)-C
 	var n := Vector2(d.x/76., d.z/94.).normalized()
@@ -198,6 +206,14 @@ func _roof() -> void:
 		var below := _rim(i,68.,19.65)
 		geometry.quad(below, _rim(i+1,68.,19.65), _roof_point(i+1,.86),base,Color("141927"),Color("1c2a43"))
 		geometry.beam(below,base,.14,STEEL)
+		var rib := _roof_point(i,.56) - UP*4.8
+		var near_rib := _roof_point(i+1,.56) - UP*4.8
+		geometry.beam(below,near_rib,.092,Color("586485"))
+		geometry.beam(below,rib,.081,STEEL)
+		geometry.beam(below.lerp(rib,.39),_rim(i+1,68.,19.65).lerp(near_rib,.39),.082,STEEL)
+		geometry.beam(below+UP*.19,_rim(i+1,68.,19.84),.081,RED if i%4==0 else PALE)
+		if i%3==0:
+			geometry.beam(_rim(i,67.,19.8),_roof_point(i,.36)-UP*4.,.23,Color("485575"))
 		for j in 10:
 			var a := _roof_point(i,j*.1)
 			var b := _roof_point(i+1,j*.1)

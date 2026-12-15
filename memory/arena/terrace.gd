@@ -1,7 +1,7 @@
 extends Node3D
 ## Литой пластик, нумерация на овальных вставках, металл каркаса и барьера.
 const Shape := preload("res://memory/arena/shape.gd")
-const ORANGE := Color("bd370d")
+const ORANGE := Color("aa350e")
 const STEEL := Color("777d85")
 const DARK := Color("222434")
 const CREAM := Color("f6ead3")
@@ -66,9 +66,9 @@ func _label_at(p: Vector3, caption: String) -> void:
 func build() -> void:
 	floor_material.shader = preload("res://memory/arena/stone.gdshader")
 	_stone(Vector3(0.,-.17,.266), Vector3(23.4,.34,2.18))
-	_stone(Vector3(0.,.229,1.037), Vector3(23.4,.482,.806))
-	_stone(Vector3(0.,.689,1.323), Vector3(23.4,.485,.20))
-	_stone(Vector3(0.,-1.727,-2.36), Vector3(22.8,.26,1.05))
+	_stone(Vector3(0.,.229,1.059), Vector3(23.4,.482,.85))
+	_stone(Vector3(0.,.689,1.548), Vector3(23.4,.485,.20))
+	_stone(Vector3(0.,-1.727,-2.88), Vector3(22.8,.26,1.1))
 	var raws := PackedVector3Array()
 	for i in range(-19,20):
 		if i == -9 or i >= 0 or i < -12:

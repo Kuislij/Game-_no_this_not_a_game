@@ -33,11 +33,7 @@ func _ready():
 	col.shape = shape
 	col.position.y = 0.159
 	add_child(col)
-	if ResourceLoader.exists("res://memory/cat/hero.tscn"):
-		hero = load("res://memory/cat/hero.tscn").instantiate()
-	else:
-		hero = preload("res://scripts/cat.gd").new()
-		hero.scale = Vector3.ONE*0.21
+	hero = preload("res://memory/cat/hero.tscn").instantiate()
 	add_child(hero)
 	add_child(arm)
 	arm.top_level = true
@@ -79,10 +75,7 @@ func gesture(kind: String, seconds: float):
 
 func pose(dt: float, pace := 0.0):
 	action_left = maxf(0,action_left-dt)
-	if hero.has_method("pose"):
-		hero.pose(dt,pace,jump,action if action_left > 0 else "")
-	else:
-		hero.animate(dt,pace*4.0)
+	hero.pose(dt,pace,jump,action if action_left > 0 else "")
 
 func _arc(a: Vector3,b: Vector3,u: float) -> Vector3:
 	# Lift before advancing, then pull the hind feet over the lip.

@@ -7,6 +7,8 @@ var eye := Vector3(0.0, 0.82, -0.22)
 var look := Vector3(0.0, -4.5, -87.5)
 var bowl := preload("res://memory/arena/bowl.gd").new()
 var screen := preload("res://memory/arena/screen.gd").new()
+var fans := preload("res://memory/arena/supporters.gd").new()
+var paper := preload("res://memory/arena/confetti.gd").new()
 var clock := 0.0
 var after_goal := -1.0
 
@@ -21,6 +23,8 @@ func tick(dt: float) -> void:
 		after_goal += dt
 	bowl.tick(clock, after_goal)
 	screen.tick(after_goal)
+	fans.tick(clock, after_goal)
+	paper.tick(after_goal)
 
 func celebrate() -> void:
 	after_goal = 0.0
@@ -28,20 +32,41 @@ func celebrate() -> void:
 func _light() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("10192f")
+	var material := ProceduralSkyMaterial.new()
+	material.sky_top_color = Color("050c1f")
+	material.sky_horizon_color = Color("344872")
+	material.sky_curve = .66
+	material.sun_angle_max = 0.
+	material.ground_bottom_color = Color("181c27")
+	material.ground_horizon_color = Color("273e60")
+	var sky := Sky.new()
+	sky.sky_material = material
+	env.sky = sky
+	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("b8c5e1")
-	env.ambient_light_energy = 0.57
+	env.ambient_light_energy = 0.51
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -153, 0)
 	sun.light_color = Color("fff3dc")
-	sun.light_energy = 1.14
+	sun.light_energy = .83
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 13.0
+	sun.shadow_opacity = .8
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-24.,27.,0.)
+	fill.light_color = Color("b9e5ff")
+	fill.light_energy = .41
+	add_child(fill)
+	var accent := OmniLight3D.new()
+	accent.position = Vector3(-.25,1.66,-.42)
+	accent.light_color = Color("ffbf73")
+	accent.light_energy = .42
+	accent.omni_range = 1.98
+	add_child(accent)
 
 func _solid(p: Vector3, size: Vector3, layer := 1) -> void:
 	var body := StaticBody3D.new()
@@ -66,6 +91,7 @@ func _aisle() -> void:
 		var p := Vector3(at.x, 0.41, 0.0)
 		var size := Vector3(0.57, 0.10, 0.53)
 		_solid(p, size)
+		_solid(Vector3(at.x,0.17,0), Vector3(.50,.34,.49), 2)
 		_solid(p + Vector3(0.0, 0.21, 0.305), Vector3(0.57, 0.47, 0.075))
 
 func _scenery() -> void:
@@ -73,4 +99,7 @@ func _scenery() -> void:
 	bowl.build()
 	add_child(screen)
 	screen.build()
-
+	add_child(fans)
+	fans.build()
+	add_child(paper)
+	paper.build()

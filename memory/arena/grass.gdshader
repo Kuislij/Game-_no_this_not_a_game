@@ -33,6 +33,6 @@ void fragment() {
 	turf *= 1.15 - .39 * smoothstep(25.,57.,length(p*vec2(1.13,.91)));
 	float edge = max(p.x-34., p.y-52.5);
 	turf = mix(turf, vec3(.101,.242,.175), smoothstep(.5,4.,edge));
-	turf = mix(turf, vec3(0.8,0.93,0.86), 1. - smoothstep(.052,.12+length(fwidth(field))*.16,line));
+	turf = mix(turf, vec3(0.8,0.93,0.86), 1. - smoothstep(.052,.11+min(1.0,length(fwidth(field)))*.34,line));
 	ALBEDO = OUTPUT_IS_SRGB ? turf : pow(turf, vec3(2.2));
 }

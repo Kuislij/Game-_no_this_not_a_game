@@ -7,6 +7,7 @@ var pendant := Node3D.new()
 var prints := Node3D.new()
 var photos := Node3D.new()
 var spirit := Node3D.new()
+var figures := preload("res://memory/winter/sculptures.gd").new()
 var iron := Color("242f3c")
 var paw_mesh: Mesh
 
@@ -49,8 +50,11 @@ func build():
 	part(self,snow,Vector3.ZERO,preload("res://memory/winter/snow.tres"))
 	for at in [Vector3.ZERO,VIOLIN,CUP]:
 		solid(at+Vector3.UP*0.8,Vector3(0.54,1.6,0.15))
-		box(self,at+Vector3.UP*0.75,Vector3(0.1,1.5,0.1),iron)
-	box(pendant,lens,Vector3(0.13,0.08,0.05),iron)
+	add_child(figures)
+	figures.build(self)
+	var garden = preload("res://memory/winter/garden.gd").new()
+	add_child(garden)
+	garden.build(self)
 
 func print_paw(p: Vector3,yaw: float):
 	if not paw_mesh:
@@ -79,12 +83,22 @@ func develop(shots: Array):
 		part(paper,frame,Vector3(0,0.005,-0.008),m)
 
 func clear():
+	spirit.hide()
 	for root in [prints,photos]:
 		for child in root.get_children():
 			child.queue_free()
 	pendant.show()
 	photos.hide()
 
-func animate(_phase: String, _time: float):
-	pass
-
+func animate(phase:String, time:float):
+	figures.eye.visible = phase=="wake" and time<2.4
+	figures.flake.visible = phase=="iron"
+	if phase=="iron":
+		var u := 1-smoothstep(0,2.1,time)
+		figures.flake.position = Vector3(sin(u*8)*.04,.031+u*.205,.047+.04*u)
+		figures.flake.rotation.z = 5*u
+	spirit.visible = phase in ["iron","wake","end","dawn"]
+	figures.tail.rotation.z = 0.24*sin(time*4)*exp(-time*.8) if phase=="wake" else (.055*sin(time*2.7) if phase=="end" else 0.0)
+	var pivot := Vector3(.285,.532,0)
+	figures.tail.position = pivot-pivot.rotated(Vector3.BACK,figures.tail.rotation.z)
+	figures.bow.rotation.x = sin(time*13)*exp(-time*2.8)*.044 if phase=="bow" else 0.0

@@ -15,8 +15,8 @@ void fragment() {
 	sky += cloud;
 	vec2 loc = pt*28.0;
 	float spark = hash(floor(loc));
-	sky += smoothstep(0.056,0.006,length(fract(loc)-0.50))*step(0.76,spark)*spark;
+	sky += (1.-smoothstep(0.006,0.056,length(fract(loc)-0.50)))*step(0.76,spark)*spark;
 	sky += vec3(0.52,0.71,0.94)*exp(-9.0*d);
-	sky = mix(sky,vec3(1.0,0.973,0.867),smoothstep(0.089,0.087,d));
+	sky = mix(sky,vec3(1.0,0.973,0.867),1.-smoothstep(0.087,0.089,d));
 	ALBEDO = sky;
 }

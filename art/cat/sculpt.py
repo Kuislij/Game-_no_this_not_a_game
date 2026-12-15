@@ -1,7 +1,7 @@
 """Misha, an original domestic shorthair. Run with the Python environment in docs/CAT.md.
 All sculpt/rig coordinates are millimetres, Y up, nose along -Z. No external assets."""
 from pathlib import Path
-import math
+
 import numpy as np
 from skimage.measure import marching_cubes
 from scipy.interpolate import CubicSpline
@@ -111,8 +111,8 @@ def body():
     # Continuous sculpt, including tucked flank and raised scapulae.
     D=egg(0,223,-79,63,79,119)
     for p,r in [
-        ((0,211,0,60,74,117,-.07),27),
-        ((0,236,121,63,74,95),25),
+        ((0,223,0,56,70,117,-.07),25),
+        ((0,238,121,61,73,91),25),
         ((0,246,29,53,52,107,.04),26),
         ((0,207,-133,55,60,70,-.35),22),
         ((0,256,-171,51,58,87,.6),23),
@@ -125,8 +125,8 @@ def body():
         ((13,272,-294,17,15,21),5),   # vibrissal pads
         ((0,255,-288,20,11,18),4),
         ((39,225,-119,31,76,45,.28),18),
-        ((41,216,134,35,83,60,.38),18),
-        ((40,169,102,29,48,44,.53),13),
+        ((41,220,134,34,81,57,.38),16),
+        ((40,174,102,27,46,43,.53),13),
     ]:
         D=smin(D,egg(*p),r)
     # Supraorbital ledge and slight hollow under each eye.
@@ -234,8 +234,8 @@ def features():
         a=np.arctan2(Y,X)
         r=sqrt(X*X+Y*Y)
         streaks=sin(43*a+2.5*r+sin(28*a))+sin(19*a+.76*r)*.64
-        C=grad('5f8144','dbcc6c',.48+.38*Y+.17*streaks)
-        C=mix(C,colour('9d7027'),gauss((r-.55)/.24)[...,None])
+        C=grad('75a46b','ecdf95',.48+.38*Y+.17*streaks)
+        C=mix(C,colour('b09138'),gauss((r-.55)/.24)[...,None])
         C=mix(C,colour('361e14'),smooth(.90,1.14,r)[...,None])
         C=mix(C,colour('0e1518'),(1-smooth(.94,1.08,sqrt((X/.44)**2+(Y/.93)**2)))[...,None])
         C=mix(C,colour('14141b'),smooth(.34,1,Y)[...,None]*.82)
@@ -250,8 +250,8 @@ def features():
             pz=lz+.55*q*t+11*t**2-1.6*sin(pi*t)
             T=t.ravel()
             W={lid:1-T,'Head':T}
-            hue=grad('4e2717','ffcf96',smooth(0,.66,T))
-            add('Skin',np.stack([px*s,py,pz],axis=-1),grid(len(t),t.shape[1],False),W,hue,side*s>0)
+            hue=grad('965535','ffce98',smooth(0,.27,T))
+            add('Lids',np.stack([px*s,py,pz],axis=-1),grid(len(t),t.shape[1],False),W,hue,side*s>0)
         for a,b,r in [(-.166*s,.43,1.53),(.175*s,.573,.66),(.35*s,-.62,.45)]:
             x0,y0,z0=cornea(a,b+.207*(-a))
             orb((s*x0,y0,z0-.20),(r,r,r*.49),'fff9e8',lid,'Shine',10,7)
@@ -320,7 +320,13 @@ def features():
         orb([6.7*s,283,-316],[2.5,1.25,1.35],'562928','Head','Skin')
         p=spline([[0,278,-315],[0,269,-311],[0,262,-306],[s*9,258.1,-305],[s*19,258.4,-299],[s*24,263,-294]],22)
         tube(p,.70,'623a2a','Head','Skin')
-    orb((0,256.7,-295),(18,4,10),'572028','Head','Skin')
+    # Flexible mouth interior: stretch between the lower jaw and fixed upper lip.
+    v,u=np.meshgrid(np.linspace(0,1,7),np.linspace(-1,1,23),indexing='ij')
+    y=261.7-2*v-abs(u)*2+v*abs(u)*4
+    z=-307.8+u*u*5.2+v*2.6
+    interior=grad('37171c','e77b7a',smooth(.46,.79,v.ravel())*gauss(u.ravel()*1.8))
+    add('Skin',np.stack([u*15,y,z],axis=-1),grid(len(v),v.shape[1],False),
+        {'Jaw':v.ravel(),'Head':1-v.ravel()},interior)
     orb((0,256,-296),(10,1.6,6),'ce8172','Jaw','Skin')
 
 def tail():
@@ -460,7 +466,7 @@ def export():
         vertex.layer_name='Dye'
         tree.links.new(vertex.outputs['Color'],pbsdf.inputs['Base Color'])
         M.materials.append(shader)
-        if name in ['Coat','Tufts','Leather']:
+        if name in ['Coat','Tufts','Leather','Lids','Skin','Metal']:
             # Store object-space rest coordinates so the procedural grain stays fixed to the skin.
             for index,uv in enumerate([V[:,[0,1]],np.c_[V[:,2],np.zeros(len(V))]]):
                 t=M.uv_layers.new(name='Coords'+str(index))
@@ -501,5 +507,3 @@ if __name__=='__main__':
     guard_hairs()
     rangefinder()
     export()
-
-

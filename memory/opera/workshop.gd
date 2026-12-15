@@ -43,14 +43,15 @@ func _surface(kind: int) -> Material:
 	if kind in [STONE,SLAB,VELVET]:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3.ONE * (0.50 if kind == SLAB else (2.5 if kind == VELVET else 0.74))
+		m.uv1_scale = Vector3.ONE * (0.50 if kind == SLAB else (2.5 if kind == VELVET else 0.394))
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		m.normal_enabled = true
 		m.normal_scale = 0.48
 		if kind == STONE:
 			m.albedo_texture = preload("res://memory/opera/white_plaster_02_diff_1k.jpg")
 			m.normal_texture = preload("res://memory/opera/white_plaster_02_nor_gl_1k.jpg")
-			m.albedo_color = Color(1.48,1.52,1.61)
+			m.albedo_color = Color(1.39,1.44,1.51)
+			m.normal_scale = 0.32
 		elif kind == SLAB:
 			m.albedo_texture = preload("res://memory/opera/granite_tile_04_diff_1k.jpg")
 			m.normal_texture = preload("res://memory/opera/granite_tile_04_nor_gl_1k.jpg")
@@ -60,8 +61,8 @@ func _surface(kind: int) -> Material:
 			m.normal_texture = preload("res://memory/opera/velour_velvet_nor_gl_1k.jpg")
 			m.albedo_color = Color(1.46,4.0,3.55)
 			m.normal_scale = 0.18
-	elif kind == ICE and ResourceLoader.exists("res://memory/winter/snow.tres"):
-		_surfaces[kind] = load("res://memory/winter/snow.tres")
+	elif kind == ICE:
+		_surfaces[kind] = preload("res://memory/winter/snow.tres")
 		return _surfaces[kind]
 	if kind == LIT:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

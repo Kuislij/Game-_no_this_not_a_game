@@ -169,7 +169,7 @@ func scarf(variant: int) -> ArrayMesh:
 	for i in range(-32,33):
 		var x := i*.020
 		var m := absf(x)
-		var dip := pow(maxf(0,m-.425),1.6)*2.65
+		var dip := pow(maxf(0,m-.425),1.6)*.53
 		var ring := Vector4(x,.080,.009,dip+.007*sin(x*24.))
 		profile.append(ring)
 		var stripe := m>.289 and (m<.36 or m>.499 and m<.58)
@@ -178,8 +178,10 @@ func scarf(variant: int) -> ArrayMesh:
 	a.sides = 6
 	for side: int in [-1,1]:
 		for i in 12:
-			var p := Vector3(.64*side,i*.012-.065,.245)
+			var p := Vector3(.64*side,i*.012-.065,.049)
 			a.rod(p,p+Vector3((.02+.009*cos(i*67.))*side,-.037,.041+sin(i*17.)*.013),.004,other if i%2 else hue)
-		for y in [-.073,.073]:
-			a.rod(Vector3(-.427,y,0),Vector3(.426,y,0),.006,other)
+	for y in [-.073,.073]:
+		a.rod(Vector3(-.427,y,0),Vector3(.426,y,0),.006,other)
+	for i in a.xyz.size():
+		a.xyz[i].y -= pow(maxf(0.,absf(a.xyz[i].x)-.433),1.53)*2.38
 	return a.make(.94)

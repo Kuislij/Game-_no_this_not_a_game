@@ -30,7 +30,7 @@ void vertex() {
 
 void fragment() {
 	vec3 weave = texture(fibres,UV * vec2(3.0,8.0)).rgb;
-	float hem = smoothstep(0.005,0.002,abs(UV.y-0.961));
+	float hem = 1.-smoothstep(0.002,0.005,abs(UV.y-0.961));
 	vec3 velvet = weave*vec3(1.16,0.95,0.85);
 	vec3 dye = gauze ? vec3(0.82,0.61,0.39) : velvet;
 	dye = mix(dye, vec3(0.9,0.58,0.23), hem);

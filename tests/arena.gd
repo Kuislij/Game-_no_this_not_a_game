@@ -22,8 +22,9 @@ func _start() -> void:
 	var started := Time.get_ticks_msec()
 	root.add_child(stand)
 	root.add_child(camera)
+	camera.position = Vector3(-6.42,1.12,-.02)
 	stand.build()
-	print("BUILD_MS ", Time.get_ticks_msec() - started)
+	print("BUILD_MS ", Time.get_ticks_msec() - started, " FAR ", stand.bowl.distant_count, " NEAR ", stand.fans.crowd.size())
 	await physics_frame
 	await physics_frame
 	for p in [stand.spawn, stand.seat, Vector3(-2.7,0,0)]:
@@ -46,9 +47,11 @@ func _start() -> void:
 	stand.celebrate()
 	stand.tick(2.5)
 	await _view(stand.eye, Vector3(0, 12.8, -124), 15.0, "board")
+	stand.tick(8.5)
 	await _view(stand.eye, stand.look, 50.0, "frame")
-	await _view(Vector3(-65,4.0,-29), Vector3(0,-5,-100), 66.0, "refCorner")
-	await _view(Vector3(71,3,-87.5), Vector3(0,0,-87.5), 71.0, "refSide")
+	await _view(stand.eye, stand.look, 39.0, "finder")
+	await _view(Vector3(-64,8.1,-28), Vector3(0,-5,-100), 66.0, "refCorner")
+	await _view(Vector3(73,8.5,-87.5), Vector3(0,0,-87.5), 71.0, "refSide")
 	camera.look_at_from_position(stand.eye, stand.look, Vector3.UP)
 	camera.fov = 50
 	started = Time.get_ticks_msec()

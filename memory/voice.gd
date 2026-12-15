@@ -12,15 +12,20 @@ var subtitle := ""
 var left := 0.0
 var queue: Array[String] = []
 var voice := AudioStreamPlayer.new()
-var music := preload("res://scripts/music.gd").new()
+const Chimes := preload("res://scripts/music.gd")
+var foley := {"photo":Chimes._foley(true),"start":Chimes._chime([69,74,78],.15)}
+var music := AudioStreamPlayer.new()
+var finale := false
 var fx: Array[AudioStreamPlayer] = []
 var bed := {}
 var ambience := ""
-var quiet := false
 var muted := false
 
 func _ready():
 	add_child(music)
+	music.stream = preload("res://audio/winter.ogg")
+	music.stream.loop = true
+	music.volume_db = -9
 	add_child(voice)
 	for i in 7:
 		var s := AudioStreamPlayer.new()
@@ -41,20 +46,24 @@ func say(id: String):
 
 func cue(id: String, gain := 0.0):
 	var path: String = "res://audio/"+id+".ogg"
-	if not ResourceLoader.exists(path):
-		music.cue(id)
+	if not foley.has(id) and not ResourceLoader.exists(path):
+		return
+	if DisplayServer.get_name()=="headless":
 		return
 	for p in fx:
 		if not p.playing:
-			p.stream = load(path)
+			p.stream = foley[id] if foley.has(id) else load(path)
+			p.pitch_scale = randf_range(.91,1.08) if id=="step" else 1.0
 			p.volume_db = gain
+			p.set_meta("gain",gain)
+			p.set_meta("score",id in ["finish","solo","violin","string"])
 			p.play()
 			return
 
 func hold(paused: bool):
 	for s in fx + bed.values() + [voice]:
 		s.stream_paused = paused
-	music._music.stream_paused = paused
+	music.stream_paused = paused
 
 func toggle():
 	muted = not muted
@@ -72,10 +81,14 @@ func tick(dt: float):
 			if ResourceLoader.exists(path):
 				voice.stream = load(path)
 				voice.play()
-	var lower := subtitle!="" or ambience in ["arena","hall"]
-	if quiet != lower:
-		quiet = lower
-		music.set_quiet(quiet)
+	if DisplayServer.get_name()=="headless":
+		return
+	var score := 0.0 if ambience in ["arena","hall"] or finale else (0.18 if subtitle!="" else 0.46)
+	music.volume_linear = move_toward(music.volume_linear,score,dt*.57)
+	for channel in fx:
+		if channel.playing and channel.get_meta("score",false):
+			var db:float = channel.get_meta("gain",0.0)
+			channel.volume_db = move_toward(channel.volume_db,db-(7.0 if voice.playing else 0.0),dt*36)
 	for id in bed:
 		var p: AudioStreamPlayer = bed[id]
 		var vol := (0.29 if voice.playing else 0.58) if id==ambience else 0.0
@@ -86,6 +99,9 @@ func tick(dt: float):
 			p.stop()
 
 func reset():
+	finale = false
+	if not music.playing and DisplayServer.get_name()!="headless":
+		music.play()
 	voice.stop()
 	queue.clear()
 	left = 0
@@ -93,4 +109,3 @@ func reset():
 	for p in fx:
 		p.stop()
 	hold(false)
-

@@ -39,7 +39,6 @@ var last_fl := 58.0
 var inspected := 0
 var controls := Vector2.ZERO
 var test_inputs := false
-var paused := false
 
 func _ready():
 	add_child(cine)
@@ -111,7 +110,7 @@ func menu():
 	park.get_node("Winter").flakes.speed_scale = 1
 	hinted = false
 	total = 0
-	player.spawn(Vector3(0.35,0,0.62),2.65)
+	player.spawn(Vector3(0.35,0,0.59),2.24)
 	player.visible = true
 	_enter("menu")
 
@@ -204,6 +203,7 @@ func _enter(next: String):
 			player.visible = true
 			player.spawn(Vector3(0.18,0,1.52),0)
 			park.develop(shots)
+			sound.finale = true
 			sound.cue("finish")
 		"end":
 			player.visible = false
@@ -215,10 +215,10 @@ func _enter(next: String):
 func _step(at: Vector3,heading: float):
 	if place==park and absf(at.y)<0.02:
 		park.print_paw(at,heading)
-	sound.cue("step")
+	sound.cue("step",-6)
 
 func _land(at: Vector3):
-	sound.cue("step")
+	sound.cue("step",-6)
 	if phase=="row":
 		_enter("pan")
 	elif phase=="climb" and step<place.steps.size() and at.distance_to(place.steps[step])<0.12:
@@ -273,7 +273,7 @@ func _process(dt):
 	elif phase=="show" or (place is Outside and place.has_method("tick")):
 		place.tick(dt)
 	if player.visible and phase not in ROAM:
-		player.pose(dt,0.78 if phase=="wake" or (phase=="dawn" and t<3.6) else 0.0)
+		player.pose(dt,0.66 if (phase=="wake" and t>1.12 and t<2.52) or (phase=="dawn" and t>0.7 and t<3.9) else 0.0)
 	match phase:
 		"iron":
 			if before<2.1 and t>=2.1:
@@ -337,7 +337,7 @@ func _look(origin: Vector3,at: Vector3,fov: float,blend := 1.0):
 
 func _frame(dt):
 	match phase:
-		"menu": _look(Vector3(-0.24+sin(t*0.15)*0.07,0.42,1.68),Vector3(-0.08,0.36,0.48),39)
+		"menu": _look(Vector3(-0.24+sin(t*0.15)*0.07,0.42,1.68),Vector3(-0.01,0.26,0.48),39)
 		"iron":
 			var u := smoothstep(1.7,5.6,t)
 			_look(park.lens+Vector3(0.082,0.071,0.33).lerp(Vector3(0.58,0.31,2.48),u),park.lens.lerp(Vector3(0,0.8,0),u),42)
@@ -490,5 +490,3 @@ func _input(e):
 				_capture()
 		elif e.button_index==MOUSE_BUTTON_RIGHT and phase in PHOTO and overlay=="":
 			finder = not finder
-
-

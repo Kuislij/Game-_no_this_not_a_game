@@ -30,26 +30,9 @@ func _exercise() -> void:
 	if not "--hall" in OS.get_cmdline_user_args():
 		var out := Outside.new()
 		root.add_child(out)
-		var sky := WorldEnvironment.new()
-		var e := Environment.new()
-		e.background_mode = Environment.BG_COLOR
-		e.background_color = Color("fff9ee")
-		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_color = Color("b9cced")
-		e.ambient_light_energy = 0.52
-		e.fog_enabled = true
-		e.fog_mode = Environment.FOG_MODE_DEPTH
-		e.fog_depth_begin = 20
-		e.fog_depth_end = 72
-		e.fog_light_color = Color("fff9ee")
-		sky.environment = e
+		var sky := preload("res://memory/winter/day.gd").new()
 		out.add_child(sky)
-		var sun := DirectionalLight3D.new()
-		sun.rotation_degrees = Vector3(-34,37,0)
-		sun.light_energy = 0.62
-		sun.light_color = Color("fff4db")
-		sun.shadow_enabled = true
-		out.add_child(sun)
+		sky.build(true)
 		var start := Time.get_ticks_msec()
 		out.build()
 		print("Opera street ready in ",Time.get_ticks_msec()-start," ms")
@@ -63,6 +46,8 @@ func _exercise() -> void:
 				failed = true
 		await _view("wide",out.wide_from,out.wide_at,55)
 		await _view("front",Vector3(0,2.1,43),Vector3(0,9,-2),39)
+		sky.env.fog_depth_begin = 5
+		sky.env.fog_depth_end = 36
 		await _view("spawn",out.spawn+Vector3(0,0.87,1.3),out.steps[0]+Vector3.UP*0.72,59)
 		await _view("bench",out.steps[0]+Vector3(0.35,0.67,1.96),out.steps[1],59)
 		await _view("jump",out.steps[2]+Vector3(0.0,0.76,1.47),out.steps[3],59)
@@ -85,5 +70,6 @@ func _exercise() -> void:
 		await _view("reverse",Vector3(0,2,0),Vector3(0,6,9),67)
 		hall.free()
 	quit(1 if failed else 0)
+
 
 
