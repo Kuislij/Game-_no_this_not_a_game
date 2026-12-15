@@ -39,11 +39,14 @@ func build() -> void:
 	_avenue()
 	flush()
 	# The poster case lights the turn. The side casement picks out the next shelf.
-	bulb_at(Vector3(21.86,2.18,5.39),Color("ffc37d"),.87,3.8)
-	bulb_at(Vector3(22.73,2.15,1.43),Color("ffcd86"),.58,2.45)
-	bulb_at(Vector3(23.09,4.7,-2.61),Color("ffcb8f"),1.05,4.58)
-	bulb_at(Vector3(21.33,2.4,11.31),Color("ffcc92"),.71,4.53)
-	bulb_at(Vector3(23.61,2.56,6.52),Color("ffbe76"),.38,3.62)
+	# Actual local sources along the playable aisle. Lower sources represent
+	# warm bounce from the glazed kiosk and the snow below the lamp.
+	bulb_at(Vector3(21.924,1.59,5.202),Color("ffbb75"),1.21,4.64).light_specular=.13
+	bulb_at(Vector3(21.596,1.59,1.82),Color("ffcd86"),.955,3.53)
+	bulb_at(Vector3(22.31,4.79,-2.67),Color("ffd19c"),1.39,4.81)
+	bulb_at(Vector3(20.63,1.81,11.61),Color("ffba70"),2.17,5.537)
+	bulb_at(Vector3(20.76,1.08,14.22),Color("ffbf76"),1.32,4.32)
+	bulb_at(Vector3(24.68,1.88,7.53),Color("ffd791"),1.03,4.39)
 	for x in [-4.8,0.,4.8]:
 		bulb_at(Vector3(x,3.15,1.35),Color("ffbf70"),2.17,5.09)
 	for point:OmniLight3D in find_children("*","OmniLight3D",true,false):
@@ -62,8 +65,8 @@ func _evening() -> void:
 	if day == null:
 		return
 	Night.night(day.env,false)
-	day.env.ambient_light_color=Color("92b9e8")
-	day.env.ambient_light_energy=.215
+	day.env.ambient_light_color=Color("a7bddc")
+	day.env.ambient_light_energy=.227
 	day.env.fog_light_color=Color("355070")
 	day.env.fog_light_energy=.95
 	day.env.fog_sky_affect=.0
@@ -78,8 +81,9 @@ func _evening() -> void:
 	day.sun.directional_shadow_split_3=.44
 	for light in day.get_children():
 		if light is DirectionalLight3D and light!=day.sun:
-			light.light_energy=.065
-			light.light_color=Color("8da5d9")
+			light.rotation_degrees=Vector3(-16,113,0)
+			light.light_energy=.115
+			light.light_color=Color("98c4ee")
 	var veil:=QuadMesh.new()
 	veil.size=Vector2(2,2)
 	storm.shader=preload("res://memory/opera/storm.gdshader")
@@ -119,6 +123,7 @@ func weather(phase:String,age:float,gust:float,day):
 	crystals.set_shader_parameter("age",day.snow.clock)
 	crystals.set_shader_parameter("wind",day.snow.travel)
 	storm.set_shader_parameter("reveal",reveal)
+	storm.set_shader_parameter("entry",1.-smoothstep(.46,2.17,age) if phase=="wide" else 0.)
 	day.env.fog_depth_begin=lerpf(2.4,22.,reveal)
 	day.env.fog_depth_end=lerpf(28.-gust*9.,74.,reveal)
 	day.env.fog_light_color=Color("283d5b").lerp(Color("445d7c"),gust)
@@ -586,6 +591,7 @@ func _lamp(p: Vector3) -> void:
 	var flare := ShaderMaterial.new()
 	flare.shader = preload("res://memory/winter/halo.gdshader")
 	flare.set_shader_parameter("tint",Color("e9a458"))
+	flare.render_priority=-99
 	var glow := surface_node(haze,flare,p+Vector3(0,3.71,0.28))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var iron := Wire.new()
@@ -635,10 +641,33 @@ func _lamp(p: Vector3) -> void:
 
 var _glint := ShaderMaterial.new()
 
+func _avenue_lights() -> void:
+	# Two receding pools show the direction of the avenue at the window.
+	# Very simple silhouettes outside the fence, no extra point lights.
+	var halo:=QuadMesh.new()
+	halo.size=Vector2.ONE*3.1
+	var glow:=ShaderMaterial.new()
+	glow.shader=preload("res://memory/winter/halo.gdshader")
+	glow.set_shader_parameter("tint",Color("d69147"))
+	glow.render_priority=-99
+	for p:Vector3 in [Vector3(26.76,0,-18.48),Vector3(26.75,0,-29.65),Vector3(33.64,0,-25.34)]:
+		column(p+Vector3.UP*1.77,.112,3.54,IRON,PATINA)
+		column(p+Vector3.UP*3.54,.48,.12,IRON,PATINA)
+		var at:=p+Vector3.UP*3.81
+		column(at,.327,.43,Color("ffd49a"),LIT)
+		column(at+Vector3.UP*.28,.526,.15,IRON,PATINA)
+		ball(at+Vector3.UP*.34,Vector3(.279,.103,.279),SNOW,ICE)
+		for j in 4:
+			var dir:=Vector3.RIGHT.rotated(Vector3.UP,j*PI*.5+.76)
+			line(at+dir*.17-Vector3.UP*.23,at+dir*.21+Vector3.UP*.24,.021,IRON)
+		var flare:=surface_node(halo,glow,at+Vector3.BACK*.23)
+		flare.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _avenue() -> void:
 	# Leave a clear line from the square to the first jump. Beyond the rail
 	# silhouettes dissolve into the same depth fog as the park.
 	_grove()
+	_avenue_lights()
 	var line_x := 27.01
 	for i in 16:
 		var p := Vector3(line_x,0,12.31-1.83*i)

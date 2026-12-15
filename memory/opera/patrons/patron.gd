@@ -345,10 +345,13 @@ func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:floa
 	if close:
 		var sc:=_rest("Scarf")
 		var fall:float=.026*sin(1.67*_time+_seed_phase)+.044*_walk*step
-		var behind:float=.034*_walk+_coat_lag*.088+.24*_kneel
-		_joint("Scarf",chest*sc,chest_basis*Basis.from_euler(Vector3(.015+behind+fall,0.,-.082*_coat_lag)))
+		var air:=global_basis.orthonormalized().transposed()*Vector3(.951,0.,-.309)
+		var flutter:=sin(6.7*_time+_seed_phase+.68*sin(_time*2.9))
+		var behind:float=.034*_walk+_coat_lag*(.109-.046*air.z+.026*flutter)+.24*_kneel
+		var tug:float=air.x*_coat_lag
+		_joint("Scarf",chest*sc,chest_basis*Basis.from_euler(Vector3(.015+behind+fall,.026*tug,tug*(.163+.021*flutter))))
 		var edge:=_rest("Skirt")
-		_joint("Skirt",hips*edge,hips_basis*Basis.from_euler(Vector3(.022*_walk*step+.086*_kneel,.018*sway,-.065*_coat_lag)))
+		_joint("Skirt",hips*edge,hips_basis*Basis.from_euler(Vector3(.022*_walk*step+.086*_kneel,.018*sway,.076*tug)))
 		cloth.set_shader_parameter("wind",wind)
 	for j in 2:
 		_step(j,hips,speed>.066)

@@ -34,6 +34,22 @@ float reflection(vec3 towards, vec3 normal_world, vec2 delta) {
 	return (pow(h, 128.) + .39 * pow(h, 21.)) * fade;
 }
 
+// A broad window reflected in a discontinuous film of water. At grazing
+// angles the source is elongated along the line of sight. Stone normal and
+// slab exposure break up the reflection at seams and where salt snow sticks.
+float wet_source(vec3 view, vec3 water, vec3 point, float spread) {
+	vec3 delta=point-world;
+	float distance2=dot(delta,delta);
+	vec3 dir=delta*inversesqrt(distance2);
+	vec3 bisector=normalize(view+dir);
+	vec3 b=water-bisector;
+	vec2 across=vec2(-view.z,view.x);
+	float lateral=dot(b.xz,across);
+	float s=dot(b,b)+1.6*lateral*lateral;
+	float image=exp(-134.*s/spread)+.28*exp(-19.*s/spread);
+	return image*exp(-.019*distance2);
+}
+
 void fragment() {
 	vec2 p = world.xz;
 	vec3 wear = texture(traffic, (p + vec2(13.,4.)) / vec2(44.,22.)).rgb;
@@ -85,7 +101,7 @@ void fragment() {
 	vec2 seat = max(a - vec2(.68,.16), vec2(0.))*vec2(2.94,3.54);
 	vec2 pier = max(abs(p - bases.zw) - vec2(.415), vec2(0.));
 	float ring = 1.-smoothstep(.059,.134,length(a - vec2(.723,.26)));
-	float shelter = .19*exp(-dot(seat,seat))+.47*ring+.37*exp(-48.*dot(pier,pier));
+	float shelter = .32*exp(-dot(seat,seat))+.53*ring+.42*exp(-48.*dot(pier,pier));
 	AO *= 1.-shelter;
 	ALBEDO *= 1.-shelter*.39;
 
@@ -112,7 +128,14 @@ void fragment() {
 		float slick = runoff*smoothstep(.22,.74,wet-.27*(pbr.b-.44));
 		float frost = pow(max(0.,dot(n,normalize(vec3(.8,.32,-.55)+view))),25.);
 		EMISSION = ALBEDO*vec3(1.,.52,.184)*(lamp + .086*frost*compact);
-		EMISSION += vec3(1.,.73,.41)*shine*slick*.46;
+		vec3 film=normalize(mix(vec3(0.,1.,0.),n,.46+.27*pbr.g));
+		float reflected=wet_source(view,film,vec3(21.3,1.76,4.87),1.31);
+		reflected+=wet_source(view,film,vec3(18.91,3.8,11.44),1.42);
+		reflected+=wet_source(view,film,vec3(25.47,3.8,4.1),1.53);
+		reflected+=.54*wet_source(view,film,vec3(22.17,1.44,1.16),.92);
+		float melt=wet*mix(.17*slush,smoothstep(.02,.7,pbr.g),bare);
+		EMISSION+=vec3(1.,.69,.363)*(.36*shine*slick+reflected*melt*.625);
+
 		EMISSION += vec3(.15,.23,.33)*skim*slick;
 	}
 }

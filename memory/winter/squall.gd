@@ -4,9 +4,11 @@ var strata:Array[ShaderMaterial]=[]
 var spin:=ShaderMaterial.new()
 var clock:=0.
 var travel:=0.
-var drift:=Node3D.new()
+var drift:Node3D
+var on_square:=false
 
 func _ready():
+	on_square=get_parent().get_parent().has_method("weather")
 	var dice:=RandomNumberGenerator.new()
 	dice.seed=12041941
 	for box in [Vector2(7.,1820),Vector2(17.,18340),Vector2(39.,25720)]:
@@ -25,14 +27,16 @@ func _ready():
 		layer.extra_cull_margin=180.
 		layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m:=ShaderMaterial.new()
-		m.shader=preload("res://memory/winter/squall.gdshader")
+		m.shader=preload("res://memory/opera/blizzard.gdshader") if on_square else preload("res://memory/winter/squall.gdshader")
 		m.set_shader_parameter("volume",box.x)
 		strata.append(m)
-		m.set_shader_parameter("street",false)
 		layer.material_override=m
 		add_child(layer)
-		if not get_parent().get_parent().has_method("weather"):
+		if not on_square:
 			set_of_flakes.visible_instance_count=int(box.y*.65)
+	# The square integrates spindrift directly up to the depth of each boot.
+	if on_square:return
+	drift=Node3D.new()
 	add_child(drift)
 	var noise:=FastNoiseLite.new()
 	noise.seed=37
@@ -75,8 +79,9 @@ func move(dt:float,phase:String,age:float,eye:Vector3):
 		m.set_shader_parameter("story_time",clock)
 		m.set_shader_parameter("travel",travel)
 		m.set_shader_parameter("strength",weather*(.73+.39*gust))
-		m.set_shader_parameter("street",street)
+		if on_square:m.set_shader_parameter("gust",gust*weather)
 		m.set_shader_parameter("breeze",speed)
+	if on_square:return gust*weather
 	drift.position=Vector3(eye.x,0,eye.z)
 	spin.set_shader_parameter("travel",travel)
 	spin.set_shader_parameter("street",street)

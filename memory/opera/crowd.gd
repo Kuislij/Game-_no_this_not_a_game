@@ -252,9 +252,13 @@ func advance(dt:float,game,gust:float):
 			amount*=smoothstep(.0,.48,absf(speaking))
 		elif pose=="wave":
 			amount*=smoothstep(.66,.93,cos((time-9.)*.72))
-		actor.wind=wind
+		# The wall and the recess shelter the queue. Close scarves and canopies
+		# respond to the same gust with a small local eddy, not independent loops.
+		var lee:=maxf(smoothstep(21.86,25.25,absf(actor.position.x)),smoothstep(.72,4.52,actor.position.z))
+		var turbulence:float=.93+.07*sin(time*3.1+actor.position.z*.76+actor.position.x)
+		actor.wind=wind*lerpf(.29,1.,lee)*turbulence
 		actor.tick(elapsed,v.speed,cat,pose,amount)
-		if v.prop:v.prop.update(time,wind)
+		if v.prop:v.prop.update(time,actor.wind)
 		if v.from.y<.01 and actor.position.distance_squared_to(eye)<256.:
 			for side in [-1,1]:
 				var toe:Vector3=actor.sole(side)
