@@ -74,6 +74,13 @@ func _exercise() -> void:
 		await _view("house",hall.eye,hall.look,54)
 		for i in 231:
 			hall.tick(1.0/60)
+			if hall.age<3.52:
+				var toe: Vector3 = hall._cast[0].limbs[3].global_transform*Vector3(0,-.563,.066)
+				if not toe.is_equal_approx(Vector3(-1.155,.984,-1.47)):
+					printerr("Soloist lost support at ",hall.age)
+					failed = true
+			if i==58:
+				await _view("pirouette",Vector3(0.,2.05,4.6),Vector3(-.2,2.09,-1.7),27.)
 			if i==84:
 				await _view("whiskers",hall.eye+Vector3(0.09,0.07,0.23),hall.look,50)
 		# The shutter can stay open indefinitely. No prop is allowed to

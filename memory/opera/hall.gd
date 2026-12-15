@@ -532,35 +532,59 @@ func _company() -> void:
 func _dance(actor: Dictionary, i: int) -> void:
 	var lead := i==0
 	var side := 1.0 if i%2 else -1.0
+	var free_side := 1.0 if lead else side
 	var beat := age*3.04 + (0.0 if lead else i*0.56)
 	var rise := smoothstep(2.42,3.83,age)
 	var air := clampf((age-3.52)/0.76,0,1)
 	var lift := 4*air*(1-air) if lead else 0.0
 	var sweep := sin(beat)
 	var turn := smoothstep(0.29,1.98,age)
-	var bend := 0.49*pow(sin(PI*smoothstep(2.91,3.54,age)),2) if lead else (1-rise)*(0.117+0.14*sweep)
-	var x := lerpf(-1.28,1.54,air) if lead else side*(2.14 if i<=2 else 3.96)
-	var z := -1.49 if lead else (-2.67 if i<=2 else -3.64)
-	# Root height follows bent knees and the ballistic arc of the soloist.
-	actor.actor.position = Vector3(x,1.945-0.893*(1-cos(bend))+lift*0.724,z)
-	actor.actor.rotation.y = (TAU*turn+rise*0.55) if lead else -side*(0.62+0.35*sweep)
-	actor.torso.rotation = Vector3(0.17*bend,0.08*sweep,-0.082*side*sweep-0.19*lift)
-	var nod := Vector3(-0.099-0.124*rise,side*0.21+0.127*sweep,-side*0.08)
+	var fold := smoothstep(.19,.62,age)*(1.-smoothstep(1.43,2.1,age)) if lead else 0.
+	var plie := pow(sin(PI*smoothstep(2.86,3.53,age)),2) if lead else 0.
+	var thrust := pow(clampf((age-3.27)/.25,.0,1.),2.) if lead else 0.
+	var bend := .681*plie if lead else (1-rise)*(0.117+0.14*sweep)
+	var root: Node3D = actor.actor
+	root.scale = Vector3.ONE*(1. if lead else 1.+.023*cos(2.46*i))
+	root.rotation.y = TAU*turn+.25*smoothstep(2.2,3.52,age)+.30*lift if lead else -side*(.62+.35*sweep)
+	actor.torso.rotation = Vector3(.21*bend,.094*sweep,-.082*side*sweep-.19*lift-.091*thrust*(1.-lift))
+	var spot := -.54*sin(TAU*turn)*fold
+	var nod := Vector3(-.099-.124*rise,side*.21+.127*sweep+spot,-side*.08)
 	actor.neck.set_shader_parameter("rotation",Basis.from_euler(nod))
-	actor.tutu.rotation.z = sin(beat-0.34)*0.104
-	actor.tutu.rotation.x = -bend*0.48
-	actor.tutu.scale = Vector3(1+lift*0.19,1-0.48*lift,1.0+lift*0.15)
+	actor.tutu.rotation.z = sin(beat-.34)*.104
+	actor.tutu.rotation.x = -bend*.36
+	actor.tutu.scale = Vector3(1.+lift*.19,1.-.48*lift,1.+lift*.15)
 	for n in 2:
 		var sign_x := float(n*2-1)
-		var arm := lerpf(1.75+cos(beat+0.52*n)*0.73,1.62 if sign_x==side else 2.48,rise)
-		actor.limbs[4*n].rotation = Vector3(-0.65*(1-rise),0.14*sign_x,sign_x*arm)
-		actor.limbs[4*n+1].rotation = Vector3(-0.54*(1-rise),0.12,sign_x*(-0.13+0.42*(1-rise)))
-		var free_leg := side==sign_x
-		var lift_leg := (0.47+0.33*sweep)*(1-rise)+rise*1.41 if free_leg else 0.029
-		actor.limbs[4*n+2].rotation = Vector3(-bend,0,sign_x*lerpf(lift_leg,1.443,lift))
-		actor.limbs[4*n+3].rotation.x = 2*bend+(0.76*(1-rise) if free_leg else 0.008)
+		# Draw the arms into first position during the turn, then open them
+		# in sequence as the supporting leg straightens.
+		var arm := lerpf(1.75+cos(beat+.52*n)*.73,1.62 if sign_x==side else 2.48,rise)
+		arm = lerpf(arm,.69,fold)-plie*(.82+.13*n)
+		actor.limbs[4*n].rotation = Vector3(-.65*(1.-rise)-.27*fold,.14*sign_x,sign_x*arm)
+		actor.limbs[4*n+1].rotation = Vector3(-.54*(1.-rise)-.29*fold,.12,sign_x*lerpf(-.13+.42*(1.-rise),-1.42,fold))
+		var free_leg := free_side==sign_x
+		var spread := .029+.334*thrust
+		var thigh := -bend
+		var knee := 2.*bend+.008
+		if free_leg:
+			spread = lerpf((.47+.33*sweep)*(1.-rise)+rise*1.41,.63,fold)-plie*.67
+			thigh -= .84*fold
+			knee = .76*(1.-rise)+.83*fold+.79*plie
+		actor.limbs[4*n+2].rotation = Vector3(thigh,0,sign_x*lerpf(spread,1.443,lift))
+		actor.limbs[4*n+3].rotation = Vector3(knee,0,-sign_x*1.13*fold if free_leg else 0.)
 		actor.joints[2*n].set_shader_parameter("rotation",actor.limbs[4*n+1].basis)
 		actor.joints[2*n+1].set_shader_parameter("rotation",actor.limbs[4*n+3].basis)
+	# Solve the root from the supporting pointe so it stays planted through
+	# the pirouette. The soloist continues along a ballistic arc at release.
+	var anchor := Vector3(-1.155,.984,-1.47) if lead else Vector3(side*(2.18 if i<=2 else 4.07),.984,-2.62 if i<=2 else -3.58)
+	var toe := Vector3(0,-.563,.066)
+	if not lead or age<=3.52:
+		var support := 0 if free_side>0 else 4
+		var tip: Vector3 = actor.limbs[support+2].transform*(actor.limbs[support+3].transform*toe)
+		root.position = anchor-root.basis*tip
+	else:
+		var extension := Vector3.DOWN*.405+Basis(Vector3.RIGHT,.008)*toe
+		var tip := Vector3(-.069,0,0)+Basis(Vector3.BACK,-.363)*extension
+		root.position = anchor-Basis(Vector3.UP,.25)*tip+Vector3(air*1.861,lift*.778,.113*lift)
 
 func _sconces() -> void:
 	# Continue the auditorium frieze along the side walls of the portal.
