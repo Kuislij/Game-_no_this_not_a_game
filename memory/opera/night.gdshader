@@ -34,7 +34,7 @@ float forest(vec2 xy, float scale, float offset) {
 }
 
 void fragment() {
-	vec2 pt = vec2(UV.x*2.0, UV.y);
+	vec2 pt = vec2(1.+(UV.x-.5)*2.8888889, UV.y);
 	float d = distance(pt,vec2(0.69,0.54));
 	vec3 sky = mix(vec3(0.019,0.031,0.083),vec3(0.19,0.39,0.61),smoothstep(0.27,0.97,UV.y));
 	float cloud = paint(pt*vec2(5.,29.)+paint(pt*4.3));
@@ -53,9 +53,9 @@ void fragment() {
 	sky = mix(sky,vec3(0.073,0.14,0.25),forest(pt,12.,3.1)*0.89);
 	sky = mix(sky,vec3(0.63,0.75,0.86),smoothstep(0.74,0.974,pt.y)*cloud);
 	sky = mix(sky,vec3(0.029,0.073,0.161),forest(pt,8.3,1.2));
-	float drifts = 0.91-0.045*paint(vec2(pt.x*3.,4.));
-	sky = mix(sky,vec3(0.55,0.66,0.80)+cloud*0.16,smoothstep(drifts,drifts+0.006,pt.y));
+	float drifts = .967-.085*paint(vec2(pt.x*4.77,4.));
+	sky = mix(sky,vec3(0.287,0.39,0.528)+cloud*.13,smoothstep(drifts,drifts+0.006,pt.y));
 	sky *= 0.92+0.08*hash(floor(pt*614.));
-	sky = mix(sky,vec3(0.16,0.129,0.195),smoothstep(0.918,1.,pt.y));
+	sky = mix(sky,vec3(0.16,0.129,0.195),smoothstep(0.927,1.,pt.y));
 	ALBEDO = sky;
 }

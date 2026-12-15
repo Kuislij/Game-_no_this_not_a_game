@@ -109,4 +109,3 @@ bpy.ops.wm.save_as_mainfile(filepath=str(WORK/'Voile.blend'),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(TARGET/'voile.glb'),export_format='GLB',export_animations=False,
     export_yup=True,export_vertex_color='ACTIVE',export_materials='NONE')
 print(len(points),len(mesh.loop_triangles))
-

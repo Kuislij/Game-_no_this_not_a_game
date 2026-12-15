@@ -1,5 +1,11 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
+#include "res://memory/opera/salon/salon.gdshaderinc"
+
+uniform bool veneered = false;
+uniform vec3 toes[10];
+uniform vec3 hips[5];
+varying vec3 stage_p;
 
 uniform sampler2D pine_rgb : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D pine_rao : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -18,7 +24,7 @@ void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	vec3 center = MODEL_MATRIX[3].xyz;
 	seed = fract(dot(center,vec3(.318,.649,1.75)));
-	deck = float(size.x>15. && size.y<.07);
+	deck = float(size.x>12. && size.y<.07);
 	panel = float(abs(size.y-1.05)<.001 && abs(NORMAL.z)>.99);
 	// Along the grain of each face. Short end cuts take the next longest axis.
 	vec3 s = size*(1.-abs(NORMAL));
@@ -32,6 +38,7 @@ void vertex() {
 	// The pit has forty radial mouldings per half-turn. Continue the
 	// recessed panel profile across the joints in the faceted ellipse.
 	vec3 pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	stage_p = pos;
 	course = vec2(atan(pos.x/7.34,(pos.z-.15)/3.88)*(40./PI),pos.y);
 }
 
@@ -45,6 +52,10 @@ void fragment() {
 	// Three narrow veneer leaves sit inside each panel. Use a continuous
 	// angular coordinate, independent of the segments of the pit mesh.
 	float offset = seed;
+	if (veneered) {
+		uv = UV*vec2(.489,5.83);
+		bevel = vec2(.0);
+	}
 	if (panel>.5) {
 		offset = fract(floor(course.x)*.38197);
 		uv = vec2(.5+(course.y-.562)*.5+(offset-.5)*.394,course.x*3.);
@@ -64,7 +75,7 @@ void fragment() {
 	vec2 slope = textureGrad(pine_n,strip,dx,dy).rg*2.-1.;
 	float stain = clamp(dot(timber-vec3(.537,.342,.179),vec3(.54,.31,.15)), -.20, .14);
 	float value = 1.+stain*(1.76-.62*panel)+.51*(varnish.g-.875);
-	vec3 color = COLOR.rgb * (value+.054*(offset-.5));
+	vec3 color = (veneered ? enamel(COLOR.rgb) : COLOR.rgb) * (value+.054*(offset-.5));
 	vec2 bump = slope*.73 + .33*bevel*sign(plane);
 	float rough = .43+.75*(varnish.r-.5);
 	if (deck>.5) {
@@ -73,7 +84,27 @@ void fragment() {
 		float seam = (.0016/width)*(1.-smoothstep(0.,width,2.*abs(fract(uv.x+.5)-.5)));
 		// The stage is stained and sealed, leaving less contrast than the pit.
 		color = mix(color,COLOR.rgb,.39)*vec3(1.025,.995,.933)*(1.-.28*seam);
-		rough += .16;
+		// Occlusion concentrates at the actual pointe, then diffuses on lift.
+		float occluded = .0;
+		for (int i=0; i<10; i++) {
+			float air = max(.0,toes[i].y-.986);
+			vec2 delta = (stage_p.xz-toes[i].xz)*vec2(1.09,.874);
+			float d2 = dot(delta,delta);
+			float footprint = exp(-d2/(.006+air*.043))*.521;
+			float ambient = exp(-d2/(.078+air*.284))*.231;
+			occluded = max(occluded,(footprint+ambient)*exp(-air*6.)*step(.832,toes[i].y));
+		}
+		float pool = .0;
+		for (int i=0; i<5; i++) {
+			float air = max(.0,hips[i].y-2.);
+			vec2 local = (stage_p.xz-hips[i].xz+vec2(.055,.107))*vec2(.871,1.28);
+			float falloff = exp(-dot(local,local)/(.186+air*.257));
+			pool = max(pool,falloff*(.212-.064*air));
+		}
+		float drape = smoothstep(4.5,5.25,abs(stage_p.x))*exp(-7.3*abs(stage_p.z+.642));
+		color *= (1.-occluded)*(1.-pool)*(1.-.56*drape);
+		color *= .737+.263*smoothstep(-7.4,-5.8,stage_p.z);
+		rough += .099;
 		bump *= .51;
 	} else if (panel>.5) {
 		// Vertical veneer, turned filet and intaglio over the orchestra pit.
@@ -101,4 +132,15 @@ void fragment() {
 	ROUGHNESS = clamp(rough,.32,.75);
 	AO = .78+.22*varnish.g;
 	SPECULAR = .32;
+	if (veneered) {
+		// Adjacent instruments are cut from different billets and varnished
+		// more heavily than counters and rails.
+		float cut = fract(seed*31.73);
+		vec3 hue = mix(vec3(.773,.562,.619),vec3(1.092,1.018,.914),cut);
+		ALBEDO = color*hue;
+		EMISSION = ALBEDO*vec3(.119,.09,.081);
+		ROUGHNESS = clamp(rough+.142*cut-.093,.214,.56);
+		NORMAL_MAP = vec3(.5+.18*slope,1.);
+		NORMAL = n;
+	}
 }
