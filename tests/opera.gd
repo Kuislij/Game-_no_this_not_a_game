@@ -1,10 +1,78 @@
 extends SceneTree
 ## Render actual route landmarks and ensure each jump lands on the surface it advertises.
-const Outside := preload("res://memory/opera/outside.gd")
 const Hall := preload("res://memory/opera/hall.gd")
 var camera := Camera3D.new()
 var screenshots := DisplayServer.get_name() != "headless"
 var failed := false
+
+class Outside:
+	extends "res://memory/opera/outside.gd"
+	var faces := PackedVector3Array()
+	var headless := DisplayServer.get_name()=="headless"
+
+	func _collect(mesh: Mesh, world: Transform3D) -> void:
+		var corridor := AABB(window-Vector3(.32,4,.4),Vector3(.64,4.6,spawn.z-window.z+.8))
+		if corridor.intersects(world*mesh.get_aabb()):
+			faces.append_array(world*mesh.get_faces())
+
+	func flush(target: Node3D = self) -> void:
+		# The dummy renderer returns identity for every MultiMesh transform.
+		# In that case use the same instances immediately before upload.
+		if headless:
+			for group in _batches.values():
+				for t: Transform3D in group[2]:
+					_collect(group[0],target.global_transform*t)
+		super.flush(target)
+
+	func route_mesh() -> TriangleMesh:
+		if not headless:
+			for node: MultiMeshInstance3D in find_children("*","MultiMeshInstance3D",true,false):
+				var batch := node.multimesh
+				for i in batch.instance_count:
+					_collect(batch.mesh,node.global_transform*batch.get_instance_transform(i))
+		for node: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
+			# Window light is an additive projection 4 mm above the square.
+			if node.is_visible_in_tree() and node.material_override!=_glint:
+				_collect(node.mesh,node.global_transform)
+		var triangles := TriangleMesh.new()
+		if not triangles.create_from_faces(faces):
+			return null
+		return triangles
+
+func _supports(out: Outside) -> void:
+	var geometry := out.route_mesh()
+	if not geometry:
+		printerr("No theatre geometry on the route")
+		failed = true
+		return
+	var probes: Array[Vector3]=[]
+	# Check the centre and the footprint of all four paws at each landing.
+	for point: Vector3 in [out.spawn] + out.steps + [out.window]:
+		probes.append(point)
+		for x in [-.125,.125]:
+			for z in [-.224,.224]:
+				probes.append(point+Vector3(x,0,z))
+	for i in range(1,54):
+		var centre := out.steps[-1].lerp(out.window,float(i)/54.)
+		for x in [-.15,0.,.15]:
+			probes.append(centre+Vector3.RIGHT*x)
+	var space := out.get_world_3d().direct_space_state
+	var worst := 0.
+	for point in probes:
+		var a := point+Vector3.UP*.52
+		var b := point-Vector3.UP*.08
+		var solid := space.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1))
+		var mesh := geometry.intersect_segment(a,b)
+		if not solid or not mesh or not is_equal_approx(solid.position.y,point.y):
+			printerr("Missing support at ",point," collision ",solid," visible ",mesh)
+			failed = true
+			continue
+		var error := absf(mesh.position.y-solid.position.y)
+		worst=maxf(worst,error)
+		if error>.001:
+			printerr("Visible surface offset at ",point," by ",error," m")
+			failed = true
+	print("Opera supports ",probes.size()," probes, maximum collision/mesh offset ",worst*1000.," mm")
 
 func _initialize() -> void:
 	call_deferred("_exercise")
@@ -39,12 +107,7 @@ func _exercise() -> void:
 		print("Opera street ready in ",Time.get_ticks_msec()-start," ms")
 		await physics_frame
 		await physics_frame
-		for point: Vector3 in [out.spawn] + out.steps + [out.window]:
-			var hit := out.get_world_3d().direct_space_state.intersect_ray(
-				PhysicsRayQueryParameters3D.create(point+Vector3.UP*0.52,point-Vector3.UP*0.08,1))
-			if not hit or not is_equal_approx(hit.position.y,point.y):
-				printerr("Incorrect support at ",point,": ",hit)
-				failed = true
+		_supports(out)
 		await _view("wide",out.wide_from,out.wide_at,55)
 		# Compare the silhouette and recess depth without the transition fog.
 		sky.env.fog_depth_begin = 57
