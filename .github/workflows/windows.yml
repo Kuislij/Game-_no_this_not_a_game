@@ -35,8 +35,9 @@ jobs:
           install -D -m 755 Godot_v4.7.2-stable_linux.x86_64 "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           dest="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable"
-          mkdir -p "$dest"
-          unzip -jq templates.tpz 'templates/windows_*_x86_64.exe' 'templates/*.x86_64.dll' -d "$dest"
+          mkdir -p "$(dirname "$dest")"
+          unzip -q templates.tpz -d "$RUNNER_TEMP/godot-export"
+          mv "$RUNNER_TEMP/godot-export/templates" "$dest"
           test -s "$dest/windows_release_x86_64.exe"
 
       - name: Import and test the route
