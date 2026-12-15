@@ -67,11 +67,13 @@ func tick(dt: float) -> void:
 	for i in _bows.size():
 		var t := _bow_poses[i]
 		var beat := sin(age*8.15+t.origin.x*0.15)
-		_bows[i].transform = t * Transform3D(Basis(Vector3.BACK,beat*0.043),Vector3(0.086,0.044,0)*beat)
+		var draw := Vector3(.084,.014,0) if t.origin.y<.56 else Vector3(.086,.044,0)
+		_bows[i].transform = t * Transform3D(Basis(Vector3.BACK,beat*0.043),draw*beat)
 	_dust.position = Vector3(sin(age*0.9)*0.16,age*0.104,cos(age*0.74)*0.14)
 	_snow.position = Vector3(sin(age*1.2)*0.14,-age*0.47,0)
-	_baton.rotation.x = 0.52*cos(age*6.4)
-	_baton.rotation.z = 0.25+0.45*sin(age*3.2)
+	_baton.position = Vector3(-0.283-0.045*sin(age*3.2),1.347+0.062*cos(age*6.4),2.217)
+	_baton.rotation.x = 0.39+0.32*cos(age*6.4)
+	_baton.rotation.z = 0.41+0.49*sin(age*3.2)
 
 func _house_lights() -> void:
 	var house := WorldEnvironment.new()
@@ -206,6 +208,8 @@ func _cyclorama() -> void:
 func _pit() -> void:
 	# Round orchestra pit, wood panelling, music stands, violin bows and conductor.
 	var p := Vector3(0,0,0.15)
+	for x in [-3.23,0.0,3.23]:
+		bulb_at(Vector3(x,1.94,3.57),Color("ffcf98"),.53,4.07)
 	ellipse(p+Vector3.UP*0.42,7.34,3.88,0.26,1.05,HONEY,PLAIN,-PI*0.5,PI*0.5,46)
 	ellipse(p+Vector3.UP*0.986,7.34,3.88,0.31,0.092,BRASS,METAL,-PI*0.5,PI*0.5,46)
 	ellipse(p+Vector3.UP*0.147,7.34,3.88,0.28,0.14,WOOD,PLAIN,-PI*0.5,PI*0.5,46)
@@ -221,8 +225,13 @@ func _pit() -> void:
 			var z := 0.74+0.88*j-absf(x)*0.067
 			_root = Transform3D(Basis(Vector3.UP,-atan2(x,5.1)),Vector3(x,-0.26,z))
 			var strings := absi(i)<6
-			place("Violinist" if strings else "Cellist",Vector3.ZERO,Vector3.ONE,Color.WHITE,PIT_BODY,Basis.IDENTITY)
-			place("Head"+str(rng.randi_range(0,7)),Vector3(0,1.076,0.029),Vector3.ONE,Color.WHITE,PIT_HEAD,Basis(Vector3.RIGHT,0.193))
+			var profile := rng.randi_range(0,7)
+			var coat := "Violinist" if strings else "Cellist"
+			if profile in [0,2,4,5,7]:
+				coat += "2"
+			place(coat,Vector3.ZERO,Vector3.ONE,Color.WHITE,PIT_BODY,Basis.IDENTITY)
+			var poise := Basis(Vector3.UP,rng.randf_range(-.23,.14))*Basis(Vector3.RIGHT,rng.randf_range(.047,.23))*Basis(Vector3.BACK,-.13 if strings else .094)
+			place("Head"+str(profile),Vector3(0,1.076,0.029),Vector3.ONE,Color.WHITE,PIT_HEAD,poise)
 			box(Vector3(0,0.424,0.015),Vector3(0.412,0.084,0.406),BLACK,PLAIN)
 			box(Vector3(0,0.241,0.015),Vector3(0.08,0.42,0.11),DARK,METAL)
 			var desk := Vector3(0,0.833,0.481)
@@ -234,25 +243,28 @@ func _pit() -> void:
 						Vector3(0.142,0.011,0.002),Color("534c48"),PLAIN,Basis(Vector3.RIGHT,0.817))
 			column(Vector3(0,0.52,0.411),0.016,0.88,BRASS,METAL)
 			if strings:
-				place("Violin",Vector3(0.011,0.987,0.064),Vector3.ONE,Color.WHITE,PLAIN,
+				place("Violin",Vector3(0.011,0.959,0.092),Vector3.ONE,Color.WHITE,PLAIN,
 					Basis(Vector3.UP,0.56)*Basis(Vector3.RIGHT,PI*0.56)*Basis(Vector3.UP,PI))
-				var pose := _root * Transform3D(Basis.IDENTITY, Vector3(0.117,1.029,0.29))
+				var pose := _root * Transform3D(Basis.IDENTITY, Vector3(0.111,1.001,0.301))
 				_bow_poses.push_back(pose)
 			else:
 				place("Violin",Vector3(0.046,0.088,0.384),Vector3.ONE*2.09,Color.WHITE,PLAIN,
 					Basis(Vector3.RIGHT,-0.23)*Basis(Vector3.BACK,-0.09))
-				line(Vector3(-0.167,0.618,0.39),Vector3(0.342,0.703,0.397),0.006,IVORY)
+				_bow_poses.push_back(_root * Transform3D(Basis(Vector3.BACK,-.264),Vector3(.099,.661,.405)))
 			_root = Transform3D.IDENTITY
 	place("Conductor",Vector3(0,0.334,1.94),Vector3.ONE,Color.WHITE,PIT_BODY,Basis.IDENTITY)
 	place("Head3",Vector3(0,1.414,1.94),Vector3.ONE,Color.WHITE,PIT_HEAD,Basis.IDENTITY)
+	box(Vector3(0,0.113,1.94),Vector3(.658,.41,.631),WOOD,PLAIN)
+	box(Vector3(0,0.319,1.94),Vector3(.732,.036,.71),BLACK,PLAIN)
 	flush()
 	for transform_bow in _bow_poses:
 		var bow := group_node("Bow",transform_bow.origin)
 		_bows.push_back(bow)
-		line(Vector3(-0.29,-0.09,0),Vector3(0.25,0.158,0),0.006,BRASS)
-		line(Vector3(-0.28,-0.112,0),Vector3(0.251,0.151,0),0.003,IVORY)
+		line(Vector3(-0.328,-0.118,0),Vector3(0.25,0.158,0),0.005,BRASS)
+		line(Vector3(-0.297,-0.122,0),Vector3(0.251,0.151,0),0.003,IVORY)
+		line(Vector3(-0.337,-0.122,0),Vector3(-.263,-.087,0),.009,WOOD)
 		flush(bow)
-	_baton = _model(self,"Baton",Vector3(-0.169,1.212,1.94))
+	_baton = _model(self,"Baton",Vector3(-0.283,1.347,2.217))
 
 func _auditorium() -> void:
 	box(Vector3(0,-0.26,10),Vector3(35,0.47,30),DEPTH,PLAIN)
@@ -486,21 +498,36 @@ func _model(parent: Node3D, form: String, p: Vector3, tint := Color.WHITE) -> Me
 	parent.add_child(piece)
 	return piece
 
+func _joint(piece: MeshInstance3D, pivot: Vector3, is_face := false, tint := Color.WHITE) -> ShaderMaterial:
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://memory/opera/deform.gdshader")
+	skin.set_shader_parameter("pivot",pivot)
+	skin.set_shader_parameter("rotation",Basis.IDENTITY)
+	skin.set_shader_parameter("face",is_face)
+	skin.set_shader_parameter("fabric",tint)
+	piece.material_override = skin
+	return skin
+
 func _company() -> void:
 	for i in 5:
 		var actor := group_node("Soloist" if i==0 else "Corps",Vector3.ZERO)
 		var tint := [Color("fff0d6"),Color("c4d5ff"),Color("e2d4ff"),Color("acbee9"),Color("b1c9e6")][i] as Color
 		var torso := _model(actor,"Bodice",Vector3.ZERO,tint)
-		var head := _model(torso,"Ballerina",Vector3(0,0.629,0.021))
+		var head := _model(torso,["Ballerina","Ballerina2","Ballerina4","Ballerina4","Ballerina2"][i],Vector3(0,0.629,0.021))
+		var neck := _joint(head,Vector3(0,-.106,-.036),true)
 		var tutu := _model(actor,"Tulle",Vector3(0,0.045,0),tint)
 		var limbs: Array[Node3D] = []
+		var joints: Array[ShaderMaterial] = []
 		for side in [-1,1]:
 			var upper := _model(torso,"Sleeve",Vector3(0.152*side,0.405,0.001),tint)
-			var fore := _model(upper,"Wrist",Vector3.DOWN*0.281)
+			var fore := Node3D.new()
+			upper.add_child(fore)
 			var thigh := _model(actor,"Thigh",Vector3(0.069*side,0,0))
 			var knee := _model(thigh,"Pointe",Vector3.DOWN*0.405)
+			joints.append(_joint(upper,Vector3.DOWN*.281,false,tint))
+			joints.append(_joint(thigh,Vector3.DOWN*.405))
 			limbs.append_array([upper,fore,thigh,knee])
-		_cast.append({"actor":actor,"torso":torso,"head":head,"tutu":tutu,"limbs":limbs})
+		_cast.append({"actor":actor,"torso":torso,"neck":neck,"tutu":tutu,"limbs":limbs,"joints":joints})
 
 func _dance(actor: Dictionary, i: int) -> void:
 	var lead := i==0
@@ -518,7 +545,8 @@ func _dance(actor: Dictionary, i: int) -> void:
 	actor.actor.position = Vector3(x,1.945-0.893*(1-cos(bend))+lift*0.724,z)
 	actor.actor.rotation.y = (TAU*turn+rise*0.55) if lead else -side*(0.62+0.35*sweep)
 	actor.torso.rotation = Vector3(0.17*bend,0.08*sweep,-0.082*side*sweep-0.19*lift)
-	actor.head.rotation = Vector3(-0.15-0.18*rise,side*0.26+0.121*sweep,-side*0.08)
+	var nod := Vector3(-0.099-0.124*rise,side*0.21+0.127*sweep,-side*0.08)
+	actor.neck.set_shader_parameter("rotation",Basis.from_euler(nod))
 	actor.tutu.rotation.z = sin(beat-0.34)*0.104
 	actor.tutu.rotation.x = -bend*0.48
 	actor.tutu.scale = Vector3(1+lift*0.19,1-0.48*lift,1.0+lift*0.15)
@@ -531,6 +559,8 @@ func _dance(actor: Dictionary, i: int) -> void:
 		var lift_leg := (0.47+0.33*sweep)*(1-rise)+rise*1.41 if free_leg else 0.029
 		actor.limbs[4*n+2].rotation = Vector3(-bend,0,sign_x*lerpf(lift_leg,1.443,lift))
 		actor.limbs[4*n+3].rotation.x = 2*bend+(0.76*(1-rise) if free_leg else 0.008)
+		actor.joints[2*n].set_shader_parameter("rotation",actor.limbs[4*n+1].basis)
+		actor.joints[2*n+1].set_shader_parameter("rotation",actor.limbs[4*n+3].basis)
 
 func _sconces() -> void:
 	# Continue the auditorium frieze along the side walls of the portal.
