@@ -20,5 +20,5 @@ void fragment() {
 	vec2 r=(world.xy+ray.xy*7.)*.2;
 	float tree=pow(abs(cos(r.x*5.+sin(r.y*5.))),21.);
 	vec3 reflection=vec3(.199,.27,.39)*(.65+.37*clamp(ray.y*3.+1.,0.,1.))*(1.-tree*.29);
-	ALBEDO=mix(lit,reflection,clamp(.17+.55*(1.-lamps)+.58*(1.-ray.z),.14,.91));
+	ALBEDO=lamps>0. ? mix(lit,reflection,clamp(.17+.55*(1.-lamps)+.58*(1.-ray.z),.14,.91)) : reflection;
 }

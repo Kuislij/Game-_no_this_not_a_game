@@ -4,6 +4,7 @@ uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_an
 uniform sampler2D detail : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color;
 uniform bool copper=false;
+uniform bool facade_lamps=true;
 varying vec3 p;
 varying vec3 normal_world;
 void vertex() {
@@ -45,7 +46,7 @@ void fragment() {
 	float lamp=pool(vec3(sign(p.x)*18.,5.42,1.35),n,6.43)*1.47;
 	float rail=pool(vec3(post,6.55,1.08),n,6.62)*.69;
 	float door=pool(vec3(clamp(x,-4.8,4.8),3.88,.97),n,3.8)*1.04;
-	EMISSION=ALBEDO*(vec3(1.,.594,.251)*(bounce+lamp)+vec3(1.,.847,.68)*rail+vec3(1.,.928,.81)*door);
+	EMISSION=facade_lamps ? ALBEDO*(vec3(1.,.594,.251)*(bounce+lamp)+vec3(1.,.847,.68)*rail+vec3(1.,.928,.81)*door) : vec3(0.);
 	ROUGHNESS=.86;
 	SPECULAR=.26;
 	if(copper){

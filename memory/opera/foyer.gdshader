@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, specular_disabled, shadows_disabled;
+uniform bool room_lamps = true;
 
 varying vec3 centre;
 varying vec3 local;
@@ -18,6 +19,7 @@ void fragment() {
 	bool front = abs(centre.x)<12.;
 	float open = front ? 0.62+random*0.34 : smoothstep(0.167,0.90,random)*0.63;
 	if (centre.z>0.) open=0.88;
+	if (!room_lamps) open=0.;
 	float rib = sin(uv.x*66.+1.72*sin(uv.x*12.+random)*sin(uv.y*3.1));
 	float glow = 0.71+0.33*sin(uv.y*2.83)+0.072*rib+0.14*cos(uv.x*9.);
 	float height = smoothstep(0.35,0.73,uv.y);
