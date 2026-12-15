@@ -220,7 +220,9 @@ func _auditorium() -> void:
 			box(Vector3.ZERO,Vector3(1.47,2.65,0.15),WOOD,WALNUT)
 			frame(Vector3.ZERO,1.51,2.76,0.13,0.31,IVORY)
 			_root = Transform3D.IDENTITY
-	# Main floor and rising stalls.
+	# Keep contiguous rows in separate visibility bounds. Otherwise a single
+	# spectator at the bottom of the view submits all sixteen rows and seats.
+	flush()
 	for j in 16:
 		var y := 0.06+j*0.081
 		var z := 4.65+j*0.79
@@ -229,8 +231,8 @@ func _auditorium() -> void:
 			if abs(i)==10 or (j<3 and abs(i)>15):
 				continue
 			var x := 0.61*(i+0.32*(j%2))
-			_person(Vector3(x,y,z),x*0.034)
-	flush()
+			_person(Vector3(x,y,z),x*0.034,j>>2)
+		if j%4==3: flush()
 	# Elliptical dress circle. The first row follows the new rounded barrier.
 	for i in range(-21,22):
 		var angle := i*.089
@@ -245,7 +247,8 @@ func _auditorium() -> void:
 				var direction := .0
 				if absi(i)>12:
 					direction = -.292*signf(float(i))
-				_person(Vector3(dx,4.731+n*.414,n*.796),direction)
+				_person(Vector3(dx,4.731+n*.414,n*.796),direction,4+((i+21)>>3))
+		if (i+21)%8==7: flush()
 	_root = Transform3D.IDENTITY
 	flush()
 
@@ -265,10 +268,10 @@ func _patron(facing: Basis) -> void:
 	var gaze := b*Basis(Vector3.UP,rng.randf_range(-0.27,0.27))*Basis(Vector3.RIGHT,-0.035)
 	place("Head"+str(hair),from+b*(Vector3(0,1.072,0.018)*size),Vector3.ONE*rng.randf_range(0.948,1.03),Color.WHITE,HEAD,gaze)
 
-func _person(p: Vector3, yaw: float) -> void:
+func _person(p: Vector3, yaw: float, block: int) -> void:
 	var origin := _root
 	_root = origin*Transform3D(Basis(Vector3.UP,yaw),p)
-	_salon.place("Armchair",_root)
+	_salon.place("Armchair",_root,block)
 	if rng.randf()>.083:
 		_patron(Basis(Vector3.UP,PI+rng.randf_range(-0.093,0.093)))
 	_root = origin

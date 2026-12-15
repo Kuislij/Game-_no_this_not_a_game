@@ -29,9 +29,18 @@ func load_house(animated: Array[ShaderMaterial]) -> void:
 			_groups[key].poses.append(node.transform)
 	model.free()
 
-func place(form: String, pose: Transform3D) -> void:
+func place(form: String, pose: Transform3D, block := -1) -> void:
 	for key in _kits[form]:
-		_groups[key].poses.append(pose)
+		if block < 0:
+			_groups[key].poses.append(pose)
+		else:
+			# Seat components use the same spatial partition as their owners.
+			var id := "%s@%s"%[key,block]
+			if not _groups.has(id):
+				_groups[id] = _groups[key].duplicate()
+				_groups[id].poses = []
+				_groups[id].label += "_%s"%block
+			_groups[id].poses.append(pose)
 
 func bow(parent: Node3D) -> void:
 	for key in _kits.Bow:
