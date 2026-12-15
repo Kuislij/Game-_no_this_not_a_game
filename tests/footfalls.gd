@@ -11,6 +11,12 @@ var shots:=true
 var errors:=0
 var slip:=.0
 var contact:={}
+var clip_contact:={}
+var clip_count:=0
+var clip_slip:=.0
+var clip_drift:=.0
+var surface
+var toes:={}
 var roll:=0.
 var bone_failures:=0
 var peak:=.0
@@ -37,30 +43,47 @@ func measure(tag:String,k:int):
 	var rig:Skeleton3D=cat.rig
 	if trace:
 		var sample:=PackedFloat32Array()
-		for idx in rig.get_bone_count()+2:
+		var native:Skeleton3D=surface.skeleton
+		for idx in native.get_bone_count()+2:
 			var t:Transform3D=cat.global_transform
-			if idx==rig.get_bone_count():t=cat.pendant.plate
-			elif idx<rig.get_bone_count():t=rig.get_bone_global_pose(idx)*cat.rest[idx].inverse()
+			if idx==native.get_bone_count():t=cat.pendant.plate
+			elif idx<native.get_bone_count():t=surface.coat.transform*native.get_bone_global_pose(idx)*surface.coat.skin.get_bind_pose(idx)
 			for v in [t.basis.x,t.basis.y,t.basis.z,t.origin]:
 				sample.append_array(PackedFloat32Array([v.x,v.y,v.z]))
 		trace.store_buffer(sample.to_byte_array())
 	for paw in cat.legs:
 		var pose:Transform3D=rig.get_bone_global_pose(paw.pad)
 		var orientation:Basis=pose.basis*cat.rest[paw.pad].basis.transposed()
-		var toe:Vector3=cat.to_global(pose.origin+orientation*Vector3(0.,-.014,-.011))
-		if paw.fixed:
+		var anchor:Vector3=cat.to_global(pose.origin+orientation*Vector3(0.,-.014,-.011))
+		var toe:Vector3=surface.coat.to_global(surface.centroid(toes[paw.pad]))
+		# The IK anchor is not the final foot position during a GLB cycle.
+		if paw.fixed and cat.preview.weight==0.:
 			if paw.pad in contact:
 				count+=1
-				var distance:float=toe.distance_to(contact[paw.pad])
+				var distance:float=anchor.distance_to(contact[paw.pad])
 				slip=maxf(slip,distance)
 				if distance>.002:errors+=1
-			else:contact[paw.pad]=toe
+			else:contact[paw.pad]=anchor
 		else:contact.erase(paw.pad)
+		# Measure the visible toe during the loaded part of TROT on a straight.
+		# Flight and toe-off are intentional motion in the source clip.
+		if tag=="trot" and cat.preview.player.current_animation=="TROT" and k>16 and k<76:
+			var player_anim:AnimationPlayer=cat.preview.player
+			var phase:=fposmod(player_anim.current_animation_position/player_anim.current_animation_length+(.5 if paw.side<0. else .0),1.)
+			var loaded:=phase>.05 and phase<.27 if paw.front else phase>.58 and phase<.75
+			if loaded:
+				if paw.pad in clip_contact:
+					clip_count+=1
+					var drift:Vector3=toe-clip_contact[paw.pad]
+					clip_slip=maxf(clip_slip,Vector2(drift.x,drift.z).length())
+					clip_drift=maxf(clip_drift,drift.length())
+				else:clip_contact[paw.pad]=toe
+			else:clip_contact.erase(paw.pad)
 		if paw.pad in history:peak=maxf(peak,toe.distance_to(history[paw.pad])/DT)
 		history[paw.pad]=toe
 		if not toe.is_finite():bone_failures+=1
-		if player.jump<.0:minimum=minf(minimum,pose.origin.y)
-		log_file.store_csv_line(PackedStringArray([tag,str(k),str(player.jump),str(player.speed),paw.joints[3],str(int(paw.fixed)),
+		if player.jump<.0:minimum=minf(minimum,toe.y-player.global_position.y)
+		log_file.store_csv_line(PackedStringArray([tag,str(k),str(player.jump),str(player.speed),paw.joints[3],str(int(paw.fixed and cat.preview.weight==0.)),
 			str(toe.x),str(toe.y),str(toe.z),str(paw.overload),str(paw.elbow.y),str(paw.ankle.y),str(cat.heading)]))
 
 func reset(at:Vector3):
@@ -80,12 +103,6 @@ func play():
 	DirAccess.make_dir_recursive_absolute(out)
 	if "--skin" in options:
 		trace=FileAccess.open(out.path_join("skin.bin"),FileAccess.WRITE)
-		var keys:=FileAccess.open(out.path_join("keys.txt"),FileAccess.WRITE)
-		var actor=preload("res://memory/cat/tabby/hero.tscn").instantiate()
-		root.add_child(actor)
-		for i in actor.rig.get_bone_count():keys.store_line(actor.rig.get_bone_name(i))
-		actor.free()
-		keys.close()
 	log_file=FileAccess.open(out.path_join("motion.csv"),FileAccess.WRITE)
 	log_file.store_line("tag,k,jump,speed,bone,fixed,tx,ty,tz,overload,knee,hock,yaw")
 	if shots:
@@ -103,6 +120,13 @@ func play():
 	episode._enter("wide")
 	episode._enter("climb")
 	player=episode.player
+	surface=preload("res://tests/cat_surface.gd").new(player.hero)
+	if trace:
+		var keys:=FileAccess.open(out.path_join("keys.txt"),FileAccess.WRITE)
+		for i in surface.skeleton.get_bone_count():keys.store_line(surface.skeleton.get_bone_name(i))
+		keys.close()
+	for paw in player.hero.legs:
+		toes[paw.pad]=surface.pad(paw)
 	camera=episode.cine
 	episode.hud.hide()
 	episode.optics.hide()
@@ -143,6 +167,8 @@ func play():
 			print("Second support ",player.position)
 	log_file.close()
 	if trace:trace.close()
+	print("TROT contacts ",clip_count,", worst horizontal toe centroid drift mm ",clip_slip*1000.,", 3D mm ",clip_drift*1000.)
+	if clip_count<20 or clip_drift>.004:errors+=1
 	print("Contacts ",count,", drift mm ",slip*1000.,", max m/s ",peak,", minimum floor pad ",minimum,", errors ",errors+bone_failures)
 	episode.queue_free()
 	await process_frame

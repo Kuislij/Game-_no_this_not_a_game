@@ -72,6 +72,12 @@ func _damped(dt:float,origin:Vector3,axes:Basis)->Vector3:
 func update(cat,dt:float):
 	var base:Basis=cat.correction*cat.torso.basis
 	var center:Vector3=cat.correction*(cat.torso*cat.home.Finder)
+	# The GLB lowers the chin towards the chest during the walk and trot.
+	# Let the case hang below the jaw, including while blending back to idle.
+	if cat.preview:
+		var head:Transform3D=cat.pose_now[cat.index.Head]
+		var up:Vector3=(head.basis*cat.rest[cat.index.Head].basis.transposed()).y
+		center-=up*maxf(0.,.078-up.dot(head.origin-center))
 	var motion:=_damped(dt,cat.global_transform*center,cat.global_basis*base)
 	center+=base*motion
 	twist=Vector3(-motion.z*13.,-motion.x*7.4,motion.x*13.)
@@ -100,3 +106,5 @@ func update(cat,dt:float):
 	plate=Transform3D(frame,center)
 	body.transform=Transform3D(frame.scaled(Vector3.ONE*SIZE),center)
 	cat.bone("Finder",cat.correction.transposed()*center,cat.correction.transposed()*frame*Basis(Vector3.RIGHT,-REST))
+	if cat.preview:
+		cat.preview.attach_case(cat)

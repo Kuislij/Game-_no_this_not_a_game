@@ -1,9 +1,11 @@
 extends Node3D
 ## Ember, the park photographer. Model space is metres, +Y up, -Z forward.
-## One immutable Blender rest pose, no animation tracks writing over the IK.
+## Ember's procedural controls handle gestures, landings and jumps between GLB cycles.
 const Paw=preload("res://memory/cat/tabby/paw.gd")
+const AnimationPreview=preload("res://memory/cat/tabby/animation_preview.gd")
 @onready var coat_root:Node3D=$Ember
 @onready var rig:Skeleton3D=$Ember/EmberRig/Skeleton3D
+var preview:AnimationPreview
 var pendant=preload("res://memory/cat/tabby/suspension.gd").new()
 var coat:ShaderMaterial
 var index:Dictionary={}
@@ -97,7 +99,24 @@ func _ready():
 			var paw:=Paw.new()
 			paw.setup(self,s,front)
 			legs.append(paw)
+	load_animation_preview()
 	pose(0.,0.,-1.,"")
+
+func load_animation_preview():
+	var path := ""
+	var clip := ""
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--cat-animation="):
+			path = argument.trim_prefix("--cat-animation=")
+		elif argument.begins_with("--cat-clip="):
+			clip = argument.trim_prefix("--cat-clip=")
+	var imported := AnimationPreview.new()
+	var error := imported.load_file(self,path,clip)
+	if not error.is_empty():
+		push_error(error)
+		get_tree().quit(1)
+		return
+	preview = imported
 
 func bone(key:String,where:Vector3,rotation_delta:Basis):
 	var i:int=index[key]
@@ -370,6 +389,22 @@ func pose(dt:float,target:float,jump:float,action:String):
 	locomotion(dt,target,jump,action)
 	core(jump)
 	expression(dt,jump)
+	if preview:
+		var was_playing := preview.weight == 1.0
+		preview.advance(dt,speed,jump < 0.0 and action.is_empty() and after_landing > 0.115)
+		if preview.weight == 1.0:
+			# Keep the entire cycle on one support plane despite character
+			# collision margin changes. Never adjust individual animated feet.
+			surface_level = legs[0].support(global_position).y - global_position.y
+			body_shadow.position = Vector3(0.,surface_level+.0016,0.)
+			preview.apply_pose(self)
+			pendant.update(self,dt)
+			flush()
+			return
+		if was_playing and dt > 0.0:
+			# IK anchors are in world space and are stale after a GLB cycle.
+			for paw in legs:
+				paw.reset(self)
 	# Resolve arriving feet before a supporting foot asks to lift.
 	var targets:Array[Vector3]=[]
 	var grounded:=[]
@@ -393,5 +428,7 @@ func pose(dt:float,target:float,jump:float,action:String):
 		var chest:Transform3D=torso if paw.front else haunch
 		paw.solve(self,chest*paw.rest[0],pad,chest.basis,airborne)
 	tail(dt,jump)
+	if preview:
+		preview.apply_pose(self)
 	pendant.update(self,dt)
 	flush()

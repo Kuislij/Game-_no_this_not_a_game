@@ -333,6 +333,9 @@ func solve(cat,shoulder:Vector3,aim:Vector3,axis:Basis,air:float):
 	var bearing:=Basis(Vector3.UP,toe_angle)*Basis(Vector3.RIGHT,pitch)
 	cat.bone(joints[3],aim,bearing)
 	cat.bone(joints[4],aim+bearing*(rest[4]-rest[3]),bearing)
+	shadow(cat,aim,air)
+
+func shadow(cat,aim:Vector3,air:float):
 	patch.visible=air<.16 and absf(lift)<.071
 	patch.position=cat.correction*Vector3(aim.x,cat.surface_level+.0014,aim.z)
 	patch.scale=Vector3.ONE*(1.+.22*smoothstep(.002,.043,lift))
