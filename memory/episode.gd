@@ -310,6 +310,15 @@ func _physics_process(dt):
 		dir = Vector2(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),
 			int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W)))
 	player.walk(dt,dir,not test_inputs and Input.is_key_pressed(KEY_SHIFT),phase=="climb" and step>0)
+	# Поднимаем камеру до вершины прыжка, чтобы уши не сливались с карнизом.
+	# orbit() каждый тик восстанавливает угол мыши. К финальной посадке
+	# выходим на штатные −0,24 радиана, не сдвигая точку прыжка.
+	if phase=="climb":
+		var remaining:int=place.steps.size()-step
+		if remaining==2:
+			player.arm.rotation.x-=.26*smoothstep(.0,.71,player.jump)
+		elif remaining==1:
+			player.arm.rotation.x-=lerpf(.26,.12,smoothstep(.0,.97,player.jump))
 	_objective()
 
 func _process(dt):
