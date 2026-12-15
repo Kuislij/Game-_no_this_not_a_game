@@ -17,7 +17,7 @@ void fragment() {
 	float random = fract(sin(dot(seed,vec3(3.21,17.42,16.52)))*4021.63);
 	vec2 uv = vec2(local.x+.50,local.y+.50);
 	bool front = abs(centre.x)<12.;
-	float open = front ? 0.62+random*0.34 : smoothstep(0.167,0.90,random)*0.63;
+	float open = front ? 0.62+random*0.34 : smoothstep(0.167,0.90,random)*0.81;
 	if (centre.z>0.) open=0.88;
 	if (!room_lamps) open=0.;
 	float rib = sin(uv.x*66.+1.72*sin(uv.x*12.+random)*sin(uv.y*3.1));

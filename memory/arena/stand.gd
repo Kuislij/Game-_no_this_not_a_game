@@ -34,26 +34,16 @@ func celebrate() -> void:
 func _light() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
-	var material := ProceduralSkyMaterial.new()
-	material.sky_top_color = Color("050c1f")
-	material.sky_horizon_color = Color("344872")
-	material.sky_curve = .66
-	material.sun_angle_max = 0.
-	material.ground_bottom_color = Color("181c27")
-	material.ground_horizon_color = Color("273e60")
-	var sky := Sky.new()
-	sky.sky_material = material
-	env.sky = sky
-	env.background_mode = Environment.BG_SKY
+	preload("res://memory/winter/december.gd").night(env,true)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b8c5e1")
-	env.ambient_light_energy = 0.51
+	env.ambient_light_color = Color("93abd9")
+	env.ambient_light_energy = 0.33
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -153, 0)
-	sun.light_color = Color("fff3dc")
-	sun.light_energy = .83
+	sun.light_color = Color("e8f1ff")
+	sun.light_energy = .77
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 13.0
 	sun.shadow_opacity = .8
@@ -61,7 +51,7 @@ func _light() -> void:
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-24.,27.,0.)
 	fill.light_color = Color("b9e5ff")
-	fill.light_energy = .41
+	fill.light_energy = .35
 	add_child(fill)
 	var accent := OmniLight3D.new()
 	accent.position = Vector3(-.25,1.66,-.42)

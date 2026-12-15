@@ -297,7 +297,7 @@ func _roof() -> void:
 func _glare(points: PackedVector3Array) -> void:
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.,.04,.12,.32,1.])
-	gradient.colors = PackedColorArray([Color(1.,1.,1.), Color(.98,.98,1.,.79), Color(.58,.68,1.,.41), Color(.33,.41,.69,.205), Color(.20,.24,.46,0.)])
+	gradient.colors = PackedColorArray([Color(1.,1.,1.), Color(.98,.98,1.,.79), Color(.58,.68,1.,.295), Color(.33,.41,.69,.138), Color(.20,.24,.46,0.)])
 	var tex := GradientTexture2D.new()
 	tex.width = 128
 	tex.height = 128
@@ -313,7 +313,7 @@ func _glare(points: PackedVector3Array) -> void:
 	mat.albedo_texture = tex
 	mat.disable_receive_shadows = true
 	var panel := QuadMesh.new()
-	panel.size = Vector2(26.,26.)
+	panel.size = Vector2(23.,23.)
 	panel.material = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

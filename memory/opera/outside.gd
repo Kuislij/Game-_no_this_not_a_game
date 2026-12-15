@@ -1,5 +1,8 @@
 extends "res://memory/opera/workshop.gd"
 ## Approach from the square. The playable strip along the side wing is original scenery.
+const Night=preload("res://memory/winter/december.gd")
+var storm:=ShaderMaterial.new()
+var crystals:=ShaderMaterial.new()
 var spawn := Vector3(22.65,0,15)
 var steps: Array[Vector3] = [
 	Vector3(22.65,0.48,1.3), Vector3(22.65,1.09,-0.1),
@@ -33,6 +36,12 @@ func build() -> void:
 	flush()
 	_avenue()
 	flush()
+	# The poster case lights the turn. The side casement picks out the next shelf.
+	bulb_at(Vector3(21.86,2.18,5.39),Color("ffc37d"),.87,3.8)
+	bulb_at(Vector3(22.73,2.15,1.43),Color("ffcd86"),.58,2.45)
+	bulb_at(Vector3(23.09,4.7,-2.61),Color("ffcb8f"),1.05,4.58)
+	for x in [-4.8,0.,4.8]:
+		bulb_at(Vector3(x,3.15,1.35),Color("ffbf70"),2.17,5.09)
 	for point:OmniLight3D in find_children("*","OmniLight3D",true,false):
 		point.light_cull_mask=1
 
@@ -48,27 +57,78 @@ func _evening() -> void:
 	var day = get_node_or_null("Winter")
 	if day == null:
 		return
-	day.env.background_color = Color("e4eef6")
-	day.env.ambient_light_color = Color("b2cbea")
-	day.env.ambient_light_energy = 0.35
-	day.env.fog_light_color = Color("e4eef6")
-	day.env.fog_depth_curve = 1.53
-	day.sun.rotation_degrees = Vector3(-24,58,0)
-	day.sun.light_energy = 0.241
-	day.sun.light_color = Color("ffddb5")
-	day.sun.shadow_opacity = 0.92
-	day.sun.directional_shadow_max_distance = 57.0
-	day.sun.directional_shadow_split_1 = 0.058
-	day.sun.directional_shadow_split_2 = 0.149
-	day.sun.directional_shadow_split_3 = 0.381
+	Night.night(day.env,false)
+	day.env.ambient_light_color=Color("92b9e8")
+	day.env.ambient_light_energy=.215
+	day.env.fog_light_color=Color("355070")
+	day.env.fog_light_energy=.95
+	day.env.fog_sky_affect=.0
+	day.env.fog_depth_curve=1.28
+	day.sun.rotation_degrees=Vector3(-36,139,0)
+	day.sun.light_energy=.223
+	day.sun.light_color=Color("92c3ff")
+	day.sun.shadow_opacity=.69
+	day.sun.directional_shadow_max_distance=39.
+	day.sun.directional_shadow_split_1=.089
+	day.sun.directional_shadow_split_2=.195
+	day.sun.directional_shadow_split_3=.44
 	for light in day.get_children():
 		if light is DirectionalLight3D and light!=day.sun:
-			light.light_energy = 0.097
-			light.light_color = Color("cae5ff")
+			light.light_energy=.065
+			light.light_color=Color("8da5d9")
+	var veil:=QuadMesh.new()
+	veil.size=Vector2(2,2)
+	storm.shader=preload("res://memory/opera/storm.gdshader")
+	storm.set_shader_parameter("field",Night.clouds())
+	storm.render_priority=-94
+	var air:=surface_node(veil,storm,Vector3.ZERO)
+	air.extra_cull_margin=300.
+	air.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	air.visible=not "--plain" in OS.get_cmdline_user_args() and not "--review-models" in OS.get_cmdline_user_args()
+
+	var spray:=MultiMeshInstance3D.new()
+	var flakes:=MultiMesh.new()
+	flakes.transform_format=MultiMesh.TRANSFORM_3D
+	flakes.use_colors=true
+	flakes.use_custom_data=true
+	flakes.mesh=QuadMesh.new()
+	flakes.instance_count=7264
+	var gen:=RandomNumberGenerator.new()
+	gen.seed=721
+	for i in flakes.instance_count:
+		flakes.set_instance_transform(i,Transform3D.IDENTITY)
+		flakes.set_instance_color(i,Color.WHITE)
+		flakes.set_instance_custom_data(i,Color(gen.randf(),gen.randf(),gen.randf(),gen.randf()))
+	spray.multimesh=flakes
+	crystals.shader=preload("res://memory/opera/skitter.gdshader")
+	spray.material_override=crystals
+	spray.extra_cull_margin=160.
+	spray.visible=air.visible
+	spray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(spray)
+
+func weather(phase:String,age:float,gust:float,day):
+	var reveal:=1.-smoothstep(1.85,7.5,age) if phase=="wide" else 0.
+	storm.set_shader_parameter("wind",day.snow.travel)
+	storm.set_shader_parameter("gust",gust)
+	crystals.set_shader_parameter("gust",gust)
+	crystals.set_shader_parameter("age",day.snow.clock)
+	crystals.set_shader_parameter("wind",day.snow.travel)
+	storm.set_shader_parameter("reveal",reveal)
+	day.env.fog_depth_begin=lerpf(2.4,22.,reveal)
+	day.env.fog_depth_end=lerpf(28.-gust*9.,74.,reveal)
+	day.env.fog_light_color=Color("283d5b").lerp(Color("445d7c"),gust)
 
 func _square() -> void:
 	solid(Vector3(0,-0.25,0), Vector3(180,0.5,180))
-	box(Vector3(0,-0.25,0),Vector3(180,0.5,180),SNOW,ICE)
+	var paving:=ShaderMaterial.new()
+	paving.shader=preload("res://memory/opera/paving.gdshader")
+	paving.set_shader_parameter("crust",preload("res://memory/winter/snow_02_Diffuse.jpg"))
+	paving.set_shader_parameter("grains",preload("res://memory/winter/snow_02_nor_gl.jpg"))
+	var square:=PlaneMesh.new()
+	square.size=Vector2(180.,180.)
+	var road:=surface_node(square,paving,Vector3.ZERO)
+	road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Broad stairs and terraced granite forecourt.
 	for i in 6:
 		var y := (i+1)*0.14
@@ -497,7 +557,7 @@ func _lantern_materials() -> void:
 	_mesh["crown"] = crown
 
 func _lamp(p: Vector3) -> void:
-	bulb_at(p+Vector3.UP*3.45,Color("ffd087"),1.01,5.74)
+	bulb_at(p+Vector3.UP*3.63,Color("ffbf77"),2.44,6.85)
 	var haze := QuadMesh.new()
 	haze.size = Vector2(3.41,3.41)
 	var flare := ShaderMaterial.new()

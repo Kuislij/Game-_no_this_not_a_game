@@ -15,6 +15,7 @@ var emerge := preload("res://memory/winter/reveal.gd").new()
 var action_from:=Vector3.ZERO
 var contact:=Vector3.ZERO
 var place
+var flashes
 var sky
 var player = preload("res://memory/player.tscn").instantiate()
 var cine := Camera3D.new()
@@ -48,8 +49,15 @@ var print_status:=""
 var print_dir:=""
 var controls := Vector2.ZERO
 var test_inputs := false
+var revision:="dev"
+var plain:=false
 
 func _ready():
+	if FileAccess.file_exists("res://memory/revision.txt"):
+		revision=FileAccess.get_file_as_string("res://memory/revision.txt").strip_edges()
+	print("Murshrut ",revision," | ",scene_file_path," | ",OS.get_name()," | ",RenderingServer.get_video_adapter_name())
+	var args:=OS.get_cmdline_user_args()
+	plain="--plain" in args or "--review-models" in args
 	add_child(cine)
 	cine.near = 0.023
 	cine.far = 460
@@ -69,6 +77,11 @@ func _ready():
 	park.add_child(emerge)
 	emerge.build(player.hero,park.pendant)
 	menu()
+	if "--square-walk" in args:
+		var street=load("res://review/square_walk.gd").new()
+		add_child(street)
+		street.play.call_deferred(self)
+		return
 
 func _exit_tree():
 	if not park.is_inside_tree():
@@ -106,6 +119,9 @@ func _mount(scene):
 		sky.name = "Winter"
 		place.add_child(sky)
 		sky.build(place!=park)
+		if plain:
+			sky.snow.hide()
+			sky.flakes.hide()
 	place.build()
 
 func menu():
@@ -211,6 +227,10 @@ func _enter(next: String):
 			sound.ambience = "arena"
 		"row":
 			_mount(Arena.new())
+			flashes=preload('res://memory/bleachers.gd').new()
+			place.add_child(flashes)
+			flashes.build(place.bowl)
+			flashes.visible=not plain
 			player.spawn(place.spawn,-PI/2)
 			player.reach = 1.18
 			player.pitch = -0.29
@@ -292,13 +312,12 @@ func _process(dt):
 	if phase not in ["menu","end"]:
 		total += dt
 	sound.tick(dt)
-	if sky:
-		sky.flakes.position = get_viewport().get_camera_3d().global_position+Vector3(-1,3,-2)
 	if place==park:
 		park.animate(phase,t)
 		if phase=="dawn": sky.sunrise(smoothstep(3.84,12.12,t))
 	elif place is Arena and phase not in ["victory","paper"]:
 		place.tick(dt)
+		flashes.frame(place.clock,place.after_goal,player.shake)
 	elif phase=="show" or (place is Outside and place.has_method("tick")):
 		place.tick(dt)
 	if player.visible and phase not in ROAM+["wake","dawn","bow","eyes"]:
@@ -425,8 +444,6 @@ func _frame(dt):
 			_look(target+Vector3(.89,.01,.51),target,49.,smoothstep(0,1.16,t))
 		"wide":
 			var u := smoothstep(1.85,7.5,t)
-			sky.env.fog_depth_begin = lerpf(24,5,u)
-			sky.env.fog_depth_end = lerpf(70,36,u)
 			var front := Transform3D(Basis.looking_at(place.wide_at-place.wide_from),place.wide_from)
 			cine.global_transform = front.interpolate_with(player.view.global_transform,u)
 			cine.fov = lerpf(55,58,u)
@@ -453,6 +470,15 @@ func _frame(dt):
 			var u := smoothstep(6.3,12.12,t) if phase=="dawn" else 1.0
 			_look(Vector3(1.07,.89,2.51).lerp(Vector3(.885,.351,1.14),smoothstep(1.,4.21,t)).lerp(Vector3(.07,.97,.88),u),Vector3(0,.58,.17).lerp(Vector3(.0,.26,.241),smoothstep(1.,4.21,t)).lerp(Vector3(0,0,.384),u),lerpf(44,40,u))
 
+	if sky:
+		var eye:=get_viewport().get_camera_3d().global_position
+		sky.flakes.position=eye+Vector3(-1,3,-2)
+		var gust:float=0. if plain else sky.snow.move(dt,phase,t,eye)
+		if place==park:
+			sky.env.fog_depth_end=30.-gust*9.6
+			sky.env.fog_depth_begin=2.4-gust*.7
+		elif place is Outside:
+			place.weather(phase,t,gust,sky)
 	optics.update(self)
 
 func _capture():

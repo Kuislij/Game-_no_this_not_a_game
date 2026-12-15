@@ -1,6 +1,7 @@
 extends Node3D
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
+var snow:=preload("res://memory/winter/squall.gd").new()
 var flakes := CPUParticles3D.new()
 
 func build(outside: bool):
@@ -57,7 +58,7 @@ func build(outside: bool):
 	frost.shader=preload("res://memory/winter/powder.gdshader")
 	flake.material=frost
 	flakes.mesh = flake
-	flakes.amount = 2450
+	flakes.amount = 716
 	flakes.lifetime = 8
 	flakes.preprocess = 7
 	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -71,6 +72,7 @@ func build(outside: bool):
 	flakes.scale_amount_max = 1.55
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flakes)
+	add_child(snow)
 
 func sunrise(day:float):
 	sun.rotation_degrees=Vector3(-23.-day*10.,-139.+day*14.,0)
