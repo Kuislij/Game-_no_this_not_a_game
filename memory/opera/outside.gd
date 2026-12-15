@@ -6,8 +6,8 @@ var steps: Array[Vector3] = [
 	Vector3(22.65,1.87,-1.5), Vector3(22.65,2.64,-2.9), Vector3(22.65,3.38,-4.3)
 ]
 var window := Vector3(22.65,3.38,-9.6)
-var wide_from := Vector3(16,6.65,29)
-var wide_at := Vector3(4,9.52,-1)
+var wide_from := Vector3(9.86,3.55,28.5)
+var wide_at := Vector3(2.04,9.67,-1)
 const SNOW := Color("eaf3ff")
 const GRANITE := Color("745554")
 const CREAM := Color("d9caba")
@@ -26,7 +26,6 @@ func build() -> void:
 	flush()
 	_portal()
 	flush()
-	_wings()
 	_side_windows()
 	flush()
 	_walkway()
@@ -34,6 +33,8 @@ func build() -> void:
 	flush()
 	_avenue()
 	flush()
+	for point:OmniLight3D in find_children("*","OmniLight3D",true,false):
+		point.light_cull_mask=1
 
 func _evening() -> void:
 	var stone := ShaderMaterial.new()
@@ -49,11 +50,11 @@ func _evening() -> void:
 		return
 	day.env.background_color = Color("e4eef6")
 	day.env.ambient_light_color = Color("b2cbea")
-	day.env.ambient_light_energy = 0.397
+	day.env.ambient_light_energy = 0.35
 	day.env.fog_light_color = Color("e4eef6")
 	day.env.fog_depth_curve = 1.53
 	day.sun.rotation_degrees = Vector3(-24,58,0)
-	day.sun.light_energy = 0.308
+	day.sun.light_energy = 0.241
 	day.sun.light_color = Color("ffddb5")
 	day.sun.shadow_opacity = 0.92
 	day.sun.directional_shadow_max_distance = 57.0
@@ -86,22 +87,33 @@ func _square() -> void:
 
 func _front() -> void:
 	solid(Vector3(0,9,-30),Vector3(44,18,60))
-	box(Vector3(0,9.3,-19),Vector3(44,18.6,32),CREAM)
-	box(Vector3(0,6.12,-43),Vector3(42.4,12.24,16),CREAM)
-	box(Vector3(0,12.29,-43),Vector3(43.1,0.17,16.3),SNOW,ICE)
-	box(Vector3(0,2.35,-1.5),Vector3(44,4.70,3),ASH)
-	box(Vector3(0,2.35,0.04),Vector3(44.25,4.70,0.08),ASH)
-	box(Vector3(0,4.71,-1.4),Vector3(44.25,0.19,3.7),IVORY)
-	for side in [-1,1]:
-		box(Vector3(side * 17.0,11.6,-1.5),Vector3(10.0,13.8,3),CREAM)
-	box(Vector3(0,17.4,-1.5),Vector3(24,2.4,3),CREAM)
-	for i in 6:
-		var x := (i-2.5)*4.8
-		column(Vector3(x,9.4,-0.53),1.16,9.4,CHALK)
-		box(Vector3(x,13.96,-0.58),Vector3(1.48,0.44,1.48),IVORY)
-	for i in range(-2,3):
-		var x := i * 4.8
-		box(Vector3(x,9.45,-2.9),Vector3(3.55,9.4,0.21),DARK)
+	var front:=preload("res://memory/opera/portico.glb").instantiate()
+	add_child(front)
+	var surfaces:={}
+	for part:MeshInstance3D in front.find_children("*","MeshInstance3D"):
+		var key:=part.name.get_slice("_",1)
+		if key not in surfaces:
+			var mat:StandardMaterial3D=part.mesh.surface_get_material(0)
+			match key:
+				"Opal": surfaces[key]=_surface(LIT)
+				"Ice": surfaces[key]=preload("res://memory/winter/snow.tres")
+				"Amber","Glaze":
+					var window_mat:=ShaderMaterial.new()
+					window_mat.shader=preload("res://memory/opera/loggia.gdshader")
+					window_mat.set_shader_parameter("lamps",1. if key=="Amber" else .18)
+					surfaces[key]=window_mat
+				_:
+					var plaster:=ShaderMaterial.new()
+					plaster.shader=preload("res://memory/opera/portico.gdshader")
+					plaster.set_shader_parameter("plaster",preload("res://memory/opera/white_plaster_02_diff_1k.jpg"))
+					plaster.set_shader_parameter("detail",preload("res://memory/opera/white_plaster_02_nor_gl_1k.jpg"))
+					plaster.set_shader_parameter("tint",mat.albedo_color)
+					plaster.set_shader_parameter("copper",key in ["Bronze","Slate"])
+					surfaces[key]=plaster
+		part.material_override=surfaces[key]
+		part.lod_bias=2.8
+		part.layers=2
+
 
 func _walkway() -> void:
 	# Hand-built bench and progressively higher supports for contextual jumps.
@@ -133,6 +145,7 @@ const POSTERS := preload("res://memory/opera/posters.svg")
 const CLOTH_SHADER := preload("res://memory/opera/lace.gdshader")
 const GLASS_BLUE := Color("3c4655")
 const INK := Color("251a21")
+var banners:Array[ShaderMaterial]=[]
 var _clock := 0.0
 var _touch := 0.0
 var _fabric: Array[ShaderMaterial] = []
@@ -141,6 +154,7 @@ var _rays: OmniLight3D
 
 func tick(dt: float) -> void:
 	_clock += dt
+	for i in banners.size(): banners[i].set_shader_parameter("mark",_clock+i*.8)
 	if get_parent().get("phase")=="curtain":
 		_touch += dt
 	for mat in _fabric:
@@ -169,9 +183,19 @@ func _poster(p: Vector3,w: float,idx: int,turn := 0.0) -> void:
 	paint.emission_enabled = true
 	paint.emission_texture = POSTERS
 	paint.emission_energy_multiplier = 0.17 if w<2.8 else 0.094
-	var quad := surface_node(model,paint,_root.origin,_root.basis)
+	var surface:Material=paint
+	if w>2.9:
+		model.subdivide_width=47
+		model.subdivide_depth=58
+		var satin:=ShaderMaterial.new()
+		satin.shader=preload("res://memory/opera/banner.gdshader")
+		satin.set_shader_parameter("ink",POSTERS)
+		satin.set_shader_parameter("panel",Vector2(paint.uv1_offset.x,paint.uv1_offset.y))
+		banners.append(satin)
+		surface=satin
+	var quad := surface_node(model,surface,_root.origin,_root.basis)
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box(Vector3(0,0,-0.050),Vector3(w+0.022,w*1.75+0.038,0.038),PANEL,PLAIN)
+	if w<2.9: box(Vector3(0,0,-0.050),Vector3(w+0.022,w*1.75+0.038,0.038),PANEL,PLAIN)
 	for s in [-1,1]:
 		column(Vector3(0,s*0.874*w,-0.008),0.033,w+0.075,IRON,PATINA,Basis(Vector3.BACK,PI/2))
 		if w>2.9:
@@ -234,53 +258,22 @@ func _sculpt() -> void:
 	cast.free()
 
 func _portal() -> void:
+	# Projection pools are local to the individual recessed vaults.
 	for i in range(-2,3):
 		var x := i*4.8
-		var base := Vector3(x,14.18,0)
-		# The vaulted loggia goes back three metres, with a second arched window.
-		_barrel_vault(base)
-		arch(base+Vector3(0,0,0.056),1.926,0.105,0.19,CHALK)
-		arch(base+Vector3(0,0,0.025),2.047,0.068,0.11,IVORY)
-		for depth in [0.105,0.878,1.65,2.43]:
-			arch(base+Vector3(0,0,-depth),1.871,0.088,0.091,IVORY)
-		arch(base+Vector3(0,0,-2.61),1.424,0.182,0.26,CHALK)
-		column(base+Vector3(0,0,-2.72),2.77,0.106,GLASS_BLUE,GLASS,Basis(Vector3.RIGHT,PI/2))
-		for j in range(-2,3):
-			var dx := j*0.539
-			var h := sqrt(1.94-dx*dx)
-			box(base+Vector3(dx,h*0.5,-2.607),Vector3(0.076,h,0.066),PANEL)
-		box(base+Vector3(0,-0.032,-2.597),Vector3(2.94,0.093,0.111),PANEL)
-		box(base+Vector3(0,-0.295,-2.618),Vector3(3.12,0.43,0.188),CREAM)
-		box(base+Vector3(0,-0.47,-2.51),Vector3(3.27,0.072,0.118),CHALK)
-		for y in [6.36,9.94,12.7]:
-			var h := 2.79 if y<7 else 1.77
-			var center := Vector3(x,y,-2.68)
-			frame(center,2.95,h+0.04,0.176,0.21,IVORY)
-			box(center,Vector3(2.84,h,0.13),GLASS_BLUE,GLASS)
-			for k in range(-1,2):
-				box(center+Vector3(k*0.69,0,0.12),Vector3(0.077,h,0.066),PANEL)
-			box(center+Vector3(0,h*0.18,0.13),Vector3(2.92,0.082,0.081),PANEL)
-		for y in [8.36,11.31]:
-			box(Vector3(x,y,-2.783),Vector3(2.77,0.891,0.131),CREAM)
-			frame(Vector3(x,y,-2.78),2.72,0.803,0.085,0.26,CHALK)
-			frame(Vector3(x,y,-2.69),2.46,0.611,0.054,0.082,IVORY)
-		for sign_x in [-1,1]:
-			box(Vector3(x+sign_x*1.937,9.64,-2.775),Vector3(0.46,9.6,0.42),CHALK)
-		bulb_at(Vector3(x,13.13,-1.45),Color("ffab51"),2.11,5.63)
-		bulb_at(Vector3(x,6.17,-1.54),Color("ffb960"),1.85,4.33)
+		bulb_at(Vector3(x,13.89,-1.69),Color("ffb762"),1.76,4.82)
+		bulb_at(Vector3(x,7.36,-1.49),Color("ffc576"),1.43,5.32)
 		if abs(i)<=1:
-			_poster(Vector3(x,8.556,-0.79),3.49,i+1)
-			line(Vector3(x-2.16,13.4,-0.79),Vector3(x+2.16,13.4,-0.79),0.038,IRON)
-			_door(Vector3(x,2.391,0.145))
-		flush()
+			_poster(Vector3(x,8.52,-.72),3.49,i+1)
+			line(Vector3(x-2.16,13.4,-.79),Vector3(x+2.16,13.4,-.79),.038,IRON)
+			bulb_at(Vector3(x,3.97,.78),Color("ffe7bf"),1.11,3.31)
 	for i in 6:
-		var x := (i-2.5)*4.8
-		_capital(Vector3(x,13.054,-0.53),1.19)
-		for y in [4.78,4.89,5.02]:
-			column(Vector3(x,y,-0.53),1.38-(y-4.78)*0.57,0.137,IVORY)
-		box(Vector3(x,4.73,-0.52),Vector3(1.47,0.153,1.56),CHALK)
-		bulb_at(Vector3(x,6.21,0.54),Color("ffdb9c"),1.29,4.9)
-		flush()
+		bulb_at(Vector3((i-2.5)*4.8,6.72,.76),Color("ffdaaf"),.87,5.02)
+	for s in [-1,1]:
+		var x:float=17.99*s
+		bulb_at(Vector3(x,5.41,1.31),Color("ffb459"),1.53,5.79)
+		box(Vector3(x,4.87,.36),Vector3(.67,.143,.31),IRON,PATINA)
+		box(Vector3(x,4.95,.39),Vector3(.61,.039,.29),LIGHT,LIT)
 	_poster(Vector3(-8.66,2.576,0.17),1.47,5)
 	_poster(Vector3(-10.52,2.576,0.17),1.469,4)
 	_poster(Vector3(8.10,2.576,0.17),1.46,3)
@@ -290,86 +283,10 @@ func _portal() -> void:
 	for j in 3:
 		_poster(Vector3(9.747+0.718*j,2.546,0.225),0.633,[2,5,0][j])
 	# Copper letters on the narrow temporary winter banner.
-	box(Vector3(0,4.69,0.449),Vector3(14.55,0.96,0.085),IRON,PATINA)
-	script_sign(Vector3(0,4.7,0.505),"Д О Н Б А С С      О П Е Р А",0.412,IVORY)
+	box(Vector3(0,4.69,0.521),Vector3(14.55,0.96,0.085),IRON,PATINA)
+	script_sign(Vector3(0,4.7,0.577),"Д О Н Б А С С      О П Е Р А",0.412,IVORY)
 	for y in [4.26,5.12]:
-		box(Vector3(0,y,0.491),Vector3(14.52,0.027,0.04),BRASS,GILT)
-
-func _door(p: Vector3) -> void:
-	bulb_at(p+Vector3(0,1.14,0.86),Color("ffd491"),1.07,2.86)
-	frame(p,2.71,3.19,0.22,0.36,CHALK)
-	box(p,Vector3(2.56,3.18,0.12),INK)
-	for s in [-1,1]:
-		var a := p+Vector3(s*0.57,-0.12,0.09)
-		frame(a,1.094,2.718,0.106,0.12,PANEL)
-		for y in [-0.75,0.58]:
-			frame(a+Vector3.UP*y,0.82,1.06,0.061,0.17,PANEL)
-		box(a+Vector3.UP*0.56,Vector3(0.795,1,0.09),GLASS_BLUE,GLASS)
-		column(a+Vector3(-s*0.36,-0.11,0.14),0.048,0.46,BRASS,GILT)
-	for i in 3:
-		box(p+Vector3(0,1.69+i*0.056,0),Vector3(3.12+0.12*i,0.069,0.36+i*0.071),IVORY)
-	box(p+Vector3(0,1.532,0.13),Vector3(1.42,0.047,0.22),LIGHT,LIT)
-
-func _wings() -> void:
-	for s in [-1,1]:
-		var x: float = 17.99*s
-		bulb_at(Vector3(x,5.77,1.33),Color("ffc165"),1.23,5.52)
-		box(Vector3(x,4.87,0.36),Vector3(0.67,0.143,0.31),IRON,PATINA)
-		box(Vector3(x,4.95,0.39),Vector3(0.61,0.039,0.29),LIGHT,LIT)
-		box(Vector3(x,11.68,0.091),Vector3(7.50,13.94,0.219),CREAM)
-		for row in 18:
-			var y := 5.13+row*0.578
-			for i in 6:
-				var count := 5+row%2
-				if i>=count:
-					continue
-				var w := 6.26/count
-				var c := CREAM.darkened(rng.randf()*0.039)
-				box(Vector3(x+(i-(count-1)*0.5)*w,y,0.201),Vector3(w-0.017,0.562,0.057),c)
-		for sign_x in [-1,1]:
-			var edge: float = x+sign_x*3.35
-			box(Vector3(edge,10.06,0.25),Vector3(0.47,10.68,0.31),CHALK)
-			for i in 5:
-				box(Vector3(edge,6.41+i*1.81,0.25),Vector3(0.54,0.141,0.45),IVORY)
-		box(Vector3(x,15.38,0.18),Vector3(7.56,0.231,0.72),IVORY)
-		frame(Vector3(x,16.98,0.218),5.72,2.31,0.21,0.25,IVORY)
-		frame(Vector3(x,12.98,0.316),1.524,1.95,0.144,0.24,IVORY)
-		for y in [11.92,14.04]:
-			ball(Vector3(x,y,0.45),Vector3(0.33,0.51,0.51),CHALK)
-			for d in [-1,1]:
-				ball(Vector3(x+d*0.161,y,0.484),Vector3(0.107,0.27,0.151),IVORY)
-		for i in 2:
-			_plain_window(Vector3(x+i*1.89*s-0.925*s,2.96,0.115),1.43,1.47)
-		for i in 5:
-			box(Vector3(x,1.38+i*0.655,0.118),Vector3(7.83,0.019,0.06),Color("9d9a8d"))
-		flush()
-	for y in [1.32,4.32,4.51,4.64]:
-		box(Vector3(0,y,0.093),Vector3(44,0.073,0.223),CHALK)
-	# Dentils below the main cornice and the higher inset parapet.
-	for i in 92:
-		box(Vector3((i-45.5)*0.487,18.3,0.306),Vector3(0.197,0.297,0.62),IVORY)
-	for i in 5:
-		box(Vector3(0,18.05+0.253*i,-2),Vector3(44.43+i*0.236,0.16,4.83+0.214*i),IVORY)
-	box(Vector3(0,18.75,-1.53),Vector3(44.5,0.74,4.16),CREAM)
-	box(Vector3(0,19.28,-1.53),Vector3(45.44,0.19,4.92),TEAL,METAL)
-	box(Vector3(0,19.42,-1.51),Vector3(45.52,0.14,4.97),SNOW,ICE)
-	_root = Transform3D(Basis.IDENTITY, Vector3(0,0.97,2.67))
-	box(Vector3(0,19.91,-8.71),Vector3(30.42,2.84,8.42),CREAM)
-	for i in 15:
-		var x := (i-7)*1.568
-		box(Vector3(x,19.79,-4.42),Vector3(0.48,1.48,0.267),IVORY)
-		box(Vector3(x,20.01,-4.268),Vector3(0.153,0.302,0.121),CHALK)
-	for y in [19.25,20.41,20.66,21.32]:
-		box(Vector3(0,y,-4.49),Vector3(30.73,0.144,0.58),IVORY)
-	box(Vector3(0,21.52,-8.51),Vector3(30.81,0.113,8.92),SNOW,ICE)
-	_root = Transform3D.IDENTITY
-	box(Vector3(0,22.3,-32),Vector3(27.5,7.77,11),CREAM)
-	for i in 7:
-		var x := (i-3)*2.65
-		arch(Vector3(x,24.38,-26.44),1.13,0.124,0.26,CHALK)
-		box(Vector3(x-1.30,23.16,-26.49),Vector3(0.23,2.55,0.41),IVORY)
-	for y in [21.64,25.89,26.21]:
-		box(Vector3(0,y,-32),Vector3(27.86,0.224,11.73),CHALK)
+		box(Vector3(0,y,0.563),Vector3(14.52,0.027,0.04),BRASS,GILT)
 
 func _plain_window(p: Vector3,w: float,h: float) -> void:
 	frame(p+Vector3.BACK*0.01,w+0.09,h+0.10,0.135,0.22,CHALK)
@@ -746,33 +663,6 @@ func _poster_side(p: Vector3) -> void:
 		for y in [0.087,0.209]:
 			box(anchor-Vector3.UP*(height-y),Vector3(0.311,0.031,0.183),BRASS,GILT)
 		box(anchor-Vector3.UP*(height-0.022),Vector3(0.342,0.045,0.222),GRANITE,SLAB)
-
-func _barrel_vault(base: Vector3) -> void:
-	# Continuous intrados and spandrel. Darken the return where it meets the
-	# recessed entrance wall to keep depth legible from across the square.
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const N := 42
-	for j in N:
-		var a := PI*j/N
-		var b := PI*(j+1)/N
-		var n0 := Vector3(cos(a),sin(a),0)
-		var n1 := Vector3(cos(b),sin(b),0)
-		var x := n0*1.882
-		var y := n1*1.882
-		for k in [0,1,2,0,2,3]:
-			var pos := [x,y,Vector3(y.x,2.19,0),Vector3(x.x,2.19,0)][k] as Vector3
-			surface.set_normal(Vector3.BACK)
-			surface.set_color(CREAM)
-			surface.add_vertex(pos)
-		for k in [0,1,2,0,2,3]:
-			var deep: bool = k==1 or k==2
-			surface.set_normal(-n0 if k<2 else -n1)
-			surface.set_color(CREAM.darkened(0.33 if deep else 0.08))
-			surface.add_vertex((x if k<2 else y)+Vector3.FORWARD*(2.94 if deep else 0.))
-	for s in [-1,1]:
-		box(base+Vector3(2.141*s,1.095,-1.47),Vector3(0.518,2.19,2.94),CREAM)
-	surface_node(surface.commit(),_surface(STONE),base)
 
 func _sill() -> void:
 	# The close-up on the side wall is only a paw's length from the lens.

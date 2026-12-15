@@ -46,7 +46,11 @@ func build(park):
 	for i in 4:
 		var w := Wire.new()
 		var white := Wire.new()
-		branch(w,white,Vector3.ZERO,Vector3(rand.randf_range(-.3,.3),2.6,rand.randf_range(-.4,.4)),.151,5)
+		branch(w,white,Vector3.ZERO,Vector3(rand.randf_range(-.3,.3),2.6,rand.randf_range(-.4,.4)),.158,5)
+		for j in 9:
+			var dir:=RT.rotated(UP,TAU*j/9.)
+			var lateral:=dir.cross(UP)*sin(j*3.1)
+			w.sweep([dir*.073+UP*(1.01-.073*j),dir*.101+UP*.236,dir*.182+UP*.084+lateral*.062,dir*.52+lateral*.144-UP*.074],[.041,.079,.094,.035],8,5)
 		var trunk := w.commit(self,bark)
 		white.commit(trunk,snow)
 		trees.append(trunk)
@@ -90,13 +94,17 @@ func occlusion(p:Vector3,s:Vector2):
 	add_child(obj)
 
 func branch(w,white,base:Vector3,d:Vector3,r:float,level:int):
-	var swing := Vector3(rand.randf_range(-1,1),rand.randf_range(-.35,.35),rand.randf_range(-1,1))*d.length()*.071
+	var swing := Vector3(rand.randf_range(-1,1),rand.randf_range(-.35,.35),rand.randf_range(-1,1))*d.length()*(.104 if level>2 else .129)
 	var end := base+d
 	var mid := base+d*.58+swing
 	var thickness := r*(.67 if level>0 else .06)
-	w.sweep([base,mid,end],[r,r*.81,thickness],9 if level>=3 else 5,2 if level>2 else 1)
+	var twist:=swing.cross(d.normalized())*.37
+	if level>=2:
+		w.sweep([base,base.lerp(mid,.31)+twist,mid,mid.lerp(end,.54)-twist*.45,end],[r,r*.915,r*.825,r*.757,thickness],12 if level>=4 else 6,3 if level>2 else 1)
+	else:
+		w.sweep([base,mid,end],[r,r*.81,thickness],5,1)
 	if level>1 and absf(d.normalized().y)<.88:
-		white.sweep([base+UP*r*.92,mid+UP*r*.85,end+UP*thickness],[r*.3,r*.48,r*.15],5,2)
+		white.sweep([base+UP*r*.92,base.lerp(mid,.31)+twist+UP*r*.89,mid+UP*r*.85,mid.lerp(end,.54)-twist*.45+UP*r*.74,end+UP*thickness],[r*.3,r*.52,r*.48,r*.45,r*.15],5,3 if level>2 else 1)
 	if level<=0:
 		return
 	var angle := rand.randf_range(-PI,PI)

@@ -62,19 +62,47 @@ blue='#233748'
 ink='#382b28'
 red='#8e3128'
 
-# A full-page lithographic flower. Only two lettering sizes and two inks.
-begin(0,'#742b30')
-path('M0 0H512V324Q290 196 0 300Z','#60262b')
-for i in range(34):
-    t=i*2.39996
-    d=(1-i/37)**.7
-    a=98*d
-    b=53*d
-    cx=255+119*d*math.cos(t)
-    cy=456+122*d*math.sin(t)
-    s.append(f'<g transform="translate({cx:.1f} {cy:.1f}) rotate({math.degrees(t)+90:.1f})">')
-    path(f'M{-a:.1f} 0 q{a:.1f} {-2*b:.1f} {2*a:.1f} 0 q{-a:.1f} {-b*.66:.1f} {-2*a:.1f} 0Z',['#b75240','#c56b4a','#d8895a'][i%3])
+def cinema_border(c):
+    for margin,line in [(16,2.4),(22,.9)]:
+        path(f'M{margin} {margin}H{512-margin}V{896-margin}H{margin}Z',c,True,line)
+    for x in (24,488):
+        for y in (24,872):
+            a=1 if x==24 else -1
+            b=1 if y==24 else -1
+            s.append(f'<g transform="translate({x} {y}) scale({a} {b})">')
+            path('M0 0 H61 Q35 5 31 16 Q21 18 18 25 L8 17 L3 65Z',c)
+            path('M31 19 Q96 25 86 0 M22 23 Q25 61 47 37 T20 40',c,True,2)
+            s.append('</g>')
+
+# Cut-paper profile, comb, brass earring and peony. Ink plates share one register.
+begin(0,'#74242b')
+dark='#27141e'
+s.append('<circle cx="258" cy="456" r="199" fill="#c34431"/>')
+for j in range(84):
+    a=j*360/84
+    path_start='M248 251L256 341L261 251Z'
+    s.append(f'<path fill="#dc6a42" transform="rotate({a} 258 456)" d="{path_start}"/>')
+path('M166 662Q249 644 240 536C180 518 144 475 148 407S236 284 300 311Q378 324 365 398Q359 416 386 448L365 455L367 470L355 474L362 480C344 492 363 518 326 508L300 503Q281 582 415 665Q286 640 166 662Z',cream)
+path('M102 658Q190 586 179 521C59 522 25 384 154 364C165 295 288 255 341 323Q280 324 253 377Q215 452 301 498Q281 538 292 557L369 616L428 673Q283 649 102 658Z',dark)
+path('M255 344Q310 409 352 364Q338 383 325 374Q288 364 313 411Q248 402 255 344Z',dark)
+path('M295 417Q329 405 352 411L341 418L333 414L325 421Z',dark)
+path('M357 464L367 469L353 477L338 467Z','#ac2b2c')
+path('M157 513Q74 562 89 602C74 541 189 524 213 462C205 556 142 530 125 579Q121 608 146 590Q131 625 111 596C103 574 121 552 157 513Z',dark)
+for i in range(7):
+    path(f'M{100+12*i} 654L{203+7*i} 563L{159+27*i} 649Z','#bc3530')
+for i in range(3):
+    s.append(f'<ellipse cx="249" cy="482" rx="{26-i*8}" ry="{45-i*9}" stroke="{gold}" fill="none" stroke-width="3"/>')
+for i in range(37):
+    angle=i*2.39996
+    d=(1-i/39)**.7
+    a=41*d
+    b=27*d
+    x=166+58*d*math.cos(angle)
+    y=366+49*d*math.sin(angle)
+    s.append(f'<g transform="translate({x:.1f} {y:.1f}) rotate({math.degrees(angle)+90:.1f})">')
+    path(f'M{-a:.1f} 0 q{a:.1f} {-2*b:.1f} {2*a:.1f} 0 q{-a:.1f} {-b*.66:.1f} {-2*a:.1f} 0Z',['#8b2931','#da4434','#ed7345'][i%3])
     s.append('</g>')
+cinema_border(gold)
 text('ЖОРЖ БИЗЕ',256,79,148,sans,gold,space=100)
 text('Кармен',256,215,463,display,cream,slant=8)
 text('Опера в четырёх действиях',256,716,358,roman,cream)
@@ -101,7 +129,19 @@ for row in range(3):
             r=6+j*3
             path(f'M{x} {y-h+j*h//9} l{-r} {h//3} l{r} -9 l{r} 9 Z',c)
 rect(0,710,512,186,'#1c3244')
-text('П. И. ЧАЙКОВСКИЙ',256,96,238,sans,gold,space=91)
+# Ballet silhouette in arabesque, printed over the winter backdrop.
+ice='#f5ecd4'
+s.append('<g transform="translate(-8 3) rotate(-8 252 462)">')
+path('M251 423Q258 415 268 407L266 398C245 366 278 363 290 383L296 391L290 393L288 404L276 403Q265 419 286 426Q304 438 277 456Q259 476 258 494L223 477L249 449Q238 434 251 423Z',ice)
+path('M245 428Q173 447 124 389L109 370L121 377Q169 417 209 410L263 417Z',ice)
+path('M274 420Q310 384 308 355Q306 316 283 304L262 301L284 293Q368 342 289 439Z',ice)
+path('M232 462Q164 484 111 534Q194 551 324 565Q294 490 256 470Z',ice)
+path('M226 498L247 504L242 590L227 674L225 699Q213 692 217 660L217 587Z',ice)
+path('M211 506L142 488L101 469L43 454Q60 449 72 451L154 465L233 489Z',ice)
+for j in range(9):path(f'M242 482L{132+j*21} {533+j*3}',gold,True,1.2)
+s.append('</g>')
+cinema_border(gold)
+text('П. И. ЧАЙКОВСКИЙ' ,256,96,238,sans,gold,space=91)
 text('ЩЕЛКУНЧИК',256,190,466,display,cream,space=-22)
 text('Балет в двух действиях',256,249,283,roman,cream,slant=10)
 text('ЗИМНИЙ СЕЗОН',256,804,285,roman,cream,space=65)
@@ -109,6 +149,7 @@ text('ДОНБАСС ОПЕРА',256,853,164,sans,gold,space=80)
 
 # A two-colour letterpress broadside with a music engraving.
 begin(2,'#deccab')
+cinema_border(red)
 rule(42,ink)
 rule(50,ink,35,442,1)
 text('ДОНЕЦКИЙ ТЕАТР',256,101,292,display,ink,space=56)
