@@ -47,7 +47,9 @@ jobs:
           godot --headless --import
           godot --headless --script res://tests/smoke.gd
           godot --headless --script res://tests/voice.gd
-          godot --headless --script res://tests/cat_rig.gd
+          godot --headless --audio-driver Dummy --script res://tests/cat_rig.gd
+          godot --headless --audio-driver Dummy --script res://tests/tabby.gd
+          godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tests/footfalls.gd
           godot --headless --fixed-fps 30 --script res://tests/memory.gd
           godot --headless --fixed-fps 30 --script res://tests/forecourt.gd
 

@@ -34,7 +34,7 @@ func _ready():
 	col.shape = shape
 	col.position.y = 0.159
 	add_child(col)
-	hero = preload("res://memory/cat/hero.tscn").instantiate()
+	hero = preload("res://memory/cat/tabby/hero.tscn").instantiate()
 	add_child(hero)
 	add_child(arm)
 	arm.top_level = true
@@ -60,6 +60,7 @@ func spawn(p: Vector3, direction: float):
 	action_left = 0
 	impact = 0
 	travelled = 0
+	hero.pose(0.,0.,-1.,"")
 	orbit(1.0)
 
 func orbit(dt: float):
@@ -145,6 +146,7 @@ func walk(dt: float, input: Vector2, run: bool, ledge: bool):
 		return
 	var dir := Vector3(input.x,0,input.y).rotated(Vector3.UP,yaw).limit_length()
 	var wish := dir*(0.87 if ledge else (3.4 if run else 1.35))
+	hero.steer(wish)
 	var next := Vector3(velocity.x,0,velocity.z).move_toward(wish,dt*(10 if input else 15))
 	if ledge and next.length()>0.01:
 		# Allow motion along the cornice, gently cancel only the unsupported component.

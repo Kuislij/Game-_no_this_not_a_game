@@ -11,6 +11,11 @@ var previous:=0
 var start:=0
 
 func play(game):
+	if "--plates" in OS.get_cmdline_user_args():
+		var inspect=load("res://review/plates.gd").new()
+		game.add_child(inspect)
+		inspect.play(game)
+		return
 	g=game
 	reparent(get_tree().root)
 	var args:=OS.get_cmdline_user_args()
