@@ -197,7 +197,7 @@ func _process(dt):
 
 func _drawn():
 	if not running:return
-	var film:=movie or (finale_movie and g.phase=="dawn")
+	var film:bool=movie or (finale_movie and g.phase=="dawn")
 	if captures and (film or copy_frame):
 		var pic:=get_viewport().get_texture().get_image()
 		if pic==null or pic.is_empty():
