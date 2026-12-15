@@ -181,50 +181,203 @@ func _camera(park):
 	flake = crystal.commit(root,snow)
 	flake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _violin(park):
-	var root := Node3D.new()
-	add_child(root)
-	root.position = park.VIOLIN+RT*.25
-	var w := Wire.new()
-	for i in range(0,40):
-		var a := TAU*i/40
-		var n := Vector3(cos(a),0,sin(a))
-		var hem := .46+.09*cos(a+.5)+.016*sin(3*a)
-		w.sweep([UP*1.04,UP*.951+n*.126,UP*.78+n*.157,UP*.66+n*.225,UP*hem+n*.425],[.008,.014,.012,.008,.006],7,5,.55)
-	var bottom := []
-	for i in 81:
-		var a := TAU*i/80
-		bottom.append(Vector3(.425*cos(a),.46+.09*cos(a+.5)+.016*sin(3*a),.425*sin(a)))
-	w.sweep(bottom,.005,7,1)
-	for side in [-1,1]:
-		w.sweep([UP*.91,Vector3(.05*side,.61,-.06*side),Vector3(.14*side,.26,-.12*side),Vector3(.22*side,0,-.18*side)],[.044,.039,.028,.016],9)
-	w.sweep([UP*.93,UP*1.14,Vector3(-.08,1.19,.04),Vector3(-.02,1.24,.13),Vector3(.08,1.26,.1),Vector3(.106,1.2,0),Vector3(.04,1.16,-.05),Vector3(-.054,1.26,-.03),Vector3(-.11,1.42,.01),Vector3(-.15,1.53,.022)],.026)
-	lathe(root,Vector3(-.15,1.553,.021),.073,.07,.044,patina).rotation.z=.46
-	w.sweep([Vector3(-.09,1.39,.022),Vector3(-.082,1.305,.098),Vector3(-.25,1.15,.188),Vector3(-.55,1.234,.067)],.022)
-	w.sweep([Vector3(-.08,1.39,-.02),Vector3(-.16,1.27,-.28),Vector3(-.42,1.26,-.22)],.022)
-	var instrument := Node3D.new()
+# Раскованные полосы. По ширине сохраняют плоское сечение, по высоте
+# поворачиваются и расходятся к неровной кромке юбки.
+func _pleat(st:SurfaceTool,a:float):
+	var out:=Vector3(cos(a),0,sin(a))
+	var tangent:=Vector3(-out.z,0,out.x)
+	var hem:=.46+.09*cos(a+.5)+.016*sin(3*a)
+	var path:=[Vector2(0,1.04),Vector2(.126,.951),Vector2(.157,.78),Vector2(.225,.66),Vector2(.425,hem)]
+	var breadth:=[.009,.012,.014,.013,.008]
+	var previous:=[]
+	for i in 25:
+		var j:=mini(i/6,3)
+		var t:=i/6.-j
+		var point:Vector2=path[j].cubic_interpolate(path[j+1],path[maxi(0,j-1)],path[mini(4,j+2)],t)
+		var center:=UP*point.y+out*point.x+tangent*(.008*sin(i*.27)*cos(a*3.))
+		var width:=tangent.rotated(UP,.18*cos(a*3.+i*.24))*lerpf(breadth[j],breadth[j+1],t)
+		var depth:=out*.0037
+		var current:=[center-width+depth,center+width+depth,center+width-depth,center-width-depth]
+		if i:
+			for k in 4:
+				var p:Vector3=previous[k]
+				var q:Vector3=previous[(k+1)%4]
+				var r:Vector3=current[(k+1)%4]
+				_facet(st,p,q,r,current[k],(p-q).cross(r-q))
+		previous=current
+
+func _instrument(root:Node3D):
+	var instrument:=Node3D.new()
 	root.add_child(instrument)
 	instrument.position=Vector3(-.28,1.325,.048)
-	instrument.rotation.z=.33
-	for x in [-.085,.06]:
-		pearl(instrument,RT*x,Vector3(.095,.032,.087),patina)
-	park.box(instrument,RT*-.19,Vector3(.47,.02,.026),Color("232530"))
-	for z in [-.012,-.004,.004,.012]:
-		w.rod(Vector3(-.14,1.411,.05+z),Vector3(-.72,1.214,.05+z),.0014)
-	w.sweep([Vector3(-.43,1.265,.08),Vector3(-.58,1.29,.19),Vector3(-.72,1.24,.14),Vector3(-.73,1.18,.075)],.007)
+	instrument.rotation=Vector3(.34,0,.33)
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim:=Wire.new()
+	var neck:=Wire.new()
+	var profile:=[Vector2(-.171,.004),Vector2(-.166,.032),Vector2(-.143,.064),Vector2(-.096,.075),Vector2(-.068,.064),Vector2(-.062,.071),Vector2(-.054,.054),Vector2(-.025,.043),Vector2(-.006,.044),Vector2(.009,.062),Vector2(.012,.077),Vector2(.02,.068),Vector2(.048,.084),Vector2(.087,.091),Vector2(.128,.074),Vector2(.152,.038),Vector2(.16,.003)]
+	var outline:=[]
+	for side: int in [1,-1]:
+		var data:=profile.duplicate()
+		if side<0: data.reverse()
+		for j in data.size()-1:
+			for k in 5:
+				var p:Vector2=data[j].cubic_interpolate(data[j+1],data[maxi(0,j-1)],data[mini(data.size()-1,j+2)],k/5.)
+				outline.append(Vector3(p.x,0,p.y*side))
+	var edge:=UP*.023
+	for i in outline.size():
+		var p:Vector3=outline[i]
+		var q:Vector3=outline[(i+1)%outline.size()]
+		_facet(st,p-edge,q-edge,q+edge,p+edge,UP.cross(q-p))
+		for s: int in [1,-1]:
+			var e:=edge*s
+			_facet(st,p+e,q+e,q*.72+e*1.29,p*.72+e*1.29,e*24.+p)
+			_facet(st,p*.72+e*1.29,q*.72+e*1.29,q*RT*.72+e*1.33,p*RT*.72+e*1.33,UP*s)
+	piece(instrument,st.commit(),Vector3.ZERO,patina)
+	for s: int in [-1,1]:
+		var path:=[]
+		for p in outline:
+			path.append(p+edge*s)
+		path.append(path.front())
+		rim.sweep(path,.0022,6,1)
+		# Завитки по обе стороны от подставки.
+		var arc:=[]
+		for v in [Vector2(-.026,.028),Vector2(-.021,.031),Vector2(-.019,.025),Vector2(-.007,.023),Vector2(.03,.033),Vector2(.046,.032),Vector2(.046,.026),Vector2(.042,.029)]:
+			arc.append(Vector3(v.x,.032,v.y*s))
+		neck.sweep(arc,.0016,7)
+	neck.sweep([RT*.138+UP*.034,RT*.107+UP*.042,RT*.074+UP*.046],[.007,.016,.019],8,3)
+	neck.sweep([Vector3(-.07,.041,0),Vector3(-.185,.033,0),Vector3(-.36,.017,0),Vector3(-.419,.004,0),Vector3(-.429,.019,0),Vector3(-.412,.028,0),Vector3(-.405,.018,0)],[.018,.014,.011,.01,.009,.006,.003],8)
+	for i in 4:
+		var z:=(i-1.5)*.006
+		rim.sweep([Vector3(.131,.035,z),Vector3(.008,.055,z),Vector3(-.12,.052,z),Vector3(-.385,.026,z*.63)],.00093,6,1)
+		var peg:=Vector3(-.339-i*.018,.014,0)
+		var button:=peg+BK*.037*(1 if i%2 else -1)
+		neck.rod(peg,button,.0036)
+		pearl(instrument,button,Vector3(.007,.009,.005),patina)
+	rim.rod(Vector3(.008,.031,-.018),Vector3(.008,.053,-.013),.0025)
+	rim.rod(Vector3(.008,.031,.018),Vector3(.008,.053,.013),.0025)
+	rim.rod(Vector3(.008,.053,-.013),Vector3(.008,.053,.013),.0025)
+	neck.commit(instrument,patina)
+	rim.commit(instrument,metal(Color("898c89"),.61))
+
+func _violin(park):
+	var root:=Node3D.new()
+	add_child(root)
+	root.position = park.VIOLIN+RT*.25
+	var w:=Wire.new()
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 40:
+		_pleat(st,TAU*i/40.)
+	piece(root,st.commit(),Vector3.ZERO,metal(Color("4a5056"),.58))
+	var bottom:=[]
+	for i in 81:
+		var a:=TAU*i/80
+		bottom.append(Vector3(.425*cos(a),.46+.09*cos(a+.5)+.016*sin(3*a),.425*sin(a)))
+	w.sweep(bottom,.005,7,1)
+	for side: int in [-1,1]:
+		w.sweep([UP*.91,Vector3(.05*side,.61,-.06*side),Vector3(.125*side,.26,-.12*side),Vector3((.22 if side>0 else -.097),0,-.18*side)],[.046,.043,.031,.02],6,6,.71)
+	# Петля торса, наклон головы и согнутый локоть по боковому виду.
+	w.sweep([UP*.93,UP*1.14,Vector3(-.08,1.19,.04),Vector3(-.02,1.24,.13),Vector3(.08,1.26,.1),Vector3(.106,1.2,0),Vector3(.04,1.16,-.05),Vector3(-.054,1.26,-.03),Vector3(-.11,1.42,.01),Vector3(-.15,1.53,.022)],.026)
+	lathe(root,Vector3(-.15,1.553,.021),.073,.07,.044,patina).rotation.z=.46
+	var crest:=Wire.new()
+	crest.ring(Vector3(-.16,1.573,.021),RT.rotated(BK,.46)*.064,BK*.064,.003)
+	crest.commit(root,metal(Color("989e9f"),.74))
+	w.sweep([Vector3(-.09,1.39,.022),Vector3(-.082,1.305,.098),Vector3(-.235,1.179,.174),Vector3(-.271,1.168,.181),Vector3(-.55,1.218,.067)],[.024,.028,.024,.021,.017])
+	w.sweep([Vector3(-.08,1.39,-.02),Vector3(-.16,1.27,-.28),Vector3(-.42,1.26,-.22)],.022)
+	_instrument(root)
+	for i in 4:
+		var at:=Vector3(-.593+i*.017,1.225+i*.005,.067)
+		w.sweep([Vector3(-.55,1.218,.067),at+BK*.015,at+UP*.034+BK*.007,at+UP*.042-BK*.014,at+UP*.033-BK*.032],[.007,.005,.004,.004,.003],7,4)
+		var grip:=Vector3(-.417,1.274,-.184-i*.017)
+		w.sweep([grip+RT*.02-UP*.011,grip+UP*.022,grip-RT*.013],[.007,.005,.004],6,4)
+	w.sweep([Vector3(-.43,1.265,.08),Vector3(-.58,1.29,.19),Vector3(-.72,1.24,.14),Vector3(-.73,1.18,.075)],.005)
 	for i in 3:
-		var a := TAU*i/3
-		w.rod(Vector3(-.78,.78,0),Vector3(-.72+cos(a)*.222,0,sin(a)*.24),.012,.019)
-	var sheet = park.box(root,Vector3(-.78,.858,0),Vector3(.43,.025,.42),Color("38332f"))
+		var a:=TAU*i/3
+		var foot:=Vector3(-.72+cos(a)*.222,0,sin(a)*.24)
+		w.rod(Vector3(-.78,.78,0),foot,.014,.017,6)
+		w.rod(foot.lerp(Vector3(-.78,.78,0),.46),Vector3(-.745,.36,0),.007)
+	w.rod(Vector3(-.745,.36,0),Vector3(-.399,.412,.12),.009)
+	var sheet=park.box(root,Vector3(-.78,.858,0),Vector3(.43,.025,.42),Color("38332f"))
 	sheet.rotation.z=-.66
 	sheet.material_override=patina
-	for i in 12:
-		park.box(sheet,Vector3(.023,.016,(i-5.5)*.021),Vector3(.32,.003,.004),Color("a1a5a9"))
+	var notes:=Wire.new()
+	for side in [-1,1]:
+		notes.rod(Vector3(-.212,.019,.202*side),Vector3(.212,.019,.202*side),.005)
+		notes.rod(Vector3(.202,.012,.206*side),Vector3(.202,.012,0),.009)
+	for page in [-1,1]:
+		for row in 4:
+			for i in 5:
+				var x:=row*.088-.163+i*.007
+				notes.rod(Vector3(x,.015,.017*page),Vector3(x,.015,.181*page),.00082)
+			for i in 6:
+				var x:=row*.088-.163+posmod(page*row+3*i,7)*.0035
+				var note:=Vector3(x,.017,(.023+i*.026)*page)
+				notes.rod(note-BK*.003,note+BK*.003,.0036)
+				notes.rod(note,note-RT*.024,.0008)
+	notes.commit(sheet,metal(Color("929797"),.56))
 	w.commit(root,patina)
-	var hair := Wire.new()
+	var hair:=Wire.new()
 	hair.sweep([Vector3(-.4,1.28,-.35),Vector3(-.393,1.36,.04),Vector3(-.483,1.261,.45)],.004)
 	hair.rod(Vector3(-.4,1.28,-.35),Vector3(-.483,1.261,.45),.0017)
 	bow=hair.commit(root,gold)
+
+# Прямоугольные грани с независимыми нормалями сохраняют сгибы листовой стали.
+func _facet(surface: SurfaceTool, a: Vector3,b: Vector3,c: Vector3,d: Vector3, n: Vector3,tint:=Color.WHITE) -> void:
+	surface.set_normal(n.normalized())
+	surface.set_color(tint)
+	for p in [a,d,c,c,b,a]:
+		surface.add_vertex(p)
+
+func _enamel(root: Node3D):
+	# У основания белая эмаль, два ряда маленьких флагов и золотая надпись.
+	var enamel := StandardMaterial3D.new()
+	enamel.roughness=.39
+	enamel.vertex_color_use_as_albedo=true
+	enamel.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in 2:
+		var y:=.679+.047*row
+		var r:=.258-.31*(y-.619)
+		for j in range(-19,20):
+			if row and abs(j)<4:
+				continue
+			var a:=TAU*j/39.
+			var n:=BK.rotated(UP,a)
+			var dx:=RT.rotated(UP,a)*.015
+			var dy:=(UP-n*.31)*.009
+			var center:=UP*y+n*r
+			var flags:=["rrr","gwr","ryr","bwr","rwb","rwr","wbr","kyr"]
+			var colors:={"r":Color("cd202c"),"b":Color("1651ae"),"y":Color("ffd439"),"g":Color("129561"),"k":Color("231e25"),"w":Color("f7f5eb")}
+			var index:=posmod(j+row*2,8)
+			for k in 3:
+				var p:=center+(.001*n)-dx+dy
+				var side:=dx*2 if index in [0,2,4,5,6] else dx*2/3.
+				var down:=-dy*2/3. if index in [0,2,4,5,6] else -dy*2
+				p+=(down if index in [0,2,4,5,6] else side)*k
+				_facet(st,p,p+side,p+side+down,p+down,n,colors[flags[index][k]])
+			if index==0:
+				var p:=center+n*.0018
+				for sign_width in [false,true]:
+					var u:=dx*(.36 if sign_width else .11)
+					var v:=dy*(.15 if sign_width else .72)
+					_facet(st,p-u-v,p+u-v,p+u+v,p-u+v,n)
+	piece(root,st.commit(),Vector3.ZERO,enamel)
+	var line:="COUPE UEFA"
+	for i in line.length():
+		var a:=(i-4.5)*.084
+		var glyph:=Label3D.new()
+		glyph.text=line[i]
+		glyph.font=preload("res://memory/fonts/GolosText.ttf")
+		glyph.font_size=64
+		glyph.pixel_size=.00049
+		glyph.outline_size=3
+		glyph.outline_modulate=Color("805722")
+		glyph.modulate=Color("d1a353")
+		root.add_child(glyph)
+		glyph.position=UP*.729+BK.rotated(UP,a)*.225
+		glyph.rotation=Vector3(-.296,a,.0)
 
 func _cup(park):
 	var root := Node3D.new()
@@ -233,37 +386,91 @@ func _cup(park):
 	var w := Wire.new()
 	for y in [.012,.302,.595]:
 		w.ring(UP*y,RT*.253,BK*.253,.012)
-	for i in 6:
-		var a := TAU*i/6
-		var n := BK.rotated(UP,a)
-		var right := RT.rotated(UP,a)
-		w.rod(n*.25,n*.25+UP*.6,.009)
-		for y in [.156,.45]:
-			var p:Vector3 = n*.227+UP*y
-			w.ring(p,right*.127,UP*.133,.01,24)
-			w.ring(p,right*.05,UP*.05,.019,5)
-			for j in 5:
-				var v := right*cos(j*TAU/5)+UP*sin(j*TAU/5)
-				w.rod(p+v*.046,p+v*.126,.008)
+	# Плоские мячи из полосы повторяют изгиб пьедестала.
+	var cores:=SurfaceTool.new()
+	cores.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		var a:=TAU*i/5
+		var n:=BK.rotated(UP,a+PI/5)
+		w.rod(n*.25,n*.25+UP*.6,.007)
+		for y: float in [.156,.45]:
+			var border:=[]
+			var center:=BK.rotated(UP,a)*.252+UP*y
+			var hub:=[]
+			for j in 41:
+				var t:=TAU*j/40
+				var normal:=BK.rotated(UP,a+sin(t)*.596)
+				var at:=normal*.252+UP*(y+cos(t)*.144)
+				border.append(at)
+				if j%8==0:
+					var v:=BK.rotated(UP,a+sin(t)*.233)*.254+UP*(y+cos(t)*.057)
+					w.rod(v,at,.011)
+					if not hub.is_empty():
+						_facet(cores,center,hub.back(),v,center,center-UP*y)
+						w.rod(hub.back(),v,.009)
+					hub.append(v)
+			w.sweep(border,.012,8,1,.65)
+	piece(root,cores.commit(),Vector3.ZERO,patina)
 	w.commit(root,patina)
 	lathe(root,UP*.618,.269,.269,.038,patina)
-	lathe(root,UP*.702,.249,.207,.142,chrome)
-	lathe(root,UP*.78,.215,.215,.035,chrome)
-	lathe(root,UP*.955,.194,.126,.338,chrome)
-	lathe(root,UP*1.574,.128,.344,.953,metal(Color("abb2b9"),.72),8).rotation.y=PI/8
-	lathe(root,UP*2.051,.345,.345,.009,chrome,8).rotation.y=PI/8
-	_label(root,"COUPE   UEFA",Vector3(0,.72,.24),.00059)
+	var bone:=StandardMaterial3D.new()
+	bone.albedo_color=Color("f7f5e6")
+	bone.metallic=.16
+	bone.roughness=.32
+	lathe(root,UP*.702,.249,.207,.142,bone)
+	lathe(root,UP*.65,.251,.245,.023,bone)
+	lathe(root,UP*.777,.215,.209,.036,bone)
+	_enamel(root)
+	var pewter:=metal(Color("89929b"),.78)
+	lathe(root,UP*.955,.194,.126,.338,pewter)
+	var bowl:=SurfaceTool.new()
+	bowl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var relief := Wire.new()
+	for i in 8:
+		var a:=TAU*i/8
+		var left:=BK.rotated(UP,a-PI/8)
+		var right:=BK.rotated(UP,a+PI/8)
+		var base:=UP*1.107
+		var top:=UP*2.051
+		var l:=base+left*.128
+		var r:=base+right*.128
+		var tip:=top+left*.344
+		var end:=top+right*.344
+		_facet(bowl,l,r,end,tip,BK.rotated(UP,a)-UP*.21)
+		relief.rod(tip,end,.0029)
+		relief.rod(l,tip,.002)
+		# Острые серебряные лучи идут по рёбрам, от воротника до трети высоты.
+		var at:=l+left*.003
+		var peak:=at.lerp(tip,.312)
+		for side: int in [-1,1]:
+			var width:=RT.rotated(UP,a-PI/8)*side
+			var shoulder:=at+width*.054-UP*.014-left*.014
+			relief.sweep([shoulder,at+width*.021+UP*.031,at.lerp(peak,.45)+width*.009,peak],[.013,.018,.012,.001])
+		relief.rod(at,peak,.026,.001)
+	piece(root,bowl.commit(),Vector3.ZERO,metal(Color("a5adb3"),.67))
+	# Сцены борьбы за мяч в барельефе. Ноги и руки проходят в разных плоскостях.
 	for i in 12:
-		var a := PI/6*i
-		var n := BK.rotated(UP,a)
-		var s := RT.rotated(UP,a)
-		pearl(root,n*.155+UP*1.071,Vector3.ONE*.028,chrome)
-		relief.sweep([n*.155+UP*1.047,n*.175+UP*.963,n*.19+UP*.923],[.022,.03,.023])
-		for side in [-1,1]:
-			relief.sweep([n*.161+UP*1.022,n*.16+s*.044*side+UP*1.041,n*.142+s*.04*side+UP*1.114],.012)
-			relief.sweep([n*.19+UP*.94,n*.206+s*.034*side+UP*.876,n*.213+s*.04*side+UP*.82],.014)
-		relief.rod(n*.138+UP*1.091,n*.199+UP*1.39,.019,.001)
+		var a:=PI/6*i
+		var n:=BK.rotated(UP,a)
+		var s:=RT.rotated(UP,a)
+		var side:=1. if i%3 else -.58
+		s*=side
+		pearl(root,n*.143+UP*1.064-s*.009,Vector3(.026,.029,.026),chrome)
+		relief.sweep([n*.139+UP*1.081-s*.044,n*.141+UP*1.11,n*.135+UP*1.089+s*.044],.009)
+		relief.sweep([n*.141+UP*1.045,n*.158+UP*1.018,n*.172+UP*.952+s*.013,n*.18+UP*.927+s*.008],[.014,.029,.022,.028])
+		relief.sweep([n*.149+UP*1.033,n*.163+UP*1.021-s*.033,n*.175+UP*.974-s*.047,n*.184+UP*.948-s*.06],[.019,.017,.013,.008])
+		relief.sweep([n*.148+UP*1.028,n*.152+UP*1.02+s*.033,n*.159+UP*.995+s*.062,n*.174+UP*.96+s*.047],[.019,.015,.013,.01])
+		relief.sweep([n*.18+UP*.935,n*.193+UP*.872+s*.034,n*.202+UP*.807+s*.03,n*.207+UP*.802+s*.014],[.02,.015,.012,.008])
+		relief.sweep([n*.18+UP*.936,n*.191+UP*.89-s*.037,n*.194+UP*.87-s*.064,n*.193+UP*.852-s*.073],[.022,.018,.011,.01])
+		if i%3!=0:
+			pearl(root,n*.193+UP*.835-s*.025,Vector3.ONE*.027,chrome)
+	relief.ring(UP*1.11,RT*.13,BK*.13,.012)
+	relief.ring(UP*.796,RT*.2,BK*.2,.005)
 	relief.ring(Vector3(0,1.92,.293),RT*.059,UP*.059+BK*.012,.007)
 	relief.ring(Vector3(0,1.92,.295),RT*.04,UP*.04+BK*.009,.004)
 	relief.commit(root,chrome)
+	var plaque=park.box(root,Vector3(0,.596,.276),Vector3(.262,.082,.009),Color("36373e"))
+	for x in [-1,1]:
+		for y in [-1,1]:
+			pearl(plaque,Vector3(x*.123,y*.032,.005),Vector3.ONE*.003,chrome)
+	_label(plaque,"Подарок\nДонецку",BK*.0056,.00047)
