@@ -54,6 +54,7 @@ func start():
 func matte():
 	clay.albedo_color=Color(.56,.565,.57)
 	clay.roughness=.78
+	clay.cull_mode=BaseMaterial3D.CULL_DISABLED
 	neutral.background_mode=Environment.BG_COLOR
 	neutral.background_color=Color("abb2b9")
 	neutral.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -70,12 +71,12 @@ func matte():
 	game.place.add_child(key)
 	game.player.visible=false
 	game.sky.visible=false
-	if game.place.crowd:game.place.crowd.visible=false
+	if game.place.crowd and not "--wardrobe" in args:game.place.crowd.visible=false
 	for node in game.place.find_children("*","GeometryInstance3D",true,false):
 		if node.extra_cull_margin>=100. or node is GPUParticles3D or node is CPUParticles3D:
 			node.visible=false
 		elif node is MeshInstance3D or node is MultiMeshInstance3D:
-			if node.material_override is ShaderMaterial and node.material_override.shader.resource_path.get_file() in ["glint.gdshader","aura.gdshader","halo.gdshader","storm.gdshader","skitter.gdshader","lace.gdshader"]:
+			if node.material_override is ShaderMaterial and node.material_override.shader.resource_path.get_file() in ["glint.gdshader","aura.gdshader","halo.gdshader","storm.gdshader","skitter.gdshader","lace.gdshader","support.gdshader","track.gdshader","powder.gdshader","breath.gdshader"]:
 				node.visible=false
 			else:
 				node.material_override=clay

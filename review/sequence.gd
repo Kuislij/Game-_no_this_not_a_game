@@ -266,7 +266,13 @@ func shutter(which:String):
 	var prior:int=g.shots.size()
 	click(MOUSE_BUTTON_LEFT)
 	await pause_for(.82)
-	if g.shots.size()!=prior+1 or not g.shots.back():failures+=1
+	if g.shots.size()!=prior+1 or not g.shots.back():
+		failures+=1
+	elif captures and which=="still":
+		# Save the actual print from the in-game album after the shutter,
+		# without replaying the frame or drawing the finder reticle over it.
+		var photo:Image=g.shots.back().get_image()
+		if photo==null or photo.save_png(output+"first-photo.png")!=OK:failures+=1
 
 func stadium():
 	g.player.show()
