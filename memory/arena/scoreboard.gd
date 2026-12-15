@@ -44,7 +44,10 @@ func _draw() -> void:
 		_player(p,raise, i)
 
 func _player(p: Vector2, t: float, id: int) -> void:
-	draw_circle(p,25.,INK)
+	draw_circle(p,23.,INK)
+	draw_circle(p+Vector2(-1,-8),22.-(id%4),INK)
+	for s: int in [-1,1]:
+		draw_circle(p+Vector2(22*s,3),4.6,INK)
 	draw_rect(Rect2(p.x-14,p.y+15,28,30),INK)
 	var torso := p+Vector2(0,46)
 	draw_colored_polygon(PackedVector2Array([
@@ -59,10 +62,13 @@ func _player(p: Vector2, t: float, id: int) -> void:
 		if id == 4:
 			elbow = p+Vector2(68*side,9.-24.*lift)
 			hand = p+Vector2(17*side,-39.-36.*lift)
-		draw_line(shoulder,elbow,INK,30.)
+		draw_line(shoulder,elbow,INK,22.)
+		draw_line(shoulder,shoulder.lerp(elbow,.63),INK,34.)
 		draw_line(elbow,hand,INK,19.)
 		draw_circle(elbow,11.,INK)
-		draw_circle(hand,13.,INK)
+		draw_circle(hand,12.,INK)
+		draw_circle(hand+Vector2(7*side,-6),6.,INK)
+		draw_circle(hand+Vector2(-10*side,2),5.,INK)
 	if id == 4:
 		var base := p+Vector2(0,-38.-36.*lift)
 		draw_colored_polygon(PackedVector2Array([

@@ -163,7 +163,7 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 	var t := elapsed
 	var arc := sin(PI*clampf(jump,0,1))
 	body_shadow.visible = jump<0
-	body_shadow.position.y = maxf(.001,-global_position.y+.001 if absf(global_position.y)<.01 else .001)
+	body_shadow.position.y = .001 - minf(0,global_position.y) if absf(global_position.y)<.01 else .001
 	if previous_jump >= 0 and jump < 0:
 		squash = 1.0
 		camera_velocity += 2.8
@@ -237,4 +237,3 @@ func pose(dt:float, speed:float, jump:float, action:String) -> void:
 	var swing := Basis.from_euler(Vector3(camera_tilt,.046*side,.077*side-.2*turn))
 	var anchor := Vector3(0,.271,-.204)
 	_rotate("Bellows",anchor,swing,neck_offset+Vector3(.005*side,0,-.009*motion-.023*arc))
-

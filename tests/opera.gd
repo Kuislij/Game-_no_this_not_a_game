@@ -45,7 +45,11 @@ func _exercise() -> void:
 				printerr("Incorrect support at ",point,": ",hit)
 				failed = true
 		await _view("wide",out.wide_from,out.wide_at,55)
+		# Compare the silhouette and recess depth without the transition fog.
+		sky.env.fog_depth_begin = 57
+		sky.env.fog_depth_end = 118
 		await _view("front",Vector3(0,2.1,43),Vector3(0,9,-2),39)
+		await _view("corner",Vector3(44,2.5,26),Vector3(4,8,-9),35)
 		sky.env.fog_depth_begin = 5
 		sky.env.fog_depth_end = 36
 		await _view("spawn",out.spawn+Vector3(0,0.87,1.3),out.steps[0]+Vector3.UP*0.72,59)
@@ -68,8 +72,6 @@ func _exercise() -> void:
 		await _view("finale",hall.eye,hall.look,50)
 		await _view("stage",hall.eye,Vector3(0,2.85,-1.7),25)
 		await _view("reverse",Vector3(0,2,0),Vector3(0,6,9),67)
+		await _view("balcony",Vector3(0,1.3,-1),Vector3(0,7.1,15),36)
 		hall.free()
 	quit(1 if failed else 0)
-
-
-

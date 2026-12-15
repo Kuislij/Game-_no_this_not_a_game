@@ -19,6 +19,7 @@ var rand := RandomNumberGenerator.new()
 var crowd := ShaderMaterial.new()
 var people := PackedFloat32Array()
 var distant_count := 0
+var seat_fraction := 0.
 
 func build() -> void:
 	rand.seed = 20090520
@@ -139,7 +140,11 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 			if opening:
 				continue
 			var tangent := (b-a).normalized()
-			var count := maxi(2,roundi(a.distance_to(b)/.52))
+			# Дробный остаток переносим в следующий пролёт, иначе все короткие
+			# сектора получают лишнее место и плотность заметно меняется.
+			var available := a.distance_to(b)/.571 + seat_fraction
+			var count := floori(available)
+			seat_fraction = available - count
 			for j in count:
 				var base := a.lerp(b, (j+0.5)/count)
 				if base.z > -3.72 and absf(base.x) < 11.8 and base.y < 1.0:

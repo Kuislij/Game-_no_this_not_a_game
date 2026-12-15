@@ -51,7 +51,9 @@ func _square() -> void:
 
 func _front() -> void:
 	solid(Vector3(0,9,-30),Vector3(44,18,60))
-	box(Vector3(0,9.3,-17),Vector3(44,18.6,28),CREAM)
+	box(Vector3(0,9.3,-19),Vector3(44,18.6,32),CREAM)
+	box(Vector3(0,6.12,-43),Vector3(42.4,12.24,16),CREAM)
+	box(Vector3(0,12.29,-43),Vector3(43.1,0.17,16.3),SNOW,ICE)
 	box(Vector3(0,2.35,-1.5),Vector3(44,4.70,3),ASH)
 	box(Vector3(0,2.35,0.04),Vector3(44.25,4.70,0.08),ASH)
 	box(Vector3(0,4.71,-1.4),Vector3(44.25,0.19,3.7),IVORY)
@@ -277,14 +279,19 @@ func _plain_window(p: Vector3,w: float,h: float) -> void:
 func _side_windows() -> void:
 	for s in [-1,1]:
 		_root = Transform3D(Basis(Vector3.UP,s*PI/2),Vector3(s*22,0,-0.01))
-		box(Vector3(15.61*s,1.603,0.008),Vector3(31.17,3.206,0.062),ASH)
+		box(Vector3(17.5*s,1.603,0.008),Vector3(35,3.206,0.062),ASH)
 		for j in 6:
 			for i in 23:
 				var x: float = (0.712+i*1.35+(j%2)*0.675)*s
 				box(Vector3(x,0.31+j*0.531,0.048),Vector3(1.335,0.518,0.059),ASH.darkened(rng.randf()*0.061))
 		box(Vector3(15.55*s,0.292,0.082),Vector3(31.27,0.577,0.16),GRANITE,SLAB)
 		for y in [0.59,3.00,3.19,3.29,11.06,11.33,17.89,18.42]:
-			box(Vector3(15.55*s,y,0.078),Vector3(31.29,0.083,0.23),IVORY)
+			box(Vector3(17.5*s,y,0.078),Vector3(35.09,0.083,0.23),IVORY)
+		box(Vector3(18.9*s,18.61,0.055),Vector3(32.2,0.13,0.54),TEAL,METAL)
+		box(Vector3(18.9*s,18.73,0.055),Vector3(32.4,0.12,0.56),SNOW,ICE)
+		for i in 5:
+			for y in [2.26,6.49,10.05]:
+				_plain_window(Vector3((36.95+i*2.85)*s,y,-0.79),1.42,2.1)
 		for i in 2:
 			var x: float = (1.493+2.056*i)*s
 			_plain_window(Vector3(x,5.87,0.0),1.31,2.77)
@@ -448,7 +455,7 @@ func _avenue() -> void:
 	# silhouettes dissolve into the same depth fog as the park.
 	for p in [Vector3(26.9,0,9.43),Vector3(26.9,0,-0.51),Vector3(27.29,0,-11.30),
 			Vector3(27.76,0,-14.53),Vector3(34.85,0,10.12),Vector3(35.39,0,-3.93),
-			Vector3(-5.3,0,15.4),Vector3(-18.42,0,12.56)]:
+			Vector3(-10.8,0,15.4),Vector3(-18.42,0,12.56)]:
 		solid(p+Vector3.UP*2.7,Vector3(0.36,5.4,0.36))
 		_branch(p,Vector3(rng.randf_range(-0.25,0.25),rng.randf_range(1.86,2.52),rng.randf_range(-0.15,0.15)),0.156,5)
 		ball(p,Vector3(1.33,0.37,1.52),SNOW,ICE)
@@ -494,4 +501,3 @@ func _branch(p: Vector3, direction: Vector3, r: float, count: int) -> void:
 		var shoot := direction.normalized() * 0.73 + Vector3(cos(theta)*lean,rng.randf_range(-0.12,0.34),sin(theta)*lean)
 		shoot.y = maxf(shoot.y,0.05)
 		_branch(tip,shoot.normalized()*direction.length()*rng.randf_range(0.59,0.82),r*(0.66 if i==0 else 0.52),count-1)
-

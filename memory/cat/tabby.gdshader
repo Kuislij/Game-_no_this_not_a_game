@@ -17,11 +17,13 @@ void fragment() {
 	vec3 side = texture(fibers,flank*.0077).rgb;
 	vec3 back = texture(fibers,top*.0086).rgb;
 	vec3 feet = texture(fibers,shin*.0095).rgb;
+	vec3 toes = texture(fibers,vec2(p.y+p.z,p.x+.05*p.y)*.012).rgb;
+	feet = mix(toes,feet,smoothstep(29.,72.,p.y));
 	vec3 cheeks = texture(fibers,muzzle*.0088).rgb;
 	vec3 haunch = texture(fibers, vec2(p.y,p.x+.36*p.z+.003*p.x*p.x)*.0085).rgb;
 	vec3 fur = mix(mix(side,back,spine),haunch,smoothstep(165.,207.,p.z)*(1.-smoothstep(205.,232.,p.z)));
 	vec3 strands = mix(mix(fur,feet,leg),cheeks,face);
-	float grain = dot(strands-.5,vec3(.20,.17,.11));
+	float grain = dot(strands-.5,vec3(.20,.17,.11)) * mix(.37,1.,smoothstep(8.,40.,p.y));
 	vec3 dye = COLOR.rgb;
 	if (OUTPUT_IS_SRGB) {
 		dye = pow(max(dye,vec3(.002)),vec3(.71));

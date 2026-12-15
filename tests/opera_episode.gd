@@ -5,6 +5,7 @@ var game
 var screens := DisplayServer.get_name() != "headless"
 var seen := {}
 var path := "res://build/opera/"
+var bad_save := false
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -60,7 +61,7 @@ func _run() -> void:
 				if t>1.0: game.finder = true
 				if t>1.8: _capture("framed")
 				if t>2.1:
-					if game.step != 5 or game.place.age<3.89 or game.place.age>4.05:
+					if bad_save or game.step != 5 or game.place.age<3.89 or game.place.age>4.05:
 						break
 					print("Opera OK · 5 jumps, walk to window, curtain, freeze at ",game.place.age)
 					game.queue_free()
@@ -79,5 +80,5 @@ func _capture(label: String) -> void:
 	seen[label] = true
 	await RenderingServer.frame_post_draw
 	var rendered := root.get_texture().get_image()
-	rendered.save_png(path+"play-"+str(root.size.x)+"-"+label+".png")
-
+	if rendered.save_png(path+"play-"+str(root.size.x)+"-"+label+".png") != OK:
+		bad_save = true

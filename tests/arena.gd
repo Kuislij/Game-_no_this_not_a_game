@@ -3,6 +3,8 @@ extends SceneTree
 const Stand := preload("res://memory/arena/stand.gd")
 var stand := Stand.new()
 var camera := Camera3D.new()
+var render := DisplayServer.get_name() != "headless"
+var comparisons := "--compare" in OS.get_cmdline_user_args()
 
 func _initialize() -> void:
 	call_deferred("_start")
@@ -10,11 +12,52 @@ func _initialize() -> void:
 func _view(from: Vector3, to: Vector3, lens: float, tag: String) -> void:
 	camera.look_at_from_position(from, to, Vector3.UP)
 	camera.fov = lens
+	await _still(tag)
+
+func _still(tag: String) -> void:
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var filename := "res://build/arena/%s_%d.png" % [tag, root.size.x]
-	print("SAVED ", filename, " ", root.get_texture().get_image().save_png(filename))
+	var frame := root.get_texture().get_image()
+	if frame.save_png(filename) != OK:
+		push_error("Не удалось сохранить снимок " + filename)
+		quit(1)
+	if comparisons and tag in ["refCorner","refSide","finder"]:
+		frame.save_webp("res://art/stands/"+tag+".webp",true,.87)
+
+func _walk() -> bool:
+	var player := preload("res://memory/player.tscn").instantiate()
+	root.add_child(player)
+	player.spawn(stand.spawn,-PI/2)
+	player.reach = 1.18
+	player.pitch = -.29
+	player.view.make_current()
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var launched := false
+	for step in range(5*Engine.physics_ticks_per_second):
+		await physics_frame
+		stand.tick(dt)
+		if step < 3:
+			player.walk(dt,Vector2.ZERO,false,false)
+			continue
+		if render and step == 3:
+			await _still("row")
+		if not launched and player.position.x >= -1.35 and player.can_land(stand.seat):
+			player.leap(stand.seat)
+			launched = true
+		var old: float = player.jump
+		player.walk(dt,Vector2.UP,false,false)
+		if render and old < .5 and player.jump >= .5:
+			await _still("jump")
+		if launched and player.jump < 0.:
+			break
+	var reached: bool = launched and player.position.distance_to(stand.seat)<.01
+	print("ARENA JUMP ", player.position, " reached ", reached)
+	camera.make_current()
+	player.queue_free()
+	await process_frame
+	return reached
 
 func _start() -> void:
 	root.mode = Window.MODE_WINDOWED
@@ -35,17 +78,31 @@ func _start() -> void:
 			quit(1)
 			return
 	print("ARENA FLOOR OK")
-	if DisplayServer.get_name() == "headless":
+	if render:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/arena"))
+	for track in ["arena","applause","whistle"]:
+		var audio = load("res://audio/%s.ogg" % track)
+		if not audio or audio.get_length()<.9:
+			push_error("Ошибка импорта " + track)
+			quit(1)
+			return
+	if not await _walk():
+		quit(1)
+		return
+	stand.celebrate()
+	stand.tick(2.5)
+	var snapshot := stand.screen.replay.time
+	await process_frame
+	if snapshot != 2.5 or stand.screen.replay.time != snapshot:
+		push_error("Табло вышло из синхронизации")
+		quit(1)
+		return
+	if not render:
 		quit()
 		return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/arena"))
 	camera.near = 0.025
 	camera.far = 305
 
-	await _view(Vector3(-6.42, 1.12, -0.02), Vector3(-4.46, 0.45, 0.0), 57.0, "row")
-	await _view(Vector3(-3.2, 0.79, 0.14), Vector3(-0.2, 0.56, 0.0), 58.0, "jump")
-	stand.celebrate()
-	stand.tick(2.5)
 	await _view(stand.eye, Vector3(0, 12.8, -124), 15.0, "board")
 	stand.tick(8.5)
 	await _view(stand.eye, stand.look, 50.0, "frame")

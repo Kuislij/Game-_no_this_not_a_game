@@ -22,13 +22,13 @@ func pants(variant: int) -> ArrayMesh:
 			Vector4(.5,.071,.085,-.037),Vector4(.68,.098,.11,.015),
 			Vector4(.827,.105,.127,.039),Vector4(.94,.081,.093,.028)
 		],denim,.84)
-		var shoe := DARK if (variant+side)%3 else Color("8d8275")
+		var shoe := DARK if (variant+side)%3 else Color("62554a")
 		a.loft(p,[
-			Vector4(.013,.079,.15,-.065),Vector4(.037,.081,.154,-.065),
-			Vector4(.047,.079,.151,-.065),Vector4(.078,.074,.144,-.055),
+			Vector4(.013,.079,.15,-.065),Vector4(.029,.081,.154,-.065),
+			Vector4(.042,.079,.151,-.065),Vector4(.078,.074,.144,-.055),
 			Vector4(.117,.071,.1,-.005),Vector4(.148,.063,.071,0),
 			Vector4(.15,.005,.005,0)
-		],shoe,.7,Basis.IDENTITY,[DARK,CREAM,CREAM,shoe,shoe,shoe,DARK])
+		],shoe,.7,Basis.IDENTITY,[DARK,CREAM.darkened(.41),CREAM.darkened(.37),shoe,shoe,shoe,DARK])
 		for j in 3:
 			a.rod(p+Vector3(-.035,.10+.008*j,-.124+.013*j),p+Vector3(.035,.10+.008*j,-.124+.013*j),.003,CREAM)
 	return a.make(.86)
@@ -158,6 +158,7 @@ func mitten(variant: int) -> ArrayMesh:
 		a.orb(Vector3(i*.021-.032,.065,.013),Vector3(.014,.034,.038),col.lightened(.018*i))
 	a.orb(Vector3(-.037,.044,.032),Vector3(.019,.032,.026),col)
 	return a.make(.85)
+
 func scarf(variant: int) -> ArrayMesh:
 	var a := Shape.new()
 	a.sides = 10

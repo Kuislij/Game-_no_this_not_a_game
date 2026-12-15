@@ -31,7 +31,7 @@ func build() -> void:
 			_fan(Vector3(i*.6,0,-.323), abs(i)%4, -1)
 		_fan(Vector3(i*.6,.47,.843), posmod(i+1,4), -1)
 		if abs(i)>1:
-			_fan(Vector3(i*.60,-1.602,-3.11), 1 if abs(i)==2 else posmod(i,3)*2, 5 if i==-2 else 0 if i==2 else -1)
+			_fan(Vector3(i*.60,-1.602,-3.11), 1 if abs(i)==2 else 3 if abs(i)==4 else 2, 5 if i==-2 else 0 if i==2 else -1)
 	tick(.0,-1.0)
 
 func _piece(parent: Node3D, model: Mesh) -> MeshInstance3D:

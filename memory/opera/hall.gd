@@ -302,6 +302,11 @@ func _auditorium() -> void:
 	_root = Transform3D(Basis(Vector3.UP,0.246),eye)
 	box(Vector3(0,-1.7,1.08),Vector3(4.6,0.45,3.54),WOOD)
 	box(Vector3(0,-1.01,-0.72),Vector3(4.6,0.8,0.28),SHELL)
+	for z in [-0.88,2.75]:
+		for y in [-0.71,-1.29,-1.52]:
+			box(Vector3(0,y,z),Vector3(4.61,0.065,0.074),GOLD,METAL)
+	for i in 13:
+		ball(Vector3((i-6)*0.334,-1.01,-0.887),Vector3(0.134,0.134,0.073),FIRE,LIT)
 	box(Vector3(0,-0.59,-0.72),Vector3(4.61,0.11,0.29),SEAT,VELVET)
 	line(Vector3(-2.31,-0.56,-0.72),Vector3(2.31,-0.56,-0.72),0.091,WINE,VELVET)
 	line(Vector3(-2.31,-0.598,-0.63),Vector3(2.31,-0.598,-0.63),0.009,GOLD)
@@ -510,4 +515,3 @@ func _sconces() -> void:
 		box(Vector3(0,10.21+d,0.119),Vector3(16.5+d,0.124,0.218+d),LIGHT_STONE)
 	for j in 48:
 		box(Vector3((j-23.5)*0.337,10.03,0.18),Vector3(0.134,0.247,0.149),GOLD,METAL)
-

@@ -6,6 +6,10 @@ uniform float cheer = -1.;
 varying vec3 tint;
 
 void vertex() {
+	// Поворот только вокруг вертикали убирает щели при взгляде вдоль рядов.
+	vec3 face = normalize(vec3(INV_VIEW_MATRIX[3].xz - MODEL_MATRIX[3].xz, 0.).xzy);
+	vec3 tangent = cross(vec3(0.,1.,0.), face);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(tangent,0.), vec4(0.,1.,0.,0.), vec4(face,0.), MODEL_MATRIX[3]);
 	float id = INSTANCE_CUSTOM.x;
 	float t = story_time * 4.7 + 37. * id;
 	// Сдвиг волны по углу трибуны. Разный темп и задержка в одном секторе.
