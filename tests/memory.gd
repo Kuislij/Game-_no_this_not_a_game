@@ -15,19 +15,29 @@ var frame_times := []
 var last_frame := 0
 var failed := false
 var hold := 0.0
+var size_requested:=Vector2i(1280,720)
+var demo:=false
 
 func _initialize():
 	begin.call_deferred()
 
 func begin():
 	screens = "--screens" in OS.get_cmdline_user_args()
-	realtime = "--realtime" in OS.get_cmdline_user_args()
+	demo="--demo" in OS.get_cmdline_user_args()
+	realtime = "--realtime" in OS.get_cmdline_user_args() or demo
+	if "--1080" in OS.get_cmdline_user_args():
+		size_requested=Vector2i(1920,1080)
+	if screens or demo:
+		root.mode=Window.MODE_WINDOWED
+		root.borderless=true
+		root.size=size_requested
 	if screens:
 		path = "res://build/%d/"%root.size.x
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
 	game = load("res://memory/episode.tscn").instantiate()
 	game.test_inputs = true
 	root.add_child(game)
+	game.set_process_input(false)
 	current_scene = game
 	if not realtime:
 		game.sound.toggle()
@@ -51,7 +61,7 @@ func begin():
 		match game.phase:
 			"menu":
 				snap("00-menu")
-				if t>0.8:
+				if t>(3.7 if demo else .8):
 					game.key(KEY_ENTER)
 			"iron":
 				if t>2:
@@ -61,11 +71,13 @@ func begin():
 				if t>6.1:
 					game.key(KEY_E)
 			"wake":
+				if t>1.92: snap("03-reveal")
 				if t>2.42:
 					snap("03-wake")
 			"park","climb","back","row":
 				if t>0.9:
 					snap("04-"+game.phase)
+				if game.phase=="park" and t>7.8: snap("04-history")
 				if game.phase=="back" and (game.shots.size()!=1 or game.shots[0]!=first or game.park.prints.get_child_count()<10):
 					fail("Lost tracks or first print")
 					break
@@ -77,6 +89,14 @@ func begin():
 						snap("06-"+game.phase+str(game.step))
 					hold = t+(1.35 if realtime else 0.28)
 					continue
+				if demo and game.phase=="park":
+					p.yaw=-.48*sin(t*PI/6.) if t<6. else .0
+					if t>3.1 and not seen.has("meow"):
+						game.key(KEY_F)
+						seen["meow"]=true
+				if demo and game.phase=="climb" and t<6.:
+					p.yaw=.61*sin(t*PI/6.)
+					p.pitch=-.21+.53*sin(t*PI/6.)
 				if t<hold or t<(6.6 if realtime else 1.2):
 					continue
 				if game.near:
@@ -100,7 +120,7 @@ func begin():
 				hold=0
 				if t>1.1:
 					snap("10-"+game.phase)
-				if not paused_once:
+				if not paused_once and not demo:
 					paused_once=true
 					var stop: float = game.place.age
 					game.key(KEY_ESCAPE)
@@ -111,7 +131,10 @@ func begin():
 					game.key(KEY_ESCAPE)
 					game.key(KEY_TAB)
 					game.key(KEY_ESCAPE)
-				if t>9.2 and not game.finder:
+				if demo:
+					var f:=smoothstep(2.,6.,t)*(1.-smoothstep(7.,11.,t))
+					game.aim=Vector2(.095*f,-.055*f)
+				if t>(12.2 if demo else 9.2) and not game.finder:
 					click(MOUSE_BUTTON_RIGHT)
 				if t>10:
 					snap("11-"+game.phase)
@@ -141,7 +164,8 @@ func begin():
 					for name in ["01-Opera.png","02-Arena.png"]:
 						if not FileAccess.file_exists(game.print_dir.path_join(name)):
 							fail("Could not save photo "+name)
-				if t>0.5:
+				if demo and t>4.5:break
+				if not demo and t>0.5:
 					game.key(KEY_ENTER)
 					game.key(KEY_RIGHT)
 					if game.inspected!=1: fail("Album")
@@ -175,6 +199,7 @@ func snap(label: String):
 		seen[label]=true
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
+		if picture.get_size()!=size_requested:fail("Unexpected frame size "+str(picture.get_size()))
 		if label=="00-menu":print("Rendered size ",picture.get_size())
 		if picture==null or picture.is_empty() or picture.save_png(path+label+".png")!=OK:
 			fail("No frame "+label)

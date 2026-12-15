@@ -71,3 +71,39 @@ func build(outside: bool):
 	flakes.scale_amount_max = 1.55
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flakes)
+
+func sunrise(day:float):
+	sun.rotation_degrees=Vector3(-23.-day*10.,-139.+day*14.,0)
+	sun.light_energy=.48+.135*day
+	sun.light_color=Color("ffdcad").lerp(Color("ffd299"),day)
+	env.background_color=Color("dfebf4").lerp(Color("ffedd7"),day)
+	env.fog_light_color=env.background_color
+	env.ambient_light_color=Color("b1cce8").lerp(Color("d9dcf4"),day)
+	env.ambient_light_energy=.41+.042*day
+
+func scatter(at:Vector3,landing:bool):
+	var puff:=CPUParticles3D.new()
+	puff.emitting=false
+	puff.mesh=flakes.mesh
+	puff.amount=36 if landing else 11
+	puff.lifetime=.44 if landing else .23
+	puff.one_shot=true
+	puff.explosiveness=.95
+	puff.direction=Vector3.UP
+	puff.gravity=Vector3(.32,-4.7,0)
+	puff.initial_velocity_min=.28
+	puff.initial_velocity_max=1.09 if landing else .62
+	puff.spread=71.
+	puff.scale_amount_min=.09
+	puff.scale_amount_max=.72
+	puff.scale_amount_curve=Curve.new()
+	puff.scale_amount_curve.add_point(Vector2(0,1))
+	puff.scale_amount_curve.add_point(Vector2(.57,.81))
+	puff.scale_amount_curve.add_point(Vector2(1,0))
+	puff.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	puff.emission_box_extents=Vector3(.1,.003,.104) if landing else Vector3(.03,.003,.04)
+	puff.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	puff.position=at+Vector3.UP*.009
+	add_child(puff)
+	puff.finished.connect(puff.queue_free)
+	puff.emitting=true

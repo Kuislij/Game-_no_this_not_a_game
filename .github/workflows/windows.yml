@@ -46,6 +46,9 @@ jobs:
         run: |
           godot --headless --import
           godot --headless --script res://tests/smoke.gd
+          godot --headless --script res://tests/voice.gd
+          godot --headless --script res://tests/cat_rig.gd
+          godot --headless --fixed-fps 30 --script res://tests/memory.gd
 
       - name: Export Windows x64
         run: |
@@ -53,6 +56,9 @@ jobs:
           godot --headless --export-release "Windows Desktop" build/windows/Murshrut.exe
           test -s build/windows/Murshrut.exe
           cp assets/OFL.txt build/windows/Nunito-OFL.txt
+          cp memory/fonts/*-OFL.txt docs/{PLAY.txt,ASSETS.md,VOICE.md,CAT.md,OPERA.md,ARENA.md} build/windows/
+          mkdir -p build/windows/audio/voice/ru
+          cp docs/VOICE.md build/windows/audio/voice/ru/README.md
           source_url=https://raw.githubusercontent.com/godotengine/godot/ed1daf0bf001b61586d9930840f2f1394092c079
           for file in LICENSE.txt COPYRIGHT.txt; do
             curl -fLsS --retry 3 "$source_url/$file" -o "build/windows/Godot-$file"
@@ -74,7 +80,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libgl1
           mkdir -p build/screens
           xvfb-run -a -s '-screen 0 1280x720x24' godot --display-driver x11 --audio-driver Dummy \
-            --rendering-method gl_compatibility --windowed --resolution 1280x720 --script res://tests/screens.gd
+            --rendering-method gl_compatibility --windowed --resolution 1280x720 --script res://tests/gallery.gd
 
       - name: Save screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

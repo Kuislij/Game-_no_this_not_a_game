@@ -53,7 +53,7 @@ func cue(id: String, gain := 0.0):
 	for p in fx:
 		if not p.playing:
 			p.stream = foley[id] if foley.has(id) else load(path)
-			p.pitch_scale = randf_range(.91,1.08) if id=="step" else 1.0
+			p.pitch_scale = randf_range(.91,1.08) if id.begins_with("step") or id=="seat" else 1.0
 			p.volume_db = gain
 			p.set_meta("gain",gain)
 			p.set_meta("score",id in ["finish","solo","violin","string"])

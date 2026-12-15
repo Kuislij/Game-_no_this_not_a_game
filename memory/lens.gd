@@ -1,5 +1,7 @@
 extends ColorRect
 ## Composite before graphics and captions so exposures keep the lighting, never the guides.
+var screen:=MeshInstance3D.new()
+var contact:=ShaderMaterial.new()
 var glass := ShaderMaterial.new()
 
 func _ready():
@@ -7,8 +9,19 @@ func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	glass.shader=preload("res://memory/optics.gdshader")
 	material=glass
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(2,2)
+	screen.mesh=quad
+	screen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	screen.extra_cull_margin=900.
+	contact.shader=preload("res://memory/winter/contact.gdshader")
+	contact.render_priority=-118
+	screen.material_override=contact
 
 func update(g):
+	var cam:=get_viewport().get_camera_3d()
+	contact.set_shader_parameter("planes",Vector2(cam.near,cam.far))
+	contact.set_shader_parameter("gain",.54 if g.sky else .69)
 	var t:float=g.t
 	var soft:=0.
 	var flash:=0.

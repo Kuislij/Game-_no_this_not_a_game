@@ -30,6 +30,8 @@ var notes := []
 var card := -1
 var card_left := 0.0
 var step := 0
+const FOOTSTEPS := ["step", "step3", "step4", "step2"]
+var step_count:=0
 var sensitive := 0.0024
 var aim := Vector2.ZERO
 var finder := false
@@ -58,6 +60,7 @@ func _ready():
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(optics)
+	add_child(optics.screen)
 	hud.g = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -120,7 +123,9 @@ func menu():
 	inspected = 0
 	print_status=""
 	print_dir=""
-	park.get_node("Winter").flakes.speed_scale = 1
+	sky.flakes.speed_scale = 1
+	sky.sunrise(0.)
+	step_count=0
 	hinted = false
 	total = 0
 	player.spawn(Vector3(0.35,0,0.59),2.24)
@@ -235,10 +240,13 @@ func _enter(next: String):
 func _step(at: Vector3,heading: float):
 	if place==park and absf(at.y)<0.02:
 		park.print_paw(at,heading)
-	sound.cue("step",-6)
+	if sky and player.speed>1.8: sky.scatter(at,false)
+	sound.cue("seat" if place is Arena else FOOTSTEPS[step_count%4],-6)
+	step_count+=1
 
 func _land(at: Vector3):
-	sound.cue("step",-6)
+	if sky: sky.scatter(at,true)
+	sound.cue("seat" if place is Arena else "landing",-4)
 	if phase=="row":
 		_enter("pan")
 	elif phase=="climb" and step<place.steps.size() and at.distance_to(place.steps[step])<0.12:
@@ -270,13 +278,13 @@ func _physics_process(dt):
 	if not test_inputs:
 		dir = Vector2(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),
 			int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W)))
-	player.walk(dt,dir,Input.is_key_pressed(KEY_SHIFT),phase=="climb" and step>0)
+	player.walk(dt,dir,not test_inputs and Input.is_key_pressed(KEY_SHIFT),phase=="climb" and step>0)
 	_objective()
 
 func _process(dt):
 	hud.tick(dt)
-	optics.update(self)
 	if overlay!="" or saving:
+		if not saving: optics.update(self)
 		return
 	dt = minf(dt,0.1)
 	var before := t
@@ -288,6 +296,7 @@ func _process(dt):
 		sky.flakes.position = get_viewport().get_camera_3d().global_position+Vector3(-1,3,-2)
 	if place==park:
 		park.animate(phase,t)
+		if phase=="dawn": sky.sunrise(smoothstep(3.84,12.12,t))
 	elif place is Arena and phase not in ["victory","paper"]:
 		place.tick(dt)
 	elif phase=="show" or (place is Outside and place.has_method("tick")):
@@ -444,6 +453,8 @@ func _frame(dt):
 			var u := smoothstep(6.3,12.12,t) if phase=="dawn" else 1.0
 			_look(Vector3(1.07,.89,2.51).lerp(Vector3(.885,.351,1.14),smoothstep(1.,4.21,t)).lerp(Vector3(.07,.97,.88),u),Vector3(0,.58,.17).lerp(Vector3(.0,.26,.241),smoothstep(1.,4.21,t)).lerp(Vector3(0,0,.384),u),lerpf(44,40,u))
 
+	optics.update(self)
+
 func _capture():
 	if saving or phase not in PHOTO or not finder:
 		return
@@ -548,6 +559,7 @@ func key(k: int):
 		sound.cue("meow")
 	elif k==KEY_SPACE and jump_ok:
 		player.leap(goal)
+		if player.jump>=0: sound.cue("jingle",1.)
 		jump_ok = false
 	elif k==KEY_E:
 		if phase=="iron":
