@@ -11,6 +11,10 @@ const STILLS:={
 	"row":[.19,.77,1.15,1.85,2.47,3.08,3.5],
 	"pan":[.37,.64,.97,1.42,1.69,1.93,2.38,2.64,2.89,3.28,3.87,4.53,6.24,8.7,9.96,10.72,12.2,13.32,14.55],
 	"victory":[.63,1.27,2.18,3.23],
+	"menu":[.47,1.3],
+	"back":[.44,2.1,4.35,6.37,8.06,9.45,10.48,11.3,12.4],
+	"eyes":[.58,1.6,2.48,3.54,4.07],
+	"end":[.35],
 	"iron":[.62,1.87,2.45,3.43,4.67,5.69],
 	"wake":[.48,1.25,1.93,2.46,3.33,4.,4.69,5.52],
 	"park":[.28,1.5,3.43,6.24,8.4,11.3,12.5],
@@ -27,10 +31,18 @@ const SAMPLES:={
 	"pitch":["pan",4.7,9.75],
 	"lens":["victory",1.65,3.22],
 	"bowl":["pan",10.12,14.94],
-	"arch":["park",1.15,10.9]
+	"brass":["iron",.55,5.73],
+	"awakening":["wake",.15,5.73],
+	"arch":["park",1.15,10.9],
+	"violin":["bow",.36,5.53],
+	"avenue":["back",.8,10.1],
+	"cup":["eyes",.22,4.18],
+	"finale":["dawn",.4,6.26],
+	"sunrise":["dawn",6.4,15.51]
 }
 var detail:=false
 var movie:=false
+var finale_movie:=false
 var running:=false
 var index:=0
 var trace:FileAccess
@@ -59,6 +71,7 @@ func play_take(game,which:String):
 		return
 	captures=not "--skip-frames" in args
 	movie=captures and "--motion" in args
+	finale_movie=captures and "--finale-motion" in args
 	trace=FileAccess.open(output+"timeline.txt",FileAccess.WRITE)
 	if not trace:
 		get_tree().quit(1)
@@ -94,6 +107,23 @@ func play_take(game,which:String):
 			await stadium()
 		"park":
 			await dawn_start()
+		"link":
+			g._enter("show")
+			await shutter("still")
+			await second_walk()
+			if g.shots.size()!=1:failures+=1
+		"winter":
+			# Whole story from the menu, without a direct scene entry.
+			await pause_for(1.48)
+			await dawn_start()
+			await exterior(false,false)
+			if not failures:
+				tap(KEY_E)
+				await shutter("still")
+				await second_walk()
+				if not failures:await stadium(false)
+				if not failures:await until("end",.56,24.)
+				if g.shots.size()!=2 or g.park.photos.get_child_count()!=2:failures+=1
 		"duet":
 			g._enter("show")
 			await shutter("still")
@@ -167,7 +197,8 @@ func _process(dt):
 
 func _drawn():
 	if not running:return
-	if captures and (movie or copy_frame):
+	var film:=movie or (finale_movie and g.phase=="dawn")
+	if captures and (film or copy_frame):
 		var pic:=get_viewport().get_texture().get_image()
 		if pic==null or pic.is_empty():
 			failures+=1
@@ -177,7 +208,7 @@ func _drawn():
 				# The replay is a real 3D scene inside the stadium scoreboard.
 				var board:Image=g.place.screen.monitor.get_texture().get_image()
 				if board==null or board.is_empty() or board.save_png(output+marks.keys().back()+"-board.png")!=OK:failures+=1
-			if movie and pic.save_jpg(output+"%05d.jpg"%index,.99)!=OK:failures+=1
+			if film and pic.save_jpg(output+"%05d.jpg"%index,.99)!=OK:failures+=1
 	index+=1
 
 func tap(key:Key):
@@ -208,8 +239,8 @@ func orbit_to(y:float,p:float,seconds:float):
 		aim(to.x,to.y)
 		await get_tree().physics_frame
 
-func exterior(profile:bool):
-	g._enter("wide")
+func exterior(profile:bool,direct:=true):
+	if direct:g._enter("wide")
 	await until("climb",.37,9.)
 	if profile:
 		press(KEY_W,true)
@@ -278,9 +309,10 @@ func shutter(which:String):
 		var filename:="first-photo.png" if which=="still" else "second-photo.png"
 		if photo==null or photo.save_png(output+filename)!=OK:failures+=1
 
-func stadium():
-	g.player.show()
-	g._enter("row")
+func stadium(direct:=true):
+	if direct:
+		g.player.show()
+		g._enter("row")
 	await pause_for(.76)
 	press(KEY_W,true)
 	while not g.jump_ok and g.t<7.:await get_tree().physics_frame
@@ -311,3 +343,18 @@ func dawn_start():
 		return
 	tap(KEY_E)
 	await until("bow",5.69,7.)
+
+func second_walk():
+	await until("back",.31,4.)
+	if g.phase!="back":return
+	await orbit_to(-.144,-.13,.51)
+	press(KEY_W,true)
+	while not g.near and g.t<18.:await get_tree().physics_frame
+	press(KEY_W,false)
+	await pause_for(.41)
+	if not g.near:
+		failures+=1
+		push_error("Cup out of reach "+str(g.player.position))
+		return
+	tap(KEY_E)
+	await until("row",.03,6.)

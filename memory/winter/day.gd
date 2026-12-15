@@ -39,19 +39,26 @@ func build(outside: bool):
 	rim.light_color = Color("afdcff")
 	rim.light_energy = 0.13
 	if not outside:
-		env.background_color=Color("dfebf4")
-		env.ambient_light_color=Color("b1cce8")
-		env.ambient_light_energy=.41
-		env.fog_light_color=Color("dfebf4")
-		env.fog_depth_begin=2.4
-		env.fog_depth_end=30.
-		env.fog_depth_curve=1.27
-		sun.rotation_degrees=Vector3(-23,-139,0)
-		sun.light_energy=.48
-		sun.light_color=Color("ffdcad")
-		rim.rotation_degrees=Vector3(-23,17,0)
-		rim.light_color=Color("d2e7ff")
-		rim.light_energy=.12
+		var stratus := ShaderMaterial.new()
+		stratus.shader = preload("res://memory/winter/firstlight/stratus.gdshader")
+		stratus.set_shader_parameter("cloud", preload("res://memory/winter/december.gd").clouds())
+		var vault := Sky.new()
+		vault.radiance_size = Sky.RADIANCE_SIZE_64
+		vault.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+		vault.sky_material = stratus
+		env.sky = vault
+		env.background_mode = Environment.BG_SKY
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		env.fog_sky_affect = 0.
+		env.fog_depth_begin = 2.4
+		env.fog_depth_end = 30.
+		env.fog_depth_curve = 1.24
+		sun.shadow_blur = 1.63
+		rim.rotation_degrees = Vector3(-18, 19, 0)
+		rim.light_color = Color("daeaff")
+		rim.light_energy = .135
+		preload("res://memory/winter/firstlight/skyline.gd").mount(self)
+		sunrise(0.)
 	var flake:=QuadMesh.new()
 	flake.size=Vector2.ONE*.017
 	var frost:=ShaderMaterial.new()
@@ -74,14 +81,21 @@ func build(outside: bool):
 	add_child(flakes)
 	add_child(snow)
 
-func sunrise(day:float):
-	sun.rotation_degrees=Vector3(-23.-day*10.,-139.+day*14.,0)
-	sun.light_energy=.48+.135*day
-	sun.light_color=Color("ffdcad").lerp(Color("ffd299"),day)
-	env.background_color=Color("dfebf4").lerp(Color("ffedd7"),day)
-	env.fog_light_color=env.background_color
-	env.ambient_light_color=Color("b1cce8").lerp(Color("d9dcf4"),day)
-	env.ambient_light_energy=.41+.042*day
+func sunrise(day: float):
+	# Leading edge of the light reaches the cloud deck before the snow.
+	var rose := 1. - (1. - day)*(1. - day)
+	var clear := smoothstep(.08, 1., day)
+	sun.rotation_degrees = Vector3(-14.2 - day*9., -141. - day*16., 0)
+	sun.light_energy = lerpf(.455, .545, clear)
+	sun.light_color = Color("fff0da").lerp(Color("ffa55d"), rose)
+	sun.shadow_opacity = lerpf(.77, .92, clear)
+	env.fog_light_color = Color("dbe7f3").lerp(Color("f8d3b3"), rose)
+	env.ambient_light_color = Color("afc8e8").lerp(Color("cfcbe0"), day)
+	env.ambient_light_energy = lerpf(.399, .417, day)
+	var stratus := env.sky.sky_material as ShaderMaterial
+	stratus.set_shader_parameter("horizon", Vector3(env.fog_light_color.r, env.fog_light_color.g, env.fog_light_color.b))
+	stratus.set_shader_parameter("sun_axis", sun.basis.z)
+	stratus.set_shader_parameter("dawn", rose)
 
 func scatter(at:Vector3,landing:bool):
 	var puff:=CPUParticles3D.new()

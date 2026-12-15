@@ -27,6 +27,14 @@ func bake() -> void:
 	root.add_child(cam)
 	cam.position=Vector3(.32,1.08,-14.5)
 	cam.current=true
+	for time in 2:
+		day.sunrise(float(time))
+		park.figures.illuminate(float(time))
+		await capture(cam,"" if time==0 else "gold-")
+	print("Winter sky OK")
+	quit()
+
+func capture(cam:Camera3D,prefix:String):
 	for i in FACES.size():
 		var dir:Vector3=FACES[i]
 		cam.look_at(cam.position+dir,Vector3.BACK if dir.y!=0 else Vector3.UP)
@@ -34,9 +42,7 @@ func bake() -> void:
 			await process_frame
 			await RenderingServer.frame_post_draw
 		var face := root.get_texture().get_image()
-		if face.get_size()!=Vector2i(640,640) or face.save_png(OUT+"%d.png"%i)!=OK:
+		if face.get_size()!=Vector2i(640,640) or face.save_png(OUT+prefix+"%d.png"%i)!=OK:
 			push_error("Cannot bake park")
 			quit(1)
 			return
-	print("Winter sky OK")
-	quit()

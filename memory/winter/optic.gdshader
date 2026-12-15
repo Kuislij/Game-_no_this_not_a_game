@@ -1,6 +1,11 @@
 shader_type spatial;
 render_mode unshaded;
+uniform float melt=0.;
+varying vec3 position;
+void vertex(){position=VERTEX;}
 void fragment() {
+	float cut=position.y+.002*sin(position.x*370.+position.z*72.)-.156+.212*melt;
+	if(melt>0. && cut>0.)discard;
 	vec3 v=reflect(-VIEW,normalize(NORMAL));
 	float iris=length(v.xy+vec2(.23,.18));
 	float aperture=1.-smoothstep(.22,.235,iris);
@@ -13,5 +18,5 @@ void fragment() {
 	col+=vec3(.22,.63,.77)*spec+vec3(.33,.16,.075)*glow;
 	col+=vec3(.86,.95,1.)*pow(spec,10.);
 	col+=vec3(.72,.49,.3)*exp(-130.*abs(iris-.55));
-	ALBEDO=col;
+	ALBEDO=col+vec3(.95,.49,.15)*sin(PI*melt)*(.15+.73*exp(-abs(cut)*310.));
 }

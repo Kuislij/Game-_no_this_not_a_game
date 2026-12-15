@@ -67,7 +67,7 @@ def coating():
     a.write("struck_n", normal * 0.5 + 0.5, (1024, 1024), 97)
 
 
-def panorama(directory):
+def panorama(directory, prefix="", name="winter_sky"):
     # Corresponds to Godot Camera3D looking from the centre of the alley.
     # Bilinear sampling on the camera tangent planes, then supersample 2x.
     out = np.zeros((1024, 2048, 3), np.float32)
@@ -86,7 +86,7 @@ def panorama(directory):
         z = points @ forward
         x, y = points @ right / z, -(points @ up) / z
         img = (
-            np.asarray(Image.open(directory / f"{i}.png").convert("RGB"), np.float32)
+            np.asarray(Image.open(directory / f"{prefix}{i}.png").convert("RGB"), np.float32)
             / 255
         )
         coords = np.array([y + 1, x + 1]) * img.shape[0] * 0.5 - 0.5
@@ -97,7 +97,7 @@ def panorama(directory):
             ],
             axis=-1,
         )
-    a.write("winter_sky", out, (1024, 512), 96)
+    a.write(name, out, (1024, 512), 96)
 
 
 if __name__ == "__main__":
@@ -113,3 +113,4 @@ if __name__ == "__main__":
     a.OUT.mkdir(parents=True, exist_ok=True)
     coating()
     panorama(args.faces)
+    panorama(args.faces, "gold-", "sunrise")
