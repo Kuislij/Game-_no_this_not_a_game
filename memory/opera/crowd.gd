@@ -234,9 +234,13 @@ func advance(dt:float,game,gust:float):
 		# Animate distant stationary groups less often. Keep real elapsed
 		# time for their gestures, and update anyone near the lens every frame.
 		v.elapsed+=dt
-		var interval:=3 if actor.position.distance_squared_to(eye)>289. else 1
-		if interval==1 and d>4. and camera.is_position_behind(actor.position):interval=5
-		if v.stride==0. and cycle>1 and (cycle+v.id)%interval!=0:continue
+		var distance_sq:float=actor.position.distance_squared_to(eye)
+		var interval:=5 if distance_sq>400. else (3 if distance_sq>169. else (2 if distance_sq>81. else 1))
+		if d>4. and camera.is_position_behind(actor.position):interval=6
+		# Keep root paths and stop distances at full rate. Only skip skinning
+		# on distant walkers, preserving elapsed gait time and snow contact.
+		if v.stride>0.:interval=mini(interval,2)
+		if cycle>1 and d>3. and (cycle+v.id)%interval!=0:continue
 		var elapsed:float=v.elapsed
 		v.elapsed=.0
 		var pose:String=v.pose

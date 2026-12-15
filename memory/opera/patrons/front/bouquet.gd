@@ -63,29 +63,62 @@ func _rose(origin:Vector3,axis:Vector3,shade:Color):
 				var across:=2.*k/7.-1.
 				var a:=angle+width*across+u*.36
 				var distance:=radius*(.21+.62*sin(u*PI*.52)+.23*u*u*u)
+				var lip:=smoothstep(.66,1.,u)
 				var h:=depth*(.034+u)+.005*(1.-across*across)*u-.005*across*across*u
+				h+=.003*sin(4.1*across+twist+angle)*lip-.005*lip*progress
+				distance+=.006*lip*progress
 				row.append(origin+axis*h+_ring(axis,a)*distance)
 				if j>0 and k>0:
 					_quad(previous[k-1],previous[k],row[k],row[k-1],tint.darkened(.24*(1.-u)),tint.lightened(.12*u*u))
 			previous=row
+
+func _sprig(angle:float):
+	# Blue-green eucalyptus, hollow behind the centre vein. Leaves emerge
+	# beyond the paper edge and break the round silhouette of the bouquet.
+	var axis:=Vector3(sin(angle),0,cos(angle))
+	var width:=axis.cross(Y)
+	var green:=Color("426452").lightened(rng.randf_range(.0,.09))
+	var a:=axis*.041+Y*.151
+	var b:=axis*rng.randf_range(.112,.141)+Y*rng.randf_range(.257,.326)
+	for j in 5:
+		var v:=_ring((b-a).normalized(),TAU*j/5.)*.0016
+		var w:=_ring((b-a).normalized(),TAU*(j+1)/5.)*.0016
+		_quad(a+v,a+w,b+w,b+v,green,green)
+	for k in 6:
+		var pivot:=a.lerp(b,.39+.112*k)
+		var sign_x:=1 if k%2 else -1
+		var ray:=width*sign_x*.044+axis*.018+Y*(.022+.004*k)
+		for i in 6:
+			var u:=float(i)/6.
+			var v:=float(i+1)/6.
+			var p:=pivot+ray*u+Y*.013*sin(u*PI)
+			var q:=pivot+ray*v+Y*.013*sin(v*PI)
+			for s in [-1,1]:
+				var edge:Vector3=axis*.014*s-Y*.006
+				var c:=green.darkened(.21 if s<0 else .03)
+				_quad(p,p+edge*sin(PI*u),q+edge*sin(PI*v),q,c,c.lightened(.061))
 
 func _wrapper():
 	for i in 3:
 		var phase:=i*TAU/3+.349
 		var tint:=Color("d4b597") if winter else Color("8c4745")
 		var previous:=PackedVector3Array()
-		for j in 8:
-			var u:=j/7.
+		for j in 12:
+			var u:=j/11.
 			var row:=PackedVector3Array()
-			for k in 19:
-				var t:=k/9.-1.
-				var crease:=.0039*sin(t*21.+phase)
-				var h:=.045+u*(.155+.06*(1.-absf(t))+.018*t)
-				var a:=phase+t*1.65+u*.63
-				var r:=.015+.102*pow(u,1.27)+crease*(.25+.75*u)
+			for k in 27:
+				var t:=k/13.-1.
+				var crease:=.0057*sin(t*18.+phase+u*1.3)+.0032*cos(3.*t+6.*u)
+				var h:=.045+u*(.122+.051*(1.-absf(t))+.026*t)
+				var a:=phase+t*1.412+u*.68
+				var r:=.015+.093*pow(u,1.29)+crease*(.25+.75*u)+.007*t*u
 				row.append(Y*h+Vector3(sin(a),0,cos(a))*r)
 				if k>0 and j>0:
-					_quad(previous[k-1],previous[k],row[k],row[k-1],tint.darkened(.17*(1.-u+.1428)),tint.darkened(.17*(1.-u)))
+					var c:=tint.darkened(.28*(1.-u)+.104*absf(t))
+					_quad(previous[k-1],previous[k],row[k],row[k-1],c,c.lightened(.031))
+					if j==11:
+						var gold:=Color("d4a869")
+						_quad(row[k-1],row[k],row[k]+Y*.003,row[k-1]+Y*.003,gold,gold.lightened(.16))
 			previous=row
 	var ribbon:=Color("924344") if winter else Color("d99569")
 	for i in 24:
@@ -111,11 +144,13 @@ func make(target:Node3D,id:int):
 		var radial:=Vector3(sin(a),0,cos(a))
 		var at:=Y*(.248+rng.randf_range(-.017,.009))+radial*.071
 		if i==6:at=Y*.278
-		var color:=Color("cb3044") if i%2 else Color("ad1128")
-		if winter:color=Color("f4d2b7") if i%3 else Color("db7e78")
+		var color:=Color("d74050") if i%2 else Color("ad1128")
+		if winter:color=Color("f2bb93") if i%3 else Color("ce5254")
 		_stem(radial if i!=6 else Vector3.ZERO,at)
 		_rose(at,(Y+radial*.53).normalized(),color)
+		if i<6:_sprig(a+.47)
 	_wrapper()
+	surface.index()
 	var model:=MeshInstance3D.new()
 	model.name="WinterRoses"
 	model.mesh=surface.commit()

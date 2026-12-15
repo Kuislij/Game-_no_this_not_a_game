@@ -23,6 +23,9 @@ var kind := 0
 var actor: MeshInstance3D
 var cloth: ShaderMaterial
 var rig: Skeleton3D
+var _full: Mesh
+var _coarse: Mesh
+var _reduced:=false
 var _bones := {}
 var _bone_pose: Array[Transform3D]=[]
 var _phase := .0
@@ -55,6 +58,13 @@ var _watch:=.0
 var _shoulder:=.0
 var _solids:Array[CollisionShape3D]=[]
 var _coat_lag:=.0
+var _flutter_lag:=.0
+var _balance:=.0
+var _foot_shift:=-1.
+var _rest_side:=-1
+var _reach:=.0
+var _attention:=.0
+var _delay:=.0
 
 func register_boot(collider:CollisionShape3D) -> void:
 	_solids.append(collider)
@@ -100,10 +110,26 @@ func _near_response(dt:float,cat:Vector3):
 	_watch=lerpf(_watch,interest*front,1.-exp(-dt*(4.4 if guest==69 else 3.1)))
 	_shoulder=lerpf(_shoulder,_look*_watch,1.-exp(-dt*3.4))
 	_coat_lag=lerpf(_coat_lag,wind,1.-exp(-dt*4.2))
+	_flutter_lag=lerpf(_flutter_lag,_coat_lag,1.-exp(-dt*2.7))
+	# Eye, shoulder, and hip respond in order. Distribute weight in longer
+	# irregular holds, then briefly unweight one foot before it settles back.
+	_delay=lerpf(_delay,_watch,1.-exp(-dt*3.2))
+	var pulse:=sin(_time*.731+_seed_phase)+.37*cos(_time*1.83+_seed_phase*2.)
+	var base:=2.*smoothstep(-.44,.52,pulse)-1.
+	_attention=lerpf(_attention,base,1.-exp(-dt*4.8))
+	if _rest_side>=0:
+		if _foot_shift<0. and _watch>.184:_foot_shift=0.
+		if _foot_shift>=0.:
+			_foot_shift=minf(1.,_foot_shift+dt/(1.14 if guest==54 else .903))
+			var loading:=smoothstep(.0,.236,_foot_shift)*(1.-smoothstep(.667,.995,_foot_shift))
+			base=lerpf(base,1. if _rest_side==0 else -1.,loading)
+	_balance=lerpf(_balance,base,1.-exp(-dt*6.8))
+	_reach=lerpf(_reach,_delay,1.-exp(-dt*4.6))
 
 func build(variant:int, seed_id:int=0) -> void:
 	guest=seed_id
 	close=guest in SIZES
+	_rest_side=0 if guest==42 else (1 if guest in [44,54] else -1)
 	kind=3 if guest==69 else posmod(variant,6)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=2267+kind*734+seed_id*7111
@@ -123,13 +149,22 @@ func build(variant:int, seed_id:int=0) -> void:
 	add_child(model)
 	rig=model.get_node("Skeleton3D")
 	actor=rig.get_node("Person"+str(id))
-	actor.extra_cull_margin=.57
-	actor.lod_bias=1.86 if close else .59
+	actor.extra_cull_margin=.45 if close else .26
+	actor.lod_bias=1.64 if close else .62
 	if close:
 		cloth=Wardrobe.material(guest)
 	else:
+		# Keep one skinned draw. Both surfaces share the same named binds,
+		# colour groups and UV conventions, so accessories and eyes persist.
+		var proxy:=rig.get_node_or_null("Distant"+str(id)) as MeshInstance3D
+		if proxy:
+			_full=actor.mesh
+			_coarse=proxy.mesh
+			proxy.free()
 		cloth=ShaderMaterial.new()
 		cloth.shader=CLOTH
+		cloth.set_shader_parameter("hide_map",Wardrobe.LEATHER)
+		cloth.set_shader_parameter("rime_map",Wardrobe.RIME)
 		cloth.set_shader_parameter("tint",Vector3(rng.randf_range(.82,1.16),rng.randf_range(.87,1.14),rng.randf_range(.84,1.18)))
 		cloth.set_shader_parameter("flurries",rng.randf_range(.62,1.31))
 		cloth.set_shader_parameter("dye",rng.randf_range(-.75,.75))
@@ -143,8 +178,9 @@ func build(variant:int, seed_id:int=0) -> void:
 func handle_basis() -> Basis:
 	var rock:=.026*sin(2.1*_time+guest)
 	if prop=="umbrella":
-		return Basis.from_euler(Vector3(-.059+rock,0.,.21-.11*wind+rock))
-	return Basis.from_euler(Vector3(-.36+rock,0.,-.19 if guest==44 else -.29))
+		var gust:=_coat_lag if close else wind
+		return Basis.from_euler(Vector3(-.067+rock-.047*_delay,.071*_attention,.21-.111*gust+rock))
+	return Basis.from_euler(Vector3(-.36+rock+.119*_reach,.154*_attention,(-.19 if guest==44 else -.29)+.163*_reach))
 
 func grip(side:int=1) -> Vector3:
 	return to_global(_grips[1 if side>0 else 0]*stature)
@@ -208,6 +244,14 @@ func _step(j:int,hips:Transform3D,moving:bool) -> void:
 	else:
 		_holding[j]=false
 	if guest==47 and _yield>=.0:p=_aside_foot(j,p)
+	if j==_rest_side and _foot_shift>=0.:
+		# A boot comes straight off its own mark and sets down on the same
+		# support. The planted sole and the original foot collider stay fixed.
+		var phase:=clampf((_foot_shift-.219)/.493,0.,1.)
+		var flex:=sin(PI*phase)
+		if phase>0. and phase<1.:
+			foot_basis=Basis(UP,s*flex*.117)*foot_basis*Basis(RT,-.069*flex)
+			p+=Vector3(.013*s,.033,.036 if guest!=44 else -.019)*flex
 	_soles[j]=p
 	var ankle:=p+foot_basis*Vector3(0,.09,.05)
 	var hip:=hips*_rest(leg)
@@ -235,18 +279,43 @@ func _hand(j:int,chest:Transform3D) -> void:
 	wrist=wrist.lerp(talk_target,_talk*(.63+.29*s*sin(2.4*_time)))
 	var bend:=Vector3(s*(.27+.016*gesture),.72,-.34)
 	if close:
+		# Descriptive gestures settle back into a loose glove, with the
+		# free hand clear of a bag, bouquet, and the lapel below the chin.
+		var hold:=smoothstep(-.54,.48,_attention*s)
+		wrist.y+=.018*_balance*s
+		wrist.z-=.026*hold
 		# A glance, a hand hovering over the coat, the umbrella drawn in.
 		# Weight the upper-body response independently of the stance.
 		match guest:
 			42:
-				if j:bend=Vector3(.152,.827,-.372)
-				else:bend=Vector3(-.228,.927,-.154)
+				if j:
+					bend=Vector3(.198,.78,-.392)
+					wrist=wrist.lerp(Vector3(.193,.853,-.325),.64*_reach)
+				else:
+					bend=Vector3(-.213,1.021,-.233)
+					wrist=wrist.lerp(Vector3(-.211,.978,-.195),.53*(1.-_delay))
 			47:
-				if j:wrist=wrist.lerp(Vector3(.201,.992,-.196),_watch*.51)
+				if j:
+					wrist=wrist.lerp(Vector3(.175,1.091,-.264),.26*hold+.66*_reach)
+					bend=Vector3(.175,1.039,-.276)
+				else:
+					wrist=wrist.lerp(Vector3(-.274,.889,-.187),.63*_watch)
+				if _yield>=.0:wrist.x+=s*.064*sin(PI*_yield)
 			54:
-				if j:bend=Vector3(.182,1.128,-.302)
-			37,48:
-				if not j:wrist.z-=.043
+				if j:
+					wrist=wrist.lerp(Vector3(.086,1.213,-.316),.33*hold+.61*_reach)
+					bend=Vector3(.117,1.118,-.317)
+				else:bend=Vector3(-.212,.812,-.362)
+			37:
+				if not j:wrist=Vector3(-.337,.889+.024*hold,-.226)
+			39:
+				if not j:wrist=wrist.lerp(Vector3(-.124,1.155,-.291),.44*hold+.24*_watch)
+			44:
+				if not j:
+					wrist=wrist.lerp(Vector3(-.092,1.043,-.313),.39*hold+.52*_reach)
+			48:
+				if not j:wrist=Vector3(-.335,.874+.032*hold,-.219)
+				else:wrist=wrist.lerp(Vector3(.082,1.023,-.243),.5*hold+.32*_reach)
 			69:
 				wrist.x+=s*.019
 				wrist.z-=.058
@@ -255,18 +324,20 @@ func _hand(j:int,chest:Transform3D) -> void:
 	if j:
 		wrist=wrist.lerp(Vector3(.387+.070*gesture,1.544+.038*cos(3.*_time),-.24),_wave)
 		wrist=wrist.lerp(Vector3(.244-.026*_watch,1.194+.048*_watch,-.251),_umbrella)
-		wrist=wrist.lerp(Vector3(.229,1.072+.035*_watch,-.281-.026*_watch),_flowers)
+		wrist=wrist.lerp(Vector3(.228-.094*_reach,1.082+.077*_watch,-.283-.032*_watch),_flowers)
 	var elbow:=_hinge(shoulder,wrist,Vector3(s*.189,-.84,.71),.306,.286)
 	var direction:=(wrist-elbow).normalized()
 	var upper_basis:=_aim(_rest(lower)-_rest(upper),elbow-shoulder)
 	var lower_basis:=_aim(_rest(palm)-_rest(lower),direction)
 	var hand_basis:=_aim(Vector3.DOWN,direction)
+	if close:
+		hand_basis=hand_basis*Basis(UP,s*(.078+.121*_attention+.13*_watch))*Basis(RT,-.047-.11*_reach)
 	if j:
 		var raised:=Basis(RT,2.52)
 		hand_basis=hand_basis.slerp(raised,_wave)
 		hand_basis=hand_basis.slerp(Basis(RT,2.24),_umbrella)
 		hand_basis=hand_basis.slerp(Basis(RT,1.69),_flowers)
-		if close and prop!="":
+		if prop!="":
 			hand_basis=handle_basis()*Basis(RT,PI*.5)
 	_joint(upper,shoulder,upper_basis)
 	_joint(lower,elbow,lower_basis)
@@ -289,7 +360,15 @@ func _occlusion(dt:float,cat_global:Vector3) -> void:
 	var margin:=lerpf(.198,.284,frontal)
 	var wanted:=smoothstep(margin,margin+.142,d)
 	if q>.98 and global_position.distance_to(b)>.408:wanted=1.
-	actor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if a.distance_squared_to(global_position)<529. else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var distance_sq:=a.distance_squared_to(global_position)
+	if _coarse:
+		# At eight metres the background actors fit in about 200 pixels.
+		# Keep the more detailed mesh on all eight featured guests.
+		var reduce:=distance_sq>(45.5625 if _reduced else 64.)
+		if reduce!=_reduced:
+			_reduced=reduce
+			actor.mesh=_coarse if reduce else _full
+	actor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if distance_sq<(225. if close else 96.) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Finite traversal avoids the lingering screen-door pattern of a low-pass filter.
 	fade=wanted if _initial else move_toward(fade,wanted,dt*(12.5 if wanted<fade else 8.6))
 	cloth.set_shader_parameter("coverage",fade)
@@ -318,15 +397,22 @@ func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:floa
 	var step:=cos(_phase*TAU)
 	var breath:=sin(_time*2.087+_seed_phase)
 	var sway:=sin(_time*1.287+_seed_phase)
-	var dy:=.003*breath-.005-.023*_walk-.017*cos(_phase*TAU*2.)*_walk
+	# Keep the standing support nearly straight. Breathing belongs to the
+	# torso and does not cause the knees to bounce in and out of extension.
+	var dy:=.00065*breath-.001-.026*_walk-.017*cos(_phase*TAU*2.)*_walk
 	var pivot:=_rest("Hips")
-	var lean:=Vector3(-.022*swing*_walk+.012*sway,dy-.084*_kneel,.053*_kneel)
+	var lean:=Vector3(-.022*swing*_walk+.01*sway,dy-.074*_kneel,-.028+.058*_kneel)
+	var weight:=_balance*(1.-_walk)
+	if close:
+		lean+=Vector3(.041*weight,-.0028*absf(weight)-.002*_reach,.004*_reach)
 	if guest==47 and _yield>=.0:
 		lean+=Vector3(.039*sin(_yield*TAU),-.029*sin(PI*_yield),.017*sin(PI*_yield))
-	var hips_basis:=Basis(UP,-.092*step*_walk+.084*_shoulder)
+	var hips_basis:=Basis(UP,-.092*step*_walk+.084*_shoulder+.056*weight)*Basis(Vector3.BACK,.041*weight)
 	var hips:=Transform3D(hips_basis,pivot+lean-hips_basis*pivot)
 	_joint("Hips",pivot+lean,hips_basis)
-	var chest_basis:=Basis.from_euler(Vector3(-.048*_walk-.439*_kneel+.013*breath,.074*step*_walk+.044*sway+.332*_shoulder,.014*sway))
+	var chest_basis:=Basis.from_euler(Vector3(-.035-.043*_walk-.405*_kneel+.013*breath,.074*step*_walk+.044*sway+.332*_shoulder,.014*sway))
+	if close:
+		chest_basis=chest_basis*Basis.from_euler(Vector3(-.076*_delay,-.064*weight,.041*weight+.018*_look*_delay))
 	var waist:=_rest("Chest")
 	var chest:=Transform3D(chest_basis,hips*waist-chest_basis*waist)
 	_joint("Chest",chest*waist,chest_basis)
@@ -335,23 +421,46 @@ func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:floa
 	var nod:=.079*_talk*sin(_time*4.78)+.126*_listen*sin(_time*3.13)
 	var tilt:float=-.029+.026*breath-.481*_kneel+nod
 	if close:
-		tilt=maxf(-.63,tilt-_watch*(.40 if guest==69 else .33))
-		turn=_look*_watch*.72
+		tilt=maxf(-.631,tilt-_watch*(.409 if guest==69 else .374)-.097*(_watch-_delay))
+		turn=_look*_watch*.763+.125*_attention*(1.-_delay)
 	else:turn*=_kneel
 	var gaze:float=.177*sin(.84*_time+_seed_phase)+.041*sway+turn
 	var head_basis:=Basis.from_euler(Vector3(tilt,gaze,.032*sway-.053*_watch))
 	_joint("Head",chest*_rest("Head"),chest_basis*head_basis)
-	_joint("Bag",chest*_rest("Bag"),chest_basis*Basis(RT,.114*swing*_walk))
+	# Pivot at the buckle. The bottom of a satchel must clear the flared
+	# skirt, especially on the hip carrying the weight.
+	var leather:=Basis(RT,.114*swing*_walk)
+	if guest==37 or guest==48:
+		var clearance:float=(.155 if guest==37 else .087)+.024*weight+.015*sway
+		leather=leather*Basis(FWD,clearance)
+	_joint("Bag",chest*_rest("Bag"),chest_basis*leather)
 	if close:
 		var sc:=_rest("Scarf")
 		var fall:float=.026*sin(1.67*_time+_seed_phase)+.044*_walk*step
 		var air:=global_basis.orthonormalized().transposed()*Vector3(.951,0.,-.309)
 		var flutter:=sin(6.7*_time+_seed_phase+.68*sin(_time*2.9))
-		var behind:float=.034*_walk+_coat_lag*(.109-.046*air.z+.026*flutter)+.24*_kneel
+		var impulse:=clampf(_coat_lag-_flutter_lag,-.26,.26)
+		var behind:float=.034*_walk+_coat_lag*(.119-.046*air.z+.044*flutter)+.24*_kneel+.036*_reach+.169*impulse
 		var tug:float=air.x*_coat_lag
-		_joint("Scarf",chest*sc,chest_basis*Basis.from_euler(Vector3(.015+behind+fall,.026*tug,tug*(.163+.021*flutter))))
+		var scarf_basis:=chest_basis*Basis.from_euler(Vector3(.015+behind+fall,.049*tug,tug*(.212+.059*flutter)))
+		_joint("Scarf",chest*sc,scarf_basis)
+		if _bones.has("Fringe"):
+			# Delayed rotation about the fabric, independent of the collar.
+			var tail:=_rest("Fringe")
+			var flick:=sin(6.7*_time+_seed_phase-1.17+.68*sin(_time*2.9-.81))
+			var curl:=_flutter_lag*(.062+.073*flick)+.177*impulse
+			var offset:=Vector3(curl,.112*flick*_flutter_lag,air.x*_flutter_lag*(.079+.094*flick))
+			_joint("Fringe",chest*sc+scarf_basis*(tail-sc),scarf_basis*Basis.from_euler(offset))
+		if _bones.has("Plait"):
+			# Counter-rotate below the nape, so a glance leaves the plait
+			# hanging over the scarf instead of rigidly pointing into it.
+			var root_pos:=_rest("Head")
+			var knot:=chest*root_pos+chest_basis*head_basis*(_rest("Plait")-root_pos)
+			var motion:=Vector3(-.052-.042*_coat_lag,.22*gaze,.07*tug-.16*(_look*_watch-_shoulder))
+			_joint("Plait",knot,chest_basis*Basis.from_euler(motion))
 		var edge:=_rest("Skirt")
-		_joint("Skirt",hips*edge,hips_basis*Basis.from_euler(Vector3(.022*_walk*step+.086*_kneel,.018*sway,.076*tug)))
+		var push:=air.x*_flutter_lag
+		_joint("Skirt",hips*edge,hips_basis*Basis.from_euler(Vector3(.032*_walk*step+.103*_kneel-.068*air.z*_flutter_lag,.026*sway+.064*push,.109*push+.014*flutter*tug)))
 		cloth.set_shader_parameter("wind",wind)
 	for j in 2:
 		_step(j,hips,speed>.066)

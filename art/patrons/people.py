@@ -6,13 +6,14 @@ Run art/stands/mh_assets.py once to cache the reference geometry.
 import bpy
 import sys
 import math
-from math import sin,cos,pi,sqrt
+from math import sin,cos,pi
 from pathlib import Path
 from functools import lru_cache
 import numpy as np
-from mathutils import Quaternion, Vector
+from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"stands"))
-from mh_mesh import BASE, PACK, ROOT, CACHE, asset, sculpt
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from mh_mesh import BASE, PACK, ROOT, asset, sculpt
 
 if __name__=='__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -153,7 +154,12 @@ def head(i,v,hat=None):
         fringe=(1.-np.clip((np.abs(hair[:,0])-.022)/.042,0,1))*np.clip((hair[:,2]-.056)/.042,0,1)
         hair[:,1]+=.062*fringe
         hair[:,0]*=1.+.22*fringe
-    append(hair,source.f,pigment,HAIR)
+    if i==0:
+        # A continuous low plait is modeled with each hat.
+        use=source.f[hair[source.f,1].min(axis=1)>.086]
+        append(hair,use,pigment,HAIR)
+    else:
+        append(hair,source.f,pigment,HAIR)
     if hat:
         hat()
     else:
@@ -173,17 +179,21 @@ def head(i,v,hat=None):
 
 
 def braid(i):
-    # Three plaits cascade over the rear of the hood.
+    global zone
+    zone='Plait'
+    # Keep the twist close to the scarf. The loose end is held at the chest.
     def place(t,a):
-        r=.014-.005*t
-        return [.058+.049*sin(3.21*t)+r*cos(31*t+a),.181-.353*t,-.097-.151*min(1.,t*2.9)+r*sin(31*t+a)]
+        r=.0125-.006*t
+        z=-.077-.125*(1.-math.exp(-6.*t))+.021*t**3
+        return [.045+.038*sin(2.94*t)+r*cos(31*t+a),.169-.353*t,z+r*sin(31*t+a)]
     for j in range(3):
-        curve=[place(t,j*TAU/3.) for t in np.linspace(0,1,71)]
-        tube(curve,np.linspace(.018,.009,71),col('693323')*(.85+j*.174),HAIR,9)
+        curve=[place(t,j*TAU/3.) for t in np.linspace(0,1,45)]
+        tube(curve,np.linspace(.015,.008,45),col(HAIR_TONE[i])*(.85+j*.174),HAIR,7)
     tip=A(place(1.,1.))
-    drop(tip,(.022,.013,.022),'cd6f37',WOOL)
+    drop(tip,(.017,.009,.017),'cd6f37',WOOL)
     for j in range(8):
-        tube([tip,tip+[.008*cos(j),-.035,.008*sin(j)],tip+[.019*cos(j),-.065,.019*sin(j)]],[.007,.009,.001],col('623828')*(.9+.15*sin(j)),HAIR)
+        tube([tip,tip+[.008*cos(j),-.028,.008*sin(j)],tip+[.019*cos(j),-.052,.019*sin(j)]],[.007,.009,.001],col(HAIR_TONE[i])*(1.12+.15*sin(j)),HAIR)
+    zone='Head'
 def profile(points,y):
     runs=A(points)
     return np.array([np.interp(y,runs[:,0],col) for col in runs.T[1:]])
@@ -221,109 +231,76 @@ def beret(i):
     tube(rows[1]+[rows[1][0]],.006,'542526',WOOL)
     drop((.023,.289,-.003),(.008,.015,.008),'542526',WOOL)
 def shoe(i,s):
+    # Shared lasts for the moving pairs; the upper and welt are kept, but
+    # only a few construction lines survive at the queue's viewing distance.
+    import shoes
     global zone
     zone='Foot'+('L' if s>0 else 'R')
-    x0=s*.098
-    ink=col(['522b26','492e1e','35282a','764533','232123','836145'][i])
-    dark=col('1e2025')
-    heel=.018 if i==2 else .009 if i==0 else .002
-    # Longitudinal section. A rounded toe box rises from a recessed welt.
-    stations=[(-.094,.0001,.058),(-.088,.028,.096),(-.075,.039,.126),(-.047,.045,.147),
-              (-.011,.047,.155),(.021,.048,.14),(.056,.05,.115),(.086,.054,.093),
-              (.117,.056,.082),(.149,.054,.076),(.172,.046,.069),(.186,.031,.062),
-              (.192,.014,.049),(.194,.0001,.039)]
-    def shape(z):return profile(stations,z)
-    def bottom(z):return .022+heel*max(0.,min(1.,(.093-z)*9.1))
-    rows=[]; colors=[]
-    levels=[(.001,.94),(.015,1.027),(.021,1.),(.023,.982),(.03,.962),(.036,.972)]
-    for h,w in levels:
-        path=[]
-        for a in [1,-1]:
-            for z,rx,hi in stations[::a]:
-                y=h+bottom(z)-.022
-                if z<-.018:y=h+heel*smooth(.001,.036,h)
-                if -.018<=z<.065:y+=.008*(1.-smooth(.006,.026,h))
-                path.append([x0+a*rx*w,y,z])
-        rows.append(path);colors.append([dark*(.77 if h<.015 else 1.13) if h<.022 else ink*.59])
-    surf(rows,colors,SHOE)
-    first=rows[0];surf([[[x0,.006,z] for x,y,z in first],first],dark,SHOE)
-    surf([rows[-1],[[x0,y+.004,z] for x,y,z in rows[-1]]],ink*.65,SHOE)
-    tube(rows[3]+[rows[3][0]],.0024,ink*1.38,SHOE,5)
-    for z in np.linspace(-.082,.182,13):
-        rx,_=shape(z)
-        y=.003 if z<-.021 or z>.08 else bottom(z)-.009
-        for sign in (-1,1):
-            tube([[x0,y,z-.003],[x0+sign*rx*.91,y+.001,z+.005]],.0052,dark,SHOE,4)
-    upper=[]
-    for z,rx,top in stations:
-        mid=(top+bottom(z)+.008)*.5
-        row=[]
-        for t in np.arange(22)*TAU/22:
-            h=(1.-cos(t))*.5
-            width=.956*(max(.001,abs(sin(t)))**.68)*np.sign(sin(t))
-            x=x0+rx*width*(1.12-.32*h)
-            row.append([x,bottom(z)-.001+(top-bottom(z)+.001)*h,z])
-        upper.append(row)
-    surf(upper,ink,SHOE)
-    # Carry the heel quarter into the sole and tuck the upper under trousers.
-    # The trouser cuff has to clear the back when the shin bends forward.
-    high=[.224,.145,.328,.156,.147,.206][i]
-    boot=[(x0,.061,-.018,.041,.046),(x0,.112,-.011,.053,.064),(x0,.135,-.004,.055,.069),
-          (x0,high*.7,-.006,.055,.063),(x0,high*.93,-.003,.064,.071),(x0,high,.0,.064,.069),
-          (x0,high+.003,.0,.055,.061)]
-    if i in (1,3,4):
-        boot=[(x,y,z+.004,w*.914,d*.805) for x,y,z,w,d in boot]
-    section(sorted(boot,key=lambda p:p[1]),ink,SHOE,24)
-    if i in (0,2,5):
-        ring((x0,high-.005,0),.062,.07,.004,ink*.57,SHOE)
-        ring((x0,high-.018,0),.064,.071,.002,ink*1.25,SHOE)
+    visitor=(37,39,42,48,47,44)[i]
+    boot=shoes.Boot(sys.modules[__name__],visitor,s)
+    boot.hide=col(['693025','503124','432835','824b2c','382324','90705b'][i])
+    boot.bottom(everyday=True)
+    boot.upper()
+    boot.stalk(15.65,1.5,boot.rim-.2,boot.trim)
+    boot.stalk(16.35,1.5,boot.rim-.2,boot.trim)
     if i in (0,2):
-        for y in [high-.036,high-.019] if i==2 else [high-.03]:
-            ring((x0,y,0),.067,.073,.008,ink*.74,SHOE)
-            drop((x0+s*.064,y,.02),(.005,.013,.017),'a08965')
-        for side in (-1,1):
-            tube([[x0+side*.044,.069,-.041],[x0+side*.055,.131,-.016],[x0+side*.066,high-.013,-.009]],.002,ink*1.49,SHOE)
+        boot.strap(boot.rim-1.6,1.85)
+        boot.stalk(9.,.1,boot.rim-.1,boot.trim*1.23)
     else:
-        eyes=[]
-        for j in range(7):
-            z=.114-.013*min(j,4)
-            _,top=shape(z)
-            y=top-.002+j*.0006+max(0.,j-4)*.014
-            eyes.append(A([[x0+.021*a,y,z] for a in (-1,1)]))
-            for p in eyes[-1]:drop(p,(.0045,.004,.0045),'866d4e',METAL,7,3)
-        lace=col('b6986c') if i in (3,5) else ink*1.24
-        for left,right in zip(eyes,eyes[1:]):
-            for d in (0,1):
-                tube([left[d],(left[d]+right[1-d])*.5+[0,.005,.003],right[1-d]],.0024,lace,WOOL,5)
-    if i==5:
-        ring((x0,high-.015,.0),.062,.07,.014,col('c0a986'),WOOL)
+        boot.toe_cap(137.)
+        boot.backstay(10.47,boot.trim)
+        if i==5:
+            boot.band(boot.rim-2.67,boot.rim-.2,col('ceb489'),5.1,WOOL)
+        for t in (5.64,6.83,8.52,10.48):
+            for sign in (-1,1):
+                line=[boot.q(t+1.13*u,(1.-2.*u)*2.21*sign,4.87+sin(pi*u)*(1.+sign))
+                      for u in np.linspace(0,1,6)]
+                boot.line(line,2.1,boot.thread if i in (3,5) else boot.hide*1.29,WOOL,4)
+        if i==3:
+            boot.band(3.2,3.54,boot.trim,1.74)
+            boot.stay()
+
 def trousers(i,s):
     global zone
     zone='Leg'+('L' if s>0 else 'R')
     ink=col(['342933','252c34','333139','3b465b','413a3b','3b4053'][i])
-    cuff=[.154,.1,.176,.097,.106,.163][i]
+    cuff=[.19,.112,.292,.129,.114,.168][i]
     rows=[];shades=[]
     for y in np.linspace(cuff,.973,48):
         w,d=profile([(.09,.077,.081),(.16,.069,.077),(.3,.058,.068),(.42,.062,.073),(.505,.066,.079),(.625,.074,.082),(.818,.094,.106),(.928,.105,.119),(.973,.083,.101)],y)
         if i in (0,2,5):
             w*=.84;d*=.822
-            cuff_height=[.224,.145,.328,.156,.147,.206][i]
+            cuff_height=[.238,.148,.345,.185,.154,.205][i]
             tighten=.674+.326*smooth(cuff_height-.024,cuff_height+.074,y)
             w*=tighten;d*=tighten
         blend=np.clip((y-.701)/.159,0.,1.)
+        # Leave space for the lining when the padded jacket flexes.
+        seat=smooth(.716,.869,y)
+        w*=1.-.136*seat
+        d*=1.-.169*seat
         row=[];pig=[]
         for a in np.arange(20)*TAU/20:
-            wave=.0024*sin(84*y+2*a+i)+.0018*cos(31*y+8*a)
-            wave*=.56+.86*math.exp(-141*(y-.477)**2)+math.exp(-208*(y-.167)**2)
+            wave=.00194*sin(21*y+7*a+i)+.0023*cos(6*y+4*a)
+            knee=y-.471+.008*s
+            crease=knee+.024*s*sin(a)+.008*cos(a)
+            wave+=.0046*sin(82*crease+.74*s)*math.exp(-201.*knee*knee)*(.72-.56*cos(a))
+            wave+=.0051*math.exp(-264.*knee*knee)*max(0.,cos(a))**4
+            fold=y-cuff-.083
+            if i in (0,2,5):fold=y-cuff_height-.079
+            wave+=.0047*sin(79*fold+2.55*cos(a)+1.4*s)*math.exp(-217*fold*fold)
             center=s*(.098-.013*blend)
-            z=.017*math.exp(-22*(y-.492)**2)-.018*blend
-            row.append([center+(w+wave)*sin(a),y+.003*cos(a*3+9*y),z+(d+wave)*cos(a)])
-            pigment=(.91+wave*16.-.07*cos(a*2)+.052*sin(a*5+y*13))
+            z=.018*math.exp(-22*(y-.492)**2)-.012*blend
+            row.append([center+(w+wave)*sin(a),y+.003*cos(a*3+9*y)+.011*cos(a)*math.exp(-14*(y-cuff)),z+(d+wave)*cos(a)])
+            pigment=(.91+wave*10.4-.047*cos(a*2)+.052*sin(a*5+y*13))
             pig.append(ink*pigment)
         rows.append(row);shades.append(pig)
     surf(rows,shades,DENIM)
     tube([row[5 if s>0 else 15] for row in rows],.0018,ink*.72,DENIM,4)
-    if i not in (0,2,5):tube(rows[0]+[rows[0][0]],.0026,ink*.66,DENIM,5)
+    if i not in (0,2,5):
+        tube(rows[0]+[rows[0][0]],.0026,ink*.66,DENIM,5)
+        edge=A(rows[0])
+        inner=(edge-[s*.098,0,0])*[.91,1.,.91]+[s*.098,0,0]
+        surf([edge,inner,inner+[0,.015,0]],ink*.49,DENIM)
 def coat(i):
     global zone
     zone='Coat'
@@ -339,7 +316,10 @@ def coat(i):
         rx,rz,d=profile(shape,y)
         fold=.0038*sin(12*t+i+y*9)+.0031*cos(7*t+27*y+i)+.0023*sin(5*t+y*47)
         pleat=max(0.,(.943-y)*1.69)*sin(11*t+sin(7*y+i))*.013
-        if i in (3,5):fold+=.006*cos(57.*(y+.041*abs(sin(t))+.014*cos(4*t+i)))
+        if i in (3,5):fold+=.009*cos(57.*(y+.041*abs(sin(t))+.014*cos(4*t+i)))
+        fold+=.0052*cos(y*56+3*t+i)*math.exp(-104*(y-1.026)**2)
+        if i==3:
+            rz+=.004+.013*smooth(1.026,.851,y)
         f=fold+pleat+bias
         return np.array([(rx+f)*sin(t)*w,y+.006*sin(3*t+y*18+i),d+(rz+f)*cos(t)])
     rows=[];colors=[]
@@ -464,7 +444,19 @@ def bag(i,cut):
     zone='Bag'
     section([(.227,.668,.015,.041,.096),(.229,.681,.015,.053,.133),(.226,.845,.018,.052,.153),(.229,.891,.018,.047,.142),(.227,.905,.018,.016,.129),(.226,.902,.018,.003,.121)],ink,SHOE,20)
     section([(.26,.776,.017,.024,.105),(.261,.795,.017,.024,.126),(.247,.868,.017,.032,.136),(.236,.91,.017,.03,.127)],ink*1.174,SHOE,22)
-    drop((.288,.794,.018),(.006,.02,.025),'ac8956',METAL)
+    # Piping, turned pocket flap and a clasp over a narrow strap.
+    ring((.229,.683,.015),.053,.133,.0034,ink*1.36,SHOE,24)
+    for y,width,c in ((.779,.0037,.78),(.785,.0012,1.66)):
+        tube([(.261+.025*sin(a),y-.006*sin(a),.017+.115*cos(a)) for a in np.linspace(0,pi,19)],width,ink*c,SHOE,5)
+    for a in (.22,.61,2.52,2.92):
+        tube([(.227+.053*sin(a),.684,.015+.132*cos(a)),(.228+.054*sin(a),.739,.016+.142*cos(a)),(.226+.053*sin(a),.844,.018+.154*cos(a))],.0023,ink*1.56,SHOE,5)
+    clasp=A([(.281,.740,.018),(.288,.777,.018),(.287,.806,.018),(.278,.86,.018),(.269,.89,.018)])
+    tube(clasp,.013,ink*.86,SHOE,8)
+    for side in (-1,1):
+        tube(clasp+[.008,0,side*.008],.0016,ink*1.57,SHOE,4)
+    drop((.301,.788,.018),(.007,.017,.017),'bd9766',METAL,n=16)
+    tube([(.306,.788+.012*sin(t),.018+.012*cos(t)) for t in np.linspace(0,TAU,21)],.0019,'7b5947',METAL,5)
+    drop((.308,.788,.018),(.004,.006,.006),'dab077',METAL)
     for z in (-.11,.146):
         drop((.244,.881,z),(.011,.013,.011),'a58b60',METAL)
 def arm(i,s):
@@ -510,11 +502,15 @@ def export_person(index,look=None):
             'Lower'+k:((s*.255,1.1,.041),'Upper'+k),'Palm'+k:((s*.27,.817,.079),'Lower'+k)})
     if look:
         bones.update({'Scarf':((0,1.396,.146),'Chest'),'Skirt':((0,.932,0),'Hips')})
+        if look.guest in (42,48,54,69):
+            bones['Fringe']=((0,1.246,.212),'Scarf')
+        if look.guest==42:
+            bones['Plait']=((.056,1.555,-.143),'Head')
     order=list(bones)
     allv=A(V)
     attr=A(M)
     mask=A(W)
-    face=mask=='Head'
+    face=(mask=='Head')|(mask=='Plait')
     allv[face,1]+=1.46
     x,y,z=allv.T
     weights=np.zeros([len(M),len(order)])
@@ -522,8 +518,18 @@ def export_person(index,look=None):
         weights[:,order.index(bone)]+=weight*(mask==zone)
     influence('Head',1,'Head')
     influence('Bag',1,'Bag')
-    if look:
-        influence('Scarf',1,'Scarf')
+    if 'Fringe' in bones:
+        tip=smooth(1.324,1.167,y)
+        influence('Scarf',1.-tip,'Scarf')
+        influence('Fringe',tip,'Scarf')
+    if 'Plait' in bones:
+        braid=smooth(1.596,1.486,y)
+        influence('Head',1.-braid,'Plait')
+        influence('Plait',braid,'Plait')
+    elif index==0:
+        braid=smooth(1.606,1.386,y)
+        influence('Head',1.-braid,'Plait')
+        influence('Chest',braid,'Plait')
     shoulder=smooth(.888,1.208,y)
     influence('Chest',shoulder,'Coat')
     lower=smooth(.953,.674,y)
@@ -538,8 +544,8 @@ def export_person(index,look=None):
         influence('Hips',1.-shoulder-lower,'Coat')
     for s,k in ((1,'L'),(-1,'R')):
         influence('Thigh'+k,lower*smooth(-.077,.077,s*x),'Coat')
-        high=[.224,.145,.328,.156,.147,.206][index]
-        boot=smooth(.103,max(high,.154),y)*(.966 if index in (0,2,5) else .133)
+        high=[.238,.148,.345,.185,.154,.205][index]
+        boot=smooth(.099,min(high,.207),y)*.946
         if look:
             if look.tucked:
                 boot = smooth(.102,min(.212,look.boot),y)*.95
@@ -548,9 +554,9 @@ def export_person(index,look=None):
         influence('Foot'+k,1.-boot,'Foot'+k)
         influence('Calf'+k,boot,'Foot'+k)
         influence('Palm'+k,1.,'Palm'+k)
-        bend=smooth(.404,.576,y)
+        bend=smooth(.368,.594,y) if look else smooth(.404,.576,y)
         waist=smooth(.788,.947,y)
-        ankles=smooth(.216,.092,y)*(.4 if index in (0,2,5) else 1.)
+        ankles=smooth(.189,.096,y)*(.4 if index in (0,2,5) else 1.)
         if look:
             ankles=smooth(.214,.083,y)*.4 if look.tucked else 1.-smooth(.096,max(.134,min(.163,look.boot)),y)*.97
             if not look.tucked:
@@ -560,7 +566,7 @@ def export_person(index,look=None):
         influence('Foot'+k,ankles,'Leg'+k)
         influence('Hips',waist,'Leg'+k)
         elbow=smooth(1.039,1.173,y)
-        cuff=smooth(.881,.807,y)
+        cuff=smooth(.86,.803,y) if look else smooth(.881,.807,y)
         top=smooth(1.342,1.484,y)*.43
         influence('Chest',top,'Arm'+k)
         influence('Upper'+k,elbow-top,'Arm'+k)
@@ -585,7 +591,12 @@ def export_person(index,look=None):
     mesh.from_pydata((allv[:,[0,2,1]]*[-1.,1.,1.]).tolist(),[],F)
     mesh.polygons.foreach_set('use_smooth',np.ones(len(F),dtype=bool))
     colors=mesh.color_attributes.new(name='Pigment',type='BYTE_COLOR',domain='POINT')
-    data=np.c_[np.clip(A(C),0,1),np.ones(len(V))].astype(np.float32)
+    pigment=np.clip(A(C),0,1)
+    if '--fitting' not in sys.argv:
+        import drape
+        shadow=drape.shade(mesh,pigment,attr)
+        pigment=shadow if look else .66*shadow+.34*pigment
+    data=np.c_[pigment,np.ones(len(V))].astype(np.float32)
     colors.data.foreach_set('color_srgb',data.ravel())
     mesh.color_attributes.active_color=colors
     uv=mesh.uv_layers.new(name='SurfaceGroup')
@@ -594,9 +605,8 @@ def export_person(index,look=None):
     # Secondary coordinate holds the local eyelid weight in the face.
     blink=np.where(face & (attr==SKIN),np.clip(1.-np.hypot((abs(x)-.03)/.027,(y-1.615)/.019)**2,0.,1.)*smooth(.042,.077,z),0.)
     blink=np.where(blink!=0.,.5+.5*blink*np.clip((1.615-y)*84.,-1.,1.),.5)
-    if look:
-        # UV and UV2 together encode the full rest position of a garment.
-        blink=np.where(np.isin(attr,[WOOL,COAT,DENIM,SHOE,8]),.5+z,blink)
+    # UV and UV2 together encode the full rest position of a garment.
+    blink=np.where(np.isin(attr,[WOOL,COAT,DENIM,SHOE,8]),.5+z,blink)
     uvs=np.c_[attr[ids]/8.,1.-blink[ids]].astype(np.float32)
     uv.data.foreach_set('uv',uvs.ravel())
     yarn=mesh.uv_layers.new(name='ClothCoordinates')
@@ -634,9 +644,26 @@ if __name__=='__main__':
         for s in (-1,1):
             trousers(i,s);shoe(i,s);arm(i,s)
         export_person(i)
-    out=ROOT/'build/patrons'
+    # A reduced bind mesh really cuts skinning work on GL Compatibility.
+    # Merely trimming the render index buffer leaves all vertices to pose.
+    # Both meshes are exported under the same skin, including named binds.
+    for i in range(6):
+        hero=bpy.data.objects[f'Person{i}']
+        far=hero.copy()
+        far.data=hero.data.copy()
+        far.name=far.data.name=f'Distant{i}'
+        bpy.context.scene.collection.objects.link(far)
+        bpy.context.view_layer.objects.active=far
+        modifier=far.modifiers.new(name='Distance', type='DECIMATE')
+        modifier.ratio=.129
+        bpy.ops.object.modifier_move_to_index(modifier=modifier.name,index=0)
+        bpy.ops.object.modifier_apply(modifier=modifier.name)
+        print(far.name,len(far.data.vertices),'vertices',len(far.data.polygons),'faces')
+    out=ROOT/'build/wardrobe'
     out.mkdir(parents=True,exist_ok=True)
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'people.blend'),compress=True)
+    if '--fitting' in sys.argv:
+        sys.exit(0)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'memory/opera/patrons/people.glb'),export_format='GLB',export_animations=False,
         export_vertex_color='ACTIVE',export_skins=True,export_yup=True)

@@ -2,7 +2,7 @@
 
 ## Модели и лицензии
 
-В файл `memory/opera/patrons/people.glb` входят шесть вариантов прохожих с отдельными скелетами по 16 костей. Одежду, шапки, варежки, обувь, сумки, аксессуары, радужки глаз и зрачки строит `people.py`. В скрипте также заданы цвета, румянец, щетина, складки, швы и веса костей. Две текстурные развёртки хранят группу материала с коэффициентом моргания и локальные координаты текстиля. Базовые цвета записаны в атрибут `Pigment`.
+В файле `memory/opera/patrons/people.glb` шесть вариантов прохожих. Для каждого скелета из 16 костей есть полная сетка Person и облегчённая Distant. За 8 м от камеры движок переключает персонажа на облегчённую сетку, при приближении до 6,75 м возвращает полную. Игровая модель использует один материал и один меш. Одежду, шапки, варежки, сумки, аксессуары, радужки глаз и зрачки строит `people.py`. Лекала ботинок из `shoes.py` общие с ближней группой. В скрипте также заданы цвета, румянец, щетина, складки, швы и веса костей. Две текстурные развёртки хранят группу материала с коэффициентом моргания и локальные координаты текстиля. Базовые цвета записаны в атрибут `Pigment`.
 
 * Лица и мимика используют фрагменты [HM08 и морфы MPFB](https://github.com/makehumancommunity/mpfb2/tree/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data). Авторы исходных данных — Data Collection AB, Joel Palmius и Jonas Hauquier, 2020 г. [Лицензия на ассеты CC0 1.0](https://github.com/makehumancommunity/mpfb2/blob/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.ASSETS.md).
 * Из [системного комплекта MakeHuman](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), автор makehuman_system, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en), взяты модели причёсок braid01, short04, bob02, short01, ponytail01, глаз low-poly, бровей eyebrow001 и eyebrow006, зубов teeth_base и образцы цвета кожи young_caucasian_female, young_caucasian_male, middleage_caucasian_male. В игровой файл попадают только нужные фрагменты геометрии и выборки цвета.
@@ -13,18 +13,31 @@
 
 ```powershell
 py -3.13 art/stands/mh_assets.py
-blender --background --factory-startup --python-exit-code 1 --python art/patrons/people.py
-godot --headless --path . --import
-godot --headless --path . --script res://art/patrons/check.gd
+blender --background --factory-startup -noaudio -t 3 --python-exit-code 1 --python art/patrons/people.py
+blender --background --factory-startup -noaudio -t 3 --python-exit-code 1 --python art/patrons/tailor.py
+godot --headless --audio-driver Dummy --path . --import
+godot --headless --audio-driver Dummy --path . --script res://art/patrons/check.gd
+godot --headless --audio-driver Dummy --path . --script res://tests/footwear.gd
+godot --headless --audio-driver Dummy --path . --fixed-fps 30 --script res://tests/forecourt.gd
 ```
 
-Первая команда скачивает общие для стадиона и площади исходные данные в `build/arena/mh`. Blender перезаписывает редактируемую сцену `build/patrons/people.blend` и игровой GLB. При повторном экспорте из Blender важно оставить активными цвета вершин и обе UV-карты. Проверка проигрывает для каждого скелета три секунды ходьбы по дуге, проверяет координаты стоп, костей и кистей, пять поз и исчезновение прохожего между камерой и котом.
+Первая команда скачивает общие для стадиона и площади исходные данные в `build/arena/mh`. Blender пишет обе рабочие сцены в `build/wardrobe` и обновляет игровые GLB. В сцене `people.blend` две сетки каждой фигуры совмещены, для правки скрывайте вторую. При повторном экспорте из Blender важно оставить активными цвета вершин и обе UV-карты. `check.gd` проверяет походку по дуге, пять поз, заслонение кота и смену сеток. `footwear.gd` измеряет контакт настоящей подошвы со снегом и положение предметов в кистях. `forecourt.gd` проверяет уступающего прохожего и маршрут между ботинками.
 
 ## Восемь ближних зрителей
 
-Внутри площади используются те же исходные данные MakeHuman, что и у дальних групп. Восемь версий одежды для героев 37, 39, 42, 44, 47, 48, 54 и 69 и их скелеты хранятся отдельно в `memory/opera/patrons/front/Near.glb`. Вариант выбирается по месту человека на маршруте. Один и тот же человек остаётся в своей одежде независимо от расстояния до кота. Дополнительные кости ведут подол и шарф. Букеты с разными цветами и складками бумаги собираются в игре в `front/bouquet.gd`. Источники сканов перечислены в [описании тканей](textile/README.md) и в TEXTILE.md в сборке.
+Внутри площади используются те же исходные данные MakeHuman, что и у дальних групп. Восемь версий одежды для героев 37, 39, 42, 44, 47, 48, 54 и 69 и их скелеты хранятся отдельно в `memory/opera/patrons/front/Near.glb`. Вариант выбирается по месту человека на маршруте. Один и тот же человек остаётся в своей одежде независимо от расстояния до кота. Дополнительные кости ведут подол и шарф. У 42, 48, 54 и 69 свободный конец шарфа реагирует на порыв с задержкой, у 42 отдельно движется коса. Зонты собираются в `keepsake.gd`, букеты с разными цветами и складками бумаги в `front/bouquet.gd`. Источники сканов перечислены в [описании тканей](textile/README.md) и в TEXTILE.md в сборке.
 
-В окружении Python 3.11 с bpy 4.5.3 и numpy после получения общих данных MakeHuman запустить из корня проекта `python -B art/patrons/tailor.py`. Выкройки и детали ботинок находятся в `tailor.py` и `shoes.py` рядом с `people.py`. Скрипт сохраняет редактируемую сцену `build/patrons/front.blend` и игровой GLB. После импорта запустить `godot --headless --audio-driver Dummy --script res://tests/footwear.gd`. Для проверки уступающего прохожего и маршрута между сапогами запустить `godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tests/forecourt.gd`.
+Выкройки находятся в `tailor.py`. При сборке `drape.py` запекает мягкое затенение на стыках и в складках в цвета вершин. Для быстрой примерки можно дописать `-- --fitting` после имени скрипта. В этом режиме Blender сохраняет только сцену без запекания и не затрагивает GLB.
+
+Для просмотра формы без текстур выполнить из корня проекта
+
+```powershell
+blender -b --factory-startup -noaudio -t 3 --python-exit-code 1 --python art/patrons/inspection.py -- build/wardrobe/front.blend final
+blender -b --factory-startup -noaudio -t 3 --python-exit-code 1 --python art/patrons/inspection.py -- build/wardrobe/people.blend extra
+blender -b --factory-startup -noaudio -t 3 --python-exit-code 1 --python art/patrons/inspection.py -- build/wardrobe/people.blend far reduced
+```
+
+В `build/wardrobe` появятся виды спереди и сзади, крупные планы обуви, голов и подолов, а также отдельные виды фоновых моделей на обоих уровнях детализации. Для проверки запечённых цветов добавьте `color` в конец команды. Игровое освещение и материалы проверяются в самой сцене.
 
 ## Управление
 

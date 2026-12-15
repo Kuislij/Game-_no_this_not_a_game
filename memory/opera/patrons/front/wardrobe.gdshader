@@ -17,6 +17,7 @@ uniform sampler2D jeans_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D hide_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rime_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform int cut = 0;
+uniform int guest = -1;
 uniform bool green_hat = false;
 uniform float scale_weave = 1.;
 uniform float scale_knit = 1.8;
@@ -81,7 +82,7 @@ void fragment() {
 	float slope=smoothstep(.22,.91,up);
 	float flecks=0.;
 	if(group==0) {
-		color*=vec3(.964,.924,.907);
+		color*=vec3(1.,.959,.936);
 		spec=.12;
 		rough=.706;
 		rim=.18;
@@ -115,7 +116,19 @@ void fragment() {
 			grain=tex.b-.5;
 			float band=thread((p.x+.15*p.z)/.013,.115);
 			float rib=smoothstep(1.54,1.63,p.y);
-			color*=tint*(1.+grain*.84+.084*(snow.r-.5)+rib*(.017-.073*band));
+			color*=tint*(1.+grain*.89+.084*(snow.r-.5)+rib*(.017-.073*band));
+			// A contrasting yarn is woven into the long ends of the muffler.
+			// Pattern coordinates travel with the scarf, including its fringe.
+			if (guest==42||guest==48||guest==54) {
+				float fabric=(1.-smoothstep(.158,.202,abs(p.x)))*smoothstep(.912,.951,p.y)
+					*(1.-smoothstep(1.505,1.55,p.y))*smoothstep(.117,.155,p.z);
+				vec2 check=vec2(p.x+.084*p.y,p.y-.195*p.x)/.061;
+				float wool=thread(check.x,.073)+thread(check.y,.096);
+				float pin=thread(check.x+.179,.022)+thread(check.y+.196,.033);
+				vec3 stripe=(guest==42?vec3(.399,.094,.107):vec3(.192,.091,.073))*(.964+grain*.69);
+				color=mix(color,stripe,fabric*.37*min(wool,1.35));
+				color+=vec3(.105,.081,.047)*pin*fabric;
+			}
 			if(green_hat) {
 				float cap=smoothstep(1.555,1.61,p.y);
 				float row=p.y-.25*p.z+.013*p.x;
@@ -138,23 +151,31 @@ void fragment() {
 			if(cut<2) {
 				// Soft, a little fuzzy at the silhouette, darker in the nap.
 				float brush=cut==0?1.:.64;
-				color*=1.005+grain*.62*brush+wet*.116;
-				bump*=.79*brush;
+				color*=1.023+grain*.74*brush+wet*.136;
+				if(guest==47||guest==37) {
+					// Subtle overcheck on the split back and sleeves of the tweed.
+					float warp=(p.x+.246*p.z+.004*sin(p.y*18.+p.x*8.))/.081;
+					float weft=(p.y-.093*p.z+.004*cos(p.x*24.))/.089;
+					float window=thread(warp,.026)+thread(weft,.031);
+					float fine=thread(warp-.088,.012)+thread(weft+.077,.015);
+					color*=1.-.139*window+.076*fine;
+				}
+				bump*=.93*brush;
 				rough=.866+.31*(tex.a-.84)-.14*wet;
 				spec=.196;
-				rim=.183;
+				rim=.212;
 			} else {
 				color*=.99+grain*.353+.116*wet;
-				rough=.616+.45*(tex.a-.74)-.19*wet;
+				rough=.652+.45*(tex.a-.74)-.19*wet;
 				bump*=.53;
 				spec=.32;
 				rim=.099;
 				if(cut==2) {
 					// The panel geometry already forms the baffles and dark
 					// seams. Only change the face fabric and wet highlights.
-					color*=1.+.037*(snow.a-.5);
-					rough-=.089+.066*(snow.a-.5);
-					spec=.364;
+					color*=1.+.061*(snow.a-.5);
+					rough-=.1+.063*(snow.a-.5);
+					spec=.339;
 				} else if(cut==4) {
 					float grid=thread((p.x+.39*p.z)/.009,.057)+thread(p.y/.009,.057);
 					color*=.991+.055*grid;
@@ -167,8 +188,12 @@ void fragment() {
 			grain=tex.b-.5;
 			float fade=exp(-88.*(p.y-.483)*(p.y-.483));
 			float cuff=1.-smoothstep(.097,.205,p.y+.043*(snow.r-.5));
-			color*=tint*(1.013+(.52+.28*wash)*grain+.157*(snow.r-.5)
-				+wash*.177*fade-.17*cuff);
+			color*=tint*(1.046+(.55+.35*wash)*grain+.191*(snow.r-.5)
+				+wash*.221*fade-.161*cuff);
+			if (guest==47||guest==39) {
+				float narrow=thread((p.x+.199*p.z+.0027*sin(41.*p.y))/.012,.071);
+				color*=1.+.103*narrow;
+			}
 			rough=.799+.29*(tex.a-.81)-.117*cuff;
 			spec=.193;
 			rim=.109;
@@ -182,9 +207,15 @@ void fragment() {
 			float wet=1.-smoothstep(.037,.101,p.y+.037*(snow.r-.5)+.011*(snow.a-.5));
 			float salt=1.-smoothstep(.0008,.006,abs(p.y-.047+.023*(snow.r-.5)+.009*(snow.a-.5)));
 			bool sole=group==8;
-			color*=1.042+(sole?.153:.359-.093*polish)*grain-.149*wet+.079*(snow.a-.5);
+			float toe=smoothstep(.094,.181,p.z)*(1.-smoothstep(.069,.114,p.y));
+			color*=1.064+(sole?.153:.411-.093*polish)*grain-.149*wet+.097*(snow.a-.5);
+			if(!sole) {
+				// Worn wax on the crown catches a streetlamp before the quarters.
+				color*=1.-.102*polish*toe;
+				color+=vec3(.122,.083,.049)*toe*smoothstep(.51,.81,snow.b)*polish;
+			}
 			color+=vec3(.068,.073,.078)*salt*smoothstep(.21,.56,snow.a);
-			rough=(sole?.735:.584-.127*polish)+.37*(tex.a-.667)-.139*wet;
+			rough=(sole?.762:.57-.137*polish-.104*toe*polish)+.37*(tex.a-.667)-.14*wet;
 			spec=sole?.198:.317+.137*polish;
 			bump*=sole?.32:.93-.31*wet;
 			rim=sole?.023:.072;
@@ -203,7 +234,8 @@ void fragment() {
 		if(group==5||group==8)exposure=1.;
 		float layer=retention*flecks*slope*exposure*dust*top;
 		if(group==5||group==8) {
-			layer+=.247*(1.-smoothstep(.011,.041,p.y+.018*(snow.r-.5)))*(.115+snow.g+.52*snow.a);
+			layer+=.478*(1.-smoothstep(.009,.049,p.y+.025*(snow.r-.5)))*(.115+snow.g+.52*snow.a);
+			layer+=.115*pow(slope,2.)*smoothstep(.117,.162,p.z)*(1.-smoothstep(.079,.14,p.y));
 		}
 		layer=clamp(layer*flurries,.0,.76);
 		color=mix(color,vec3(.906,.937,.984),layer);

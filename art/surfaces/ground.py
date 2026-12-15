@@ -71,6 +71,11 @@ for cx,cz in [(float(cx),float(cz)) for cx,cz in standing]+[(19.07,12.41),(20.13
 depth*=.07+.93*soft(np.abs(z-9.37),.31,.86)
 height=bed+np.maximum(0,depth)
 height*=soft(x,16.5,17.1)*soft(28.5-x,0,.62)*soft(z,-12,-11.08)*soft(18-z,0,.572)
+# Packed snow bridges deep joints under the cat at the square entrance.
+# Leave the scanned paving relief intact beyond this sheltered patch.
+footprint=((x-22.65)/.40)**2+((z-15.)/.59)**2
+bridge=1.-soft(footprint,.57,1.58)
+height+=(.00045*np.tanh(height/.003)-height)*bridge
 dz,dx=np.gradient(height,zs,xs)
 normal=np.stack((-dx,np.ones_like(dz),-dz),axis=-1)
 normal/=np.linalg.norm(normal,axis=-1)[:,:,None]

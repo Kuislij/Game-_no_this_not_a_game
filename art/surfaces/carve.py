@@ -119,6 +119,16 @@ def snow(p,w,d,thick=.045,nx=48,nz=35,bank=.032,ledge=False,wiped=False):
             if wiped:
                 mark=exp(-((ux+.12)/.22)**2-((uz-.47)/.185)**2)+exp(-((ux-.43)/.125)**2-((uz+.24)/.28)**2)
                 h-=mark*thick*(1.24+f*.64+s*.34)
+            if ledge or wiped:
+                # The wind scours a shallow track down the middle. Compress
+                # only this strip. Preserve the raised rims and the ragged lip.
+                path=abs(px-22.65+.011*sin(4.5*pz)+.008*f)
+                taper=min(1.,max(0.,(path-.209)/.128))
+                blend=taper*taper*(3.-2.*taper)
+                level=3.38-y if ledge else 0.
+                packed=level+.00051*math.tanh((h-level)/.0052)
+                rim=min(1.,max(0.,(lip-.045)/.095))
+                h+=(packed-h)*(1.-blend)*rim*rim*(3.-2.*rim)
             # Rounded, locally wind-eroded corners.
             change=max(0.,-.08+abs(ux*uz))**1.7
             pts.append((px+ux*(.052*s+.029*f+.014*t-.48*change)*exp(-a*22),y+h,pz+uz*(.042*s+.021*f+.011*t-.42*change)*exp(-b*20)))

@@ -51,6 +51,24 @@ func _exercise():
         p.position.x=.48
         for f in 12:p.tick(DT,.0,Vector3(0,0,-1.))
         _test(p.fade==1. and p.actor.visible,"dithering at the edge")
+        # A camera moving through the return band must not flip repeatedly
+        # between the full and reduced meshes, or detach the single skin.
+        var full:Mesh=p.actor.mesh
+        var skin:Skin=p.actor.skin
+        var start:Vector3=camera.position
+        camera.position=p.position+Vector3(0,.5,12.)
+        p.tick(DT,.0,Vector3(0,0,-1.))
+        var far_mesh:Mesh=p.actor.mesh
+        _test(far_mesh.get_surface_count()==1 and far_mesh!=full,"missing distance mesh")
+        _test(3*far_mesh.get_faces().size()<full.get_faces().size(),"insufficient distance reduction")
+        var reduced:=true
+        for z in [7.4,6.45,7.4]:
+            if z==6.45:reduced=false
+            camera.position=p.position+Vector3(0,.5,z)
+            p.tick(DT,.0,Vector3(0,0,-1.))
+            _test(p.actor.skin==skin and skin.get_bind_count()==16,"distance skin changed")
+            _test(p.actor.mesh==(far_mesh if reduced else full),"distance switch")
+        camera.position=start
         p.free()
     print("Sole contacts in three seconds ",_contacts)
     print("Winter pedestrian check ", "FAILED" if _failed else "OK")

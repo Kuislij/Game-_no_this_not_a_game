@@ -7,6 +7,8 @@ uniform float blink = 0.;
 uniform vec3 tint = vec3(1.);
 uniform float dye = 0.;
 uniform float flurries = 1.;
+uniform sampler2D hide_map : filter_linear_mipmap,repeat_enable;
+uniform sampler2D rime_map : filter_linear_mipmap,repeat_enable;
 varying vec3 local;
 varying float up;
 void vertex(){
@@ -14,6 +16,10 @@ void vertex(){
     if(group==0)VERTEX.y+=.0125*(UV.y-.5)*blink;
     if(group==7)VERTEX.z+=.022*blink;
     local=VERTEX;
+    if((group>=2&&group<=5)||group==8){
+        float depth=UV.y-.5;
+        local=vec3(UV2-vec2(.462,.294)*depth,depth);
+    }
     up=normalize(MODEL_NORMAL_MATRIX*NORMAL).y;
 }
 float hash(vec2 p){
@@ -72,15 +78,30 @@ void fragment(){
             color*=.879+.059*sin(99.*p.y+13.*p.x+sin(54.*p.x+p.z*31.));
         }else rough=.936;
         rough=clamp(rough+.12*grain-.17*near*weft,.55,.985);
-    }else if(group==5){
-        rough=.69;
-        spec=.296;
-        color*=.917+frost(yarn*167.)*.107;
+    }else if(group==5||group==8){
+        // The crossing pedestrian can pass within half a metre of the cat.
+        // A single oblique projection keeps the leather fixed to the boot.
+        vec2 st=vec2(p.x-.57*p.z,p.y+.63*p.z);
+        vec4 leather=texture(hide_map,st/.196);
+        vec4 weather=texture(rime_map,st/.264);
+        bool sole=group==8;
+        float wet=1.-smoothstep(.033,.107,p.y+.039*(weather.r-.5));
+        float salt=1.-smoothstep(.001,.007,abs(p.y-.047+.024*(weather.r-.5)+.011*(weather.a-.5)));
+        color*=1.064+(sole?.156:.405)*(leather.b-.5)-.174*wet+.103*(weather.a-.5);
+        color+=vec3(.082,.085,.092)*salt*smoothstep(.22,.62,weather.a);
+        rough=clamp((sole?.807:.595)+.42*(leather.a-.691)-.101*wet,.34,.93);
+        spec=sole?.196:.366;
+        rim=sole?.023:.072;
+        vec2 grain=(leather.rg-.5)*(sole?.26:.87);
+        vec3 change=dFdx(st.x)*cross(dFdy(VERTEX),NORMAL)+dFdy(st.x)*cross(NORMAL,dFdx(VERTEX));
+        vec3 shift=dFdx(st.y)*cross(dFdy(VERTEX),NORMAL)+dFdy(st.y)*cross(NORMAL,dFdx(VERTEX));
+        NORMAL=normalize(NORMAL+change*grain.x*inversesqrt(max(dot(change,change),1e-14))
+                       +shift*grain.y*inversesqrt(max(dot(shift,shift),1e-14)));
     }else{
         spec=.445;
         rough=.31;
     }
-    if(group>0&&group<6){
+    if((group>0&&group<6)||group==8){
         float slope=smoothstep(.273,.908,up);
         vec2 at=yarn;
         float flakes=frost(at*116.);
@@ -88,7 +109,7 @@ void fragment(){
         float pile=smoothstep(.39,.8,dust*.67+flakes*.39);
         float weight=flurries*slope*(.025+pile*.493+.307*smoothstep(.82,.91,flakes));
         if(p.y<.85&&group!=5)weight*=.226;
-        if(group==5)weight+=.32*(1.-smoothstep(-.012,.051,p.y))*dust;
+        if(group==5||group==8)weight+=.423*(1.-smoothstep(-.012,.051,p.y))*dust;
         weight=clamp(weight,.0,.764);
         color=mix(color,vec3(.912,.944,.995),weight);
         rough=mix(rough,.91,weight);
@@ -96,7 +117,7 @@ void fragment(){
     if(group==0)color*=vec3(.964,.924,.907);
     if(group==4)color*=1.104;
     if(group==3)color*=1.055;
-    if(group==5)color*=1.141;
+    if(group==5)color*=1.037;
     ALBEDO=OUTPUT_IS_SRGB?color:pow(color,vec3(2.2));
     // Approximate the cool bounce off the snow on shaded surfaces only.
     float bounce=(1.-smoothstep(-.26,.84,up))*.48+.52;

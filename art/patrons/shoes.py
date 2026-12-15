@@ -34,11 +34,11 @@ cuffs = {
 tucked = (37, 42, 44, 54)
 # Half-width at the ball, sole, heel lift, toe spring, upper, trim, sole, thread.
 cuts = {
-    37: (49, 16, 29, 7, "602c29", "391e22", "231c1d", "ab7153"),  # oxblood strap
+    37: (50, 16, 34, 8, "773b35", "441f24", "231c1d", "bd8b71"),  # oxblood strap
     39: (56, 20, 9, 6, "593a2c", "312120", "201e21", "90633f"),  # cap-toe Derby
-    42: (48, 14, 33, 6, "2d2429", "402932", "17161a", "855843"),  # long riding boot
+    42: (49, 15, 36, 8, "48272d", "703439", "211c20", "ae7958"),  # long riding boot
     44: (62, 33, 5, 10, "a39383", "504949", "474343", "c5b8a7"),  # insulated overshoe
-    47: (55, 19, 13, 7, "77432a", "33282a", "262326", "c69562"),  # Chelsea
+    47: (56, 20, 17, 7, "8c4b2b", "472a25", "272126", "c69562"),  # Chelsea
     48: (63, 28, 8, 11, "966241", "453632", "202127", "c18859"),  # lugged mountaineer
     54: (54, 22, 12, 8, "4f3932", "302423", "302a28", "bc9672"),  # shearling lace-up
     69: (59, 24, 10, 14, "262b37", "505a60", "24262b", "ae8144"),  # runner
@@ -174,14 +174,18 @@ class Boot:
     def level(self, z):
         return self.sole + self.floor(z) + self.lift * (1.0 - ease(-19, 91, z))
 
-    def bottom(self):
+    def bottom(self, everyday=False):
         z = 50.0 + 144.0 * self.c
         offset, radius = self.foot(z)
         half = np.sign(self.s) * radius
         arch = (1.0 - ease(48.0, 86.0, z)) * ease(-34.0, 8.0, z)
         # Recessed waist, segmented midsole, outsole and rolled storm welt.
         rise = self.lift if self.id not in (44, 48, 69) else 1.7
-        lo = self.floor(z) + 4.0 + rise * (1.0 - ease(-19.0, 77.0, z))
+        lo = (
+            self.floor(z)
+            + (7.2 if self.heavy else 4.0)
+            + rise * (1.0 - ease(-19.0, 77.0, z))
+        )
         lo += arch * (6.0 if self.slim else 4.0)
         hi = self.level(z)
         edge = self.thread * 0.68 if self.id != 69 else self.p.col("777877")
@@ -221,10 +225,24 @@ class Boot:
         self.strip(
             [upper[:17], [upper[0], *upper[:15:-1]]], self.dark * 0.73, self.rubber
         )
-        self.line([*sole[8], sole[8][0]], 1.03, edge * 1.16, self.rubber, 4)
+        self.line([*sole[8], sole[8][0]], 1.19, edge * 1.26, self.rubber, 5)
+        if self.heavy:
+            self.line([*sole[5], sole[5][0]], 1.54, self.dark * 0.72, self.rubber, 4)
+        if not everyday:
+            self.stitch([*sole[8], sole[8][0]], self.thread * 1.22)
         if self.id in (37, 39, 42, 47, 54):
             self.heel()
-        self.tread()
+        if everyday:
+            # A continuous wear layer replaces the individual beveled cleats.
+            if self.id in (44, 48, 69):
+                land = self.floor(z)
+            else:
+                land = self.floor(z) + rise * (1.0 - ease(-19.0, 77.0, z))
+            pad = np.c_[offset + half * 0.904, land, 50.0 + (z - 50.0) * 0.971]
+            self.closed([pad, lower], self.dark, self.rubber)
+            self.strip([[pad[0], *pad[:15:-1]], pad[:17]], self.dark, self.rubber)
+        else:
+            self.tread()
 
     def heel(self):
         # Stacked leather on a non-slip rubber lift. The heel breast is
@@ -274,7 +292,7 @@ class Boot:
             height = self.level(z) - land
             for sign in (-1, 1):
                 u0 = 0.06
-                u1 = 0.925 if self.heavy else 0.85
+                u1 = 1.016 if self.heavy else 0.89
                 length = pitch * 0.295
                 slant = (4.1 if self.heavy else 2.0) * (1 if k % 2 else -1)
                 points = [
@@ -343,10 +361,10 @@ class Boot:
         profiles = [
             (-2, 187, -88, 0.931, 0.0),
             (4, 189, -90, 0.937, 0.0),
-            (17, 185, -91, 0.963, 0.02),
-            (29, 173, -91, 0.956, 0.07),
-            (38, 148, -91, 0.944, 0.15),
-            (44, 119, -90, 0.91, 0.26),
+            (17, 186, -91, 0.966, 0.02),
+            (28, 173, -91, 0.955, 0.10),
+            (36, 150, -91, 0.914, 0.17),
+            (42, 119, -90, 0.89, 0.27),
             (48, 98, -89, 0.905, 0.37),
             (55, 80, -87, 0.894, 0.50),
             (64, 69, -84, 0.885, 0.66),
@@ -372,8 +390,19 @@ class Boot:
             # Fine compression lines where the vamp flexes, fading into the quarters.
             pinch = max(0.0, 1.0 - abs(j - 6.0) * 0.29) * np.maximum(self.c, 0.0) ** 2
             bend = (1.16 * sin(j * 2.7 + 0.61 * self.id) + 0.83 * fold) * pinch
-            y += bend * (0.52 if self.id == 69 else 0.85)
-            z += bend * 1.14
+            y += bend * (0.64 if self.id == 69 else 1.43)
+            z += bend * 1.43
+            # Rounded, polished toe. Hollow the waist below the lacing and
+            # bring the ankle bones out as the vamp starts to turn vertical.
+            y -= (
+                (5.4 if self.heavy else 4.2)
+                * self.s**2
+                * ease(58.0, 133.0, z)
+                * ease(1.0, 4.0, j)
+            )
+            hollow = np.exp(-(((z - 13.0) / 35.0) ** 2)) * ease(1.0, 4.0, j)
+            x -= self.s * (hollow * (4.6 - self.s * 2.7))
+            y += 2.35 * ease(82.0, 126.0, z) * ease(1.0, 4.0, j) * self.c**4
             tint = (0.78 + 0.215 * ease(0, 2, j)) * (
                 0.946 + 0.086 * self.c + 0.047 * fold
             )
@@ -406,6 +435,13 @@ class Boot:
                 1
             ] * belly
             wave = wr * (1.9 + 1.23 * np.sin(3.0 * a + 0.8 * i))
+            tension = np.exp(-(((y - 162.0) / 43.0) ** 2)) * (1.0 - ease(0.52, 0.92, t))
+            arch = np.exp(-(((y - 142.0) / 38.0) ** 2)) * np.sin(pi * t)
+            short = 3.12 * tension * np.sin(2.24 * i + 2.42 * self.s + 0.33 * self.side)
+            wave += short
+            if self.slim:
+                wave -= arch * 5.25
+                wave += 3.87 * np.sin(pi * t) ** 2
             if self.id == 44:
                 wave += 3.4 * sin(5.0 * pi * t)
             if self.id in (42, 54):
@@ -415,8 +451,15 @@ class Boot:
             ) * self.c
             x = (rx + wave) * self.s
             rank = y + (1.0 - belly) * np.sin(2 * a + 1.64 * i) * 1.57
+            if self.id == 42:
+                rank += 8.7 * self.s * belly
+                z -= 5.81 * np.sin(t * pi) ** 2
             tint = (
-                0.95 + 0.014 * wave + 0.046 * self.c + 0.045 * np.sin(3.0 * a + 1.2 * i)
+                0.934
+                + 0.014 * wave
+                + 0.033 * short
+                + 0.046 * self.c
+                + 0.045 * np.sin(3.0 * a + 1.2 * i)
             )
             fabric = self.trim if self.id == 48 and t > 0.66 else self.hide
             P.append(np.c_[x, rank, z])
@@ -435,7 +478,7 @@ class Boot:
             inners.append(
                 np.c_[
                     self.cuff[0] * self.s * x,
-                    np.full(N, h + y),
+                    P[-1][:, 1] + y,
                     self.cuff[1] * self.c * z,
                 ]
             )
@@ -511,7 +554,7 @@ class Boot:
             if np.linalg.norm(b - a) < 6.0:
                 continue
             mid = (a + b) * 0.5
-            self.line([mid * 0.35 + a * 0.65, mid * 0.35 + b * 0.65], 0.76, color, n=3)
+            self.line([mid * 0.35 + a * 0.65, mid * 0.35 + b * 0.65], 0.96, color, n=4)
 
     def toe_cap(self, station):
         """Close the toe-cap seam at both sides of the welt, at constant Z."""
@@ -590,7 +633,7 @@ class Boot:
             (0.0, 6.15),
         ]
         pts = [self.q(top - f * width, j, 6.0) for f, j in corners]
-        self.line(pts, 1.58, self.gold, self.p.METAL, 6)
+        self.line(pts, 1.98, self.gold, self.p.METAL, 6)
         self.line(
             [self.q(top - width * 0.5, j, 6.6) for j in (5.8, 6.9, 8.35)],
             1.24,
@@ -667,7 +710,7 @@ class Boot:
             self.line(
                 [self.q(last, j * s, 6.2) for j in (2.26, 1.0, 0.0)], width, cord, wool
             )
-        self.stud(self.q(last, 0.0, 7.4), (4.36, 3.17, 4.36), cord, wool)
+        self.stud(self.q(last, 0.0, 7.4), (5.66, 4.17, 4.86), cord, wool)
         if loops:
             for sign in (-1, 1):
                 path = []
@@ -676,8 +719,8 @@ class Boot:
                     path.append(
                         self.q(
                             last + 0.71 * sin(a) - 0.3 * u,
-                            sign * 3.38 * u,
-                            8.0 + 6.0 * u,
+                            sign * 3.75 * u,
+                            8.0 + 10.0 * u,
                         )
                     )
                 self.line(path, width * 0.92, cord, wool)
@@ -788,6 +831,59 @@ class Boot:
             self.line([row[2] for row in grid], 1.28, self.thread, self.p.WOOL, 4)
         self.loop(16, self.dark)
 
+    def brogue(self):
+        """A low wing on the burnished Chelsea toe with punched medallion."""
+        for side in (-1, 1):
+            route = [
+                (4.66, 0.0),
+                (4.21, 0.56),
+                (3.955, 1.31),
+                (3.78, 1.94),
+                (3.74, 2.52),
+                (3.88, 3.04),
+                (4.03, 3.61),
+                (4.0, 4.18),
+                (3.72, 4.87),
+                (3.32, 5.51),
+                (2.86, 6.14),
+                (2.17, 6.59),
+                (0.16, 7.27),
+            ]
+            band = [
+                [self.q(t + d, j * side, h) for t, j in route]
+                for d, h in [(-0.16, 0.45), (-0.07, 1.37), (0.20, 1.85), (0.36, 0.36)]
+            ]
+            self.strip(band, self.trim * 1.35)
+            self.line(band[2], 0.91, self.trim * 0.88)
+            for d, j in [
+                (0.14, 0.46),
+                (0.6, 0.81),
+                (1.2, 0.43),
+                (1.6, 0.95),
+                (1.46, 1.66),
+                (1.0, 1.85),
+            ]:
+                pt = self.q(2.94 + 0.34 * d, j, 1.12)
+                pt[0] *= side
+                self.stud(pt, (1.33, 0.68, 1.25), self.trim * 0.71, self.p.SHOE, n=6)
+
+    def stay(self):
+        """Reinforced heel pull and rounded copper rivets in the backstay."""
+        for s in [-1, 1]:
+            self.stud(self.q(3.1, 12.42 * s, 3.13), (2.2, 2.21, 2.29), self.gold, n=7)
+        grid = [
+            [
+                self.q(t, 16 + d, 4.92 + 2.42 * ease(3.0, 6.0, t))
+                for d in (-1.0, -0.8, 0.0, 0.8, 1.0)
+            ]
+            for t in np.linspace(0.878, 7.15, 10)
+        ]
+        self.strip(grid, self.trim)
+        for i in [1, -2]:
+            self.line([row[i] for row in grid], 1.0, self.thread, n=4)
+        self.line(grid[0], 1.4, self.trim * 0.83, n=4)
+        self.stud(self.q(3.96, 16.0, 6.41), (3.04, 3.04, 1.8), self.thread, n=8)
+
     def details(self):
         i, h = self.id, self.rim
         self.stalk(15.51, 1.5, h - 0.2, self.trim * 1.27)
@@ -827,28 +923,33 @@ class Boot:
             self.lace([5.84, 6.79, 7.92, 9.17, 10.57], self.p.col("835f4b"), 1.64)
         elif i == 42:
             self.strap(h - 2.0, 1.88)
+            self.backstay(10.61)
+            self.quarters(7.21)
             self.stalk(9.0, 0.1, h - 0.1, self.trim * 1.23)
             self.stalk(-8.4, 0.1, h - 0.1, self.trim)
             self.stalk(-8.0, 0.1, h - 0.4, self.gold * 0.76)
             self.stud(self.q(h - 1.0, -8.0, 3.0), (2.6, 6.54, 2.3), self.gold)
-            self.band(11.34, 12.41, self.trim, 2.2)
-            self.stud(self.q(11.86, 8.52, 2.95), (2.12, 3.8, 3.8), self.gold)
+            self.strap(11.66, 1.48)
             self.band(h - 0.84, h - 0.27, self.trim)
         elif i == 44:
             for t in (10.4, 12.6, 14.7, 16.9):
                 self.band(t - 0.67, t + 0.75, self.hide * 1.035, 4.1, self.p.WOOL)
             self.band(h - 1.0, h - 0.17, self.trim, 2.1, self.p.WOOL)
             self.seam(3.21, -16.0, 16.0, self.thread * 0.76)
-            self.lace(
-                [6.33, 8.55, 10.85, 13.89, 16.14], self.p.col("403839"), 2.4, False
-            )
+            self.backstay(10.58, self.trim)
+            self.toe_cap(137.0)
+            self.lace([6.33, 8.55, 10.85, 13.89, 16.14], self.p.col("603f32"), 2.65)
+            self.loop(16, self.trim)
         elif i == 47:
+            self.brogue()
             self.elastic()
             self.backstay(10.73)
         elif i == 48:
+            self.toe_cap(138.0)
             self.seam(2.71, -16.0, 16.0, self.thread * 0.87)
             self.quarters(6.13)
             self.backstay(10.3, self.trim)
+            self.stay()
             self.band(h - 2.26, h - 0.35, self.p.col("34323a"), 4.3, self.p.WOOL)
             self.lace(
                 [5.38, 6.56, 7.71, 9.1, 10.8, 12.84, 14.16], self.p.col("c59a72"), 2.02

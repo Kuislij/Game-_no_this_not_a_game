@@ -40,6 +40,7 @@ static func material(guest_id:int) -> ShaderMaterial:
 	cloth.set_shader_parameter("polish",recipe[4])
 	cloth.set_shader_parameter("retention",recipe[5])
 	cloth.set_shader_parameter("green_hat",guest_id == 54)
+	cloth.set_shader_parameter("guest",guest_id)
 	cloth.set_shader_parameter("swatch",Vector2(fposmod(.41421356*guest_id,1.),fposmod(.61803399*guest_id,1.)))
 	cloth.set_shader_parameter("tint",Vector3.ONE)
 	cloth.set_shader_parameter("dye",0.)
