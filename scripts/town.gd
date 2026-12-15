@@ -123,6 +123,13 @@ func _tree(p: Vector3, h: float) -> void:
 
 
 func _lamp(p: Vector3, h: float) -> void:
+	var glow := OmniLight3D.new()
+	glow.position = p + Vector3.UP*(h-0.18)
+	glow.light_color = Color("ffbf76")
+	glow.omni_range = h*1.67
+	glow.omni_attenuation = 0.84
+	glow.light_energy = 0.52
+	add_child(glow)
 	_part("round", p + Vector3.UP*0.12, Vector3(0.32,0.25,0.32), STEEL)
 	_part("pillar", p + Vector3.UP*h*0.5, Vector3(0.083,h,0.083), DARK)
 	_part("pillar", p + Vector3.UP*(h-0.44), Vector3(0.26,0.17,0.26), GOLD)

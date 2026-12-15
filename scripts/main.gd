@@ -47,6 +47,7 @@ var viewed := 0
 var aim := Vector2.ZERO
 var count := 0
 var slider := 0.0
+var beat := 0.0
 var pulse := -1
 var last_note := -1
 var echo_time := 0.0
@@ -92,27 +93,27 @@ func _lights() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("102541")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b0cdfd")
-	env.ambient_light_energy = 0.72
+	env.ambient_light_color = Color("93b5fb")
+	env.ambient_light_energy = 0.47
 	sky.environment = env
 	add_child(sky)
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
-	sun.position = Vector3(5,12,8)
+	sun.position = Vector3(-8,12,7)
 	sun.look_at(Vector3.ZERO)
-	sun.light_energy = 1.02
+	sun.light_energy = 0.52
 	sun.light_color = Color("ffead5")
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 85.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.shadow_opacity = 0.7
+	sun.shadow_opacity = 0.74
 	sun.shadow_normal_bias = 0.65
 	var rim := DirectionalLight3D.new()
 	add_child(rim)
-	rim.position = Vector3(-5,5,-12)
+	rim.position = Vector3(6,5,-12)
 	rim.look_at(Vector3.ZERO)
 	rim.light_color = Color("8baaff")
-	rim.light_energy = 0.35
+	rim.light_energy = 0.15
 
 
 func _site(n: int) -> void:
@@ -289,6 +290,7 @@ func _focus() -> void:
 		timer = 0.0
 		feedback = 0.0
 		slider = 0.0
+		beat = 0.0
 		info_time = 0.0
 		aim = Vector2(452,285)
 		destination.clear()
@@ -314,7 +316,8 @@ func listening() -> bool:
 
 func _puzzle(delta: float) -> void:
 	if stage == 0:
-		slider = pingpong(timer*(0.62+0.07*count),1.0)
+		beat += delta*(0.62+0.07*count)
+		slider = pingpong(beat,1.0)
 	elif stage == 1:
 		aim = (aim + _direction()*400*delta).clamp(Vector2(65,110), Vector2(1215,542))
 	else:
@@ -504,6 +507,8 @@ func _key(k: int) -> void:
 func _click(p: Vector2) -> void:
 	var id := ui.hit(p)
 	if id != "":
+		# Ignore stale hit areas if multiple input events arrive before the next draw.
+		ui.buttons.clear()
 		act(id)
 		return
 	if overlay != "":

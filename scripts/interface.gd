@@ -189,9 +189,9 @@ func _roam() -> void:
 	_button("sound","М   " + ("Выкл" if game.muted else "Звук"),Rect2(1027,98,93,39),false,16)
 	_button("pause","Пауза  II",Rect2(1130,22,126,68),false,19)
 	if game.info_time > 0.0:
-		_box(Rect2(171,563,938,51),Color("102541f5"),13)
-		_star(Vector2(200,588),11,GOLD)
-		_text(game.info,224,596,20,SILK,860,CENTER)
+		_box(Rect2(171,145,938,51),Color("102541f5"),13)
+		_star(Vector2(200,170),11,GOLD)
+		_text(game.info,224,178,20,SILK,860,CENTER)
 	if found == 3:
 		_button("focus","Пробел    •    Открыть камеру" if game.near_pad() else "Иди к значку камеры   →",Rect2(411,634,458,61),true,22)
 	else:
