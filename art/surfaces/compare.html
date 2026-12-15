@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Муршрут · Донбасс Опера</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--panel:#1a222e;--accent:#f4c38d;--ink:#f3f2ef;--sub:#b5c3d6;--rule:#384557}
+body{margin:0 auto;background:#0d121b;color:var(--ink);font:15px/1.36 'Segoe UI',sans-serif;padding:16px clamp(14px,3vw,46px) 25px;max-width:2020px}
+header,nav,footer,.tools,.transport{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.tools{justify-content:space-between}
+header{margin-bottom:14px}
+h1{font:500 clamp(26px,3vw,38px)/1.07 Georgia,serif;letter-spacing:-.7px;margin:6px 0}
+h1 span{font-size:.77em;color:var(--sub)}
+.tiny{font:600 11px/1.6 'Segoe UI',sans-serif;letter-spacing:1.9px;text-transform:uppercase;color:var(--accent)}
+a{color:inherit;text-underline-offset:4px;text-decoration-color:#78879c}
+nav{gap:15px;font-size:14px}
+button,select{border:1px solid var(--rule);border-radius:8px;cursor:pointer;background:var(--panel);padding:9px 13px;color:inherit;font:inherit}
+button:hover,a:hover{color:var(--accent)}
+button[aria-pressed=true]{color:#1b222e;background:var(--accent);border-color:transparent}
+select{max-width:100%;font-weight:550;min-width:216px}
+#scene{position:relative;overflow:hidden;aspect-ratio:16/9;background:#080e15;max-width:calc((100vh - 230px)*1.77777);margin:auto;border-radius:10px;box-shadow:0 12px 35px #0006;--cut:50%;isolation:isolate}
+#scene:fullscreen{border-radius:0;width:100vw;height:100vh;max-width:none;display:grid;place-items:center}
+#plate{position:relative;aspect-ratio:16/9;width:100%;user-select:none;touch-action:pan-y}
+#scene:fullscreen #plate{width:min(100vw,177.7777778vh)}
+#plate img{position:absolute;width:100%;height:100%;inset:0;object-fit:contain;pointer-events:none}
+#left{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#rule{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;box-shadow:0 0 4px #000a;background:#fff9de;pointer-events:none}
+#rule b{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);border-radius:50%;width:41px;height:41px;text-align:center;line-height:39px;font-size:18px;background:#0c1322de;border:1px solid #fff9de;letter-spacing:3px;padding-left:3px}
+#split{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+#plate:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+.tag{position:absolute;top:14px;left:14px;color:#fff;letter-spacing:1.3px;background:#0b0f18d9;border:1px solid #fff3;border-radius:6px;padding:5px 11px;font-size:12px;pointer-events:none}
+#tagR{left:auto;right:14px}
+.tools{margin:12px 0}
+.transport{gap:7px;min-width:0}
+#frame{font-variant-numeric:tabular-nums;color:var(--sub);padding-left:4px}
+#prev,#next{font-size:21px;line-height:20px}
+footer{color:var(--sub);font-size:13px;border-top:1px solid var(--rule);padding-top:10px}
+#list{display:flex;overflow-x:auto;gap:8px;scrollbar-width:thin;margin:16px 0 13px;padding:0 0 9px}
+#list button{width:128px;min-width:106px;flex:1 0 106px;padding:2px;line-height:1;border:2px solid transparent;position:relative;background:transparent}
+#list button[aria-pressed=true]{border-color:var(--accent)}
+#list button img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+#list button small{position:absolute;right:4px;bottom:5px;color:white;background:#0e151dca;padding:3px 5px;border-radius:4px}
+#notice{position:absolute;inset:44% 15% auto;text-align:center;background:#090e18db;padding:10px;color:#fff}
+@media(max-width:850px){#scene{max-width:100%}#jump{min-width:145px}#frame{display:none}header{gap:6px}nav{gap:12px}button,select{padding:9px}#rule b{width:30px;height:30px;line-height:27px;font-size:13px}.tag{top:7px;left:7px;font-size:11px;padding:4px 8px}#tagR{right:7px}footer{gap:14px}}
+@media(max-height:650px){#scene{max-width:100%}}
+</style></head>
+<body>
+<header><div><div class="tiny">Муршрут &nbsp; / &nbsp; Зимняя улица</div><h1>Донбасс Опера</h1></div>
+<nav><a href="before.mp4">Видео до</a><a href="after.mp4">Видео после</a><a href="performance/results.csv">Замеры RTX 3050</a></nav></header>
+<main>
+<div class="tools">
+<div class="transport"><button id="prev" aria-label="Предыдущая точка">‹</button><select id="jump" aria-label="Точка маршрута"></select><button id="next" aria-label="Следующая точка">›</button><span id="frame" aria-live="polite"></span></div>
+<div class="transport"><button id="game" aria-pressed="true">В игре</button><button id="clay" aria-pressed="false">Без текстур</button><button id="max">На весь экран</button></div>
+</div>
+<div id="scene">
+<div id="plate"><img id="right" alt="Новая сцена"><img id="left" alt="Исходная сцена">
+<div id="rule"><b>‹›</b></div><div class="tag" id="tagL">ДО</div><div class="tag" id="tagR">ПОСЛЕ</div>
+<input id="split" type="range" min="0" max="1000" value="500" aria-label="Доля исходного кадра">
+<div id="notice" hidden></div></div></div>
+<div id="list" aria-label="Кадры маршрута"></div>
+<footer><span id="mode">1920 × 1080 &nbsp;·&nbsp; Compatibility &nbsp;·&nbsp; Игровая камера</span>
+<div class="transport"><a id="openL" target="_blank">PNG до</a> &nbsp; <a id="openR" target="_blank">PNG после</a></div>
+<div class="transport"><button id="onlyL">До</button><button id="both">Сравнить</button><button id="onlyR">После</button></div>
+</footer></main>
+<script>
+const points=[
+["01-front","Портик"],["02-arrivals","Площадь"],["03-opening","Первые шаги"],["04-voices","Поворот к театру"],["05-pair","Встреча"],["06-crossing","Брусчатка"],["07-boots","Следы на снегу"],["08-queue","Афишная тумба"],["09-bench","Перед скамьёй"],["10-jump","Площадка"],["11-leap","Первый прыжок"],["12-bench","Скамья"],["15-stone","Постамент"],["13-awning","Козырьки"],["16-eaves","Водосток"],["17-ledger","Карниз"],["14-window","У окна"]]
+const $=id=>document.getElementById(id)
+let current=0,clay=false,generation=0
+const cells=points.map(([file,title],i)=>{
+ const num=String(i+1).padStart(2,'0')
+ $('jump').add(new Option(num+'  ·  '+title,i))
+ const b=document.createElement('button'),im=new Image(),n=document.createElement('small')
+ b.setAttribute('aria-label',title)
+ b.title=title
+ im.src='thumbs/'+file+'.jpg'
+ im.alt=''
+ n.textContent=num
+ b.append(im,n)
+ b.onclick=()=>load(i)
+ $('list').appendChild(b)
+ return b
+})
+function split(value){
+ $('split').value=value
+ $('scene').style.setProperty('--cut',value/10+'%')
+ $('rule').hidden=value<4||value>996
+ $('tagL').hidden=value<150
+ $('tagR').hidden=value>825
+}
+async function load(i){
+ const g=++generation
+ current=(i+points.length)%points.length
+ $('jump').value=current
+ $('frame').textContent=(current+1)+' / '+points.length
+ cells.forEach((b,j)=>b.setAttribute('aria-pressed',j===current))
+ const b=cells[current],rail=$('list')
+ rail.scrollLeft=b.offsetLeft-rail.offsetLeft-rail.clientWidth/2+b.offsetWidth/2
+ $('game').setAttribute('aria-pressed',!clay)
+ $('clay').setAttribute('aria-pressed',clay)
+ $('mode').textContent='1920 × 1080   ·   Compatibility   ·   '+(clay?'Нейтральный свет, серый материал':'Игровая камера')
+ const urls=['before','after'].map(key=>(clay?'clay-':'')+key+'/'+points[current][0]+'.png')
+ const photos=urls.map(src=>{const im=new Image(); im.src=src;return im})
+ const notice=$('notice')
+ const delay=setTimeout(()=>{if(g===generation){notice.textContent='Загружаю кадры…';notice.hidden=false}},220)
+ try{
+   await Promise.all(photos.map(im=>im.decode()))
+   if(g!==generation)return
+   $('left').src=$('openL').href=urls[0]
+   $('right').src=$('openR').href=urls[1]
+   notice.hidden=true
+ }catch(e){if(g===generation){notice.textContent='Не удалось открыть пару PNG';notice.hidden=false}}
+ finally{clearTimeout(delay)}
+}
+$('split').oninput=e=>split(Number(e.target.value))
+$('jump').onchange=e=>load(Number(e.target.value))
+$('next').onclick=()=>load(current+1)
+$('prev').onclick=()=>load(current-1)
+$('game').onclick=()=>{clay=false;load(current)}
+$('clay').onclick=()=>{clay=true;load(current)}
+$('onlyL').onclick=()=>split(1000)
+$('onlyR').onclick=()=>split(0)
+$('both').onclick=()=>split(500)
+$('max').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('scene').requestFullscreen()
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();load(current+(e.key==='ArrowDown'?1:-1))}
+ if(e.target.tagName!=='INPUT'&&e.key==='ArrowRight')split(0)
+ if(e.target.tagName!=='INPUT'&&e.key==='ArrowLeft')split(1000)
+ if(e.key==='Home')split(500)
+})
+split(500)
+load(0)
+</script></body></html>

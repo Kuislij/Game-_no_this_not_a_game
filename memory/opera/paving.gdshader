@@ -15,8 +15,10 @@ uniform bool facade_lamps = true;
 uniform vec4 bases; // Seat and plinth centres from the actual jump supports.
 
 varying vec3 world;
+varying vec3 terrain;
 
 void vertex() {
+	terrain = normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
 }
 
@@ -78,10 +80,18 @@ void fragment() {
 	float hollow = smoothstep(.11,.82,pbr.g);
 	float fine = (chips.r - .37) + .32*(chips.b-.55);
 	float exposure = wear.r - .69*relief - .22*drift + .17*(pbr.b-.44) - .87*fine;
-	float bare = smoothstep(.685,.823,exposure);
+	// Shelter and melt: use the geometry of each depression and the leeward
+	// face of each snowbank, independently of the camera direction.
+	float cleft = 1.-smoothstep(-.0115,-.0012,world.y);
+	float bank = smoothstep(.008,.114,world.y);
+	float bare = smoothstep(.626,.785,exposure+.062*(pbr.g-.67))*(1.-bank);
 	float slush = smoothstep(.49,.68,exposure);
 	float edge = 4.*bare*(1.-bare);
 	float runoff = bare * wet;
+	vec2 block = floor(stones*10.+.019);
+	float cut = fract(52.982*fract(dot(block,vec2(.06711056,.00583715))));
+	float salt = smoothstep(.39,.73,exposure)*(1.-smoothstep(.72,.93,exposure));
+	float fines = smoothstep(.38,.63,chips.r+.34*chips.b-.17);
 
 	// Clear grit is darker at the base of a sett. Powder gathers in pockets
 	// everywhere except on the heavily trodden wet strip.
@@ -91,7 +101,13 @@ void fragment() {
 	snow_colour *= 1. - (.085 + .12*wet) * slush + .23*fine + .094*edge;
 	vec3 slab_colour = cobble * vec3(1.18,1.22,1.27) * (.61 + .43*hollow);
 	slab_colour *= (1.-.24*wet) * (.94+.14*wear.b);
+	slab_colour *= (.86+.25*cut)*(1.-.26*cleft);
+	slab_colour *= mix(vec3(1.,.945,.94),vec3(.88,.955,1.08),cut);
+	snow_colour *= mix(vec3(1.),vec3(.91,.935,.96),.93*salt);
+	snow_colour *= (.945-.12*cleft+.035*bank+.08*bank*terrain.x);
 	ALBEDO = mix(snow_colour,slab_colour,bare);
+	ALBEDO = mix(ALBEDO,vec3(.54,.56,.58),.31*salt*fines);
+	ALBEDO *= 1.-.18*smoothstep(.04,.44,1.-terrain.y);
 	AO = mix(.96,.54 + .46*hollow,bare);
 	AO_LIGHT_AFFECT = .58;
 
@@ -102,13 +118,18 @@ void fragment() {
 	vec2 pier = max(abs(p - bases.zw) - vec2(.415), vec2(0.));
 	float ring = 1.-smoothstep(.059,.134,length(a - vec2(.723,.26)));
 	float shelter = .32*exp(-dot(seat,seat))+.53*ring+.42*exp(-48.*dot(pier,pier));
-	AO *= 1.-shelter;
+	shelter += .53*pool(vec2(21.22,4.726),vec2(1.13,1.13));
+	shelter += .29*pool(vec2(25.47,4.1),vec2(2.48,2.25))+.39*pool(vec2(18.91,11.44),vec2(2.31,2.36));
+	shelter += .19*exp(-abs(22.13-world.x)*3.5)*smoothstep(-.6,.11,-p.y);
+	shelter = min(.86,shelter);
+	AO *= (1.-shelter)*(1.-.39*cleft);
 	ALBEDO *= 1.-shelter*.39;
 
 	vec2 grooves = mix(n_fresh*.90, n_worn*.91, compact);
 	vec2 slope = mix(grooves*(1.-.23*slush), n_stone*(1.12-.32*wet),bare);
 	slope += edge * (.39*n_worn + .47*n_fresh);
-	vec3 n = normalize(vec3(slope.x,1.,-slope.y));
+	vec3 n = normalize(mix(vec3(0.,1.,0.),terrain,.83-.25*bare)+vec3(slope.x,0.,-slope.y));
+	n=normalize(mix(n,vec3(0.,1.,0.),runoff*cleft*.59));
 	NORMAL = mat3(VIEW_MATRIX)*n;
 	float stone_rough = mix(.84*pbr.r,.13+.21*pbr.r,wet);
 	float rime = .65 + .35*mix(powder.g,rut.g,compact);
@@ -136,6 +157,20 @@ void fragment() {
 		float melt=wet*mix(.17*slush,smoothstep(.02,.7,pbr.g),bare);
 		EMISSION+=vec3(1.,.69,.363)*(.36*shine*slick+reflected*melt*.625);
 
-		EMISSION += vec3(.15,.23,.33)*skim*slick;
+		// Reflections of the book-shaped playbill case and lanterns in the
+		// meltwater. The film only levels inside low, saturated joints.
+		float flood = smoothstep(.31,.82,wear.g+.24*cleft+.29*wear.r-.21*pbr.b);
+		float shine_mask=bare*(.18+.82*flood);
+		vec3 puddle = normalize(mix(vec3(0.,1.,0.),n,.49-.29*flood));
+		float ribbons = wet_source(view,puddle,vec3(21.28,2.27,4.71),.61)*1.21;
+		ribbons += wet_source(view,puddle,vec3(25.47,3.98,4.1),.68);
+		ribbons += wet_source(view,puddle,vec3(18.91,3.8,11.44),.76);
+		ribbons += .57*wet_source(view,puddle,vec3(22.66,1.24,1.28),.92);
+		ribbons += .66*wet_source(view,puddle,vec3(21.46,2.71,1.93),.84);
+		EMISSION += vec3(1.,.609,.225)*ribbons*shine_mask*.93;
+		EMISSION += vec3(.21,.32,.49)*skim*shine_mask*(.41+.84*cleft);
+		float fleck = pow(max(0.,dot(n,normalize(view+vec3(.68,.57,-.49)))),242.);
+		EMISSION += vec3(.51,.68,.85)*fleck*(1.-bare)*(.06+.31*fines);
+		ROUGHNESS=mix(ROUGHNESS,.18+.096*pbr.r,.73*shine_mask);
 	}
 }

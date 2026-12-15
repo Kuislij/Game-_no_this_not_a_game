@@ -18,7 +18,8 @@ void fragment(){
 	vec2 line=sin(UV*vec2(1802.,2841.));
 	float resolution=1.-smoothstep(.0008,.0023,fwidth(UV.x));
 	ALBEDO=dye*(.82+2.2*crease+resolution*.056*line.x*line.y);
-	EMISSION=dye*.14;
+	float pool=exp(-4.3*UV.y)*(.63+.37*pow(sin(UV.x*3.14159),2.));
+	EMISSION=dye*(.28+pool*.34)*vec3(1.,.884,.734);
 	ROUGHNESS=.79;
 	SPECULAR=.16;
 }
