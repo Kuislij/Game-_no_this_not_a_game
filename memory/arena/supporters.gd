@@ -15,20 +15,19 @@ class Fan:
 
 var crowd: Array[Fan] = []
 var wardrobes := []
+var cloth: ShaderMaterial
 var fabric: Array[ShaderMaterial] = []
 var rng := RandomNumberGenerator.new()
 
 func build() -> void:
 	rng.seed = 20090520
 	var atelier := Wardrobe.new()
+	cloth = atelier.cloth
 	var loom := Loom.new()
-	for i in Wardrobe.COATS.size():
+	for i in Wardrobe.COUNT:
 		var material := ShaderMaterial.new()
 		fabric.append(material)
-		wardrobes.append([
-			atelier.pants(i),atelier.coat(i),atelier.head(i),atelier.sleeve(i,false),
-			atelier.sleeve(i,true),atelier.glove(i,false),loom.make(i,material),atelier.glove(i,true),
-		])
+		wardrobes.append(atelier.look(i,loom.make(i,material)))
 	for i in range(-19,20):
 		# Зазор у стартового места оставляет пространство пружине камеры.
 		if i >= 1 or i < -12:
@@ -46,7 +45,9 @@ func _piece(parent: Node3D, model: Mesh) -> MeshInstance3D:
 
 func _fan(at: Vector3, pose: int, role: int) -> void:
 	var f := Fan.new()
-	var id := rng.randi_range(0,5) if role < 0 else role
+	var id := rng.randi_range(0,Wardrobe.COUNT-1) if role < 0 else role
+	if at.z< -2.0 and absf(absf(at.x)-1.8)<.001:
+		id=2 if at.x<0. else 4
 	var outfit: Array = wardrobes[id]
 	f.pivot = Node3D.new()
 	f.pivot.position = at
@@ -75,9 +76,9 @@ func _bone(node: Node3D, a: Vector3, b: Vector3) -> void:
 	orientation.y *= d.length()
 	node.transform = Transform3D(orientation,a)
 
-func _arm(f: Fan, j: int, palm: Vector3, height: float) -> void:
+func _arm(f: Fan, j: int, palm: Vector3) -> void:
 	var sign_x := j*2.-1.
-	var shoulder := Vector3(sign_x*.198,1.4+height,0)
+	var shoulder := f.torso.transform*Vector3(sign_x*.189,1.394,0)
 	var wrist := palm-Vector3.UP*.047 if not f.scarf else palm - f.scarf.basis.y*.047
 	var axis := wrist-shoulder
 	var d := axis.normalized()
@@ -96,8 +97,9 @@ func _arm(f: Fan, j: int, palm: Vector3, height: float) -> void:
 		glove.basis.x *= -1.
 
 func tick(clock: float, after_goal: float) -> void:
-	for cloth in fabric:
-		cloth.set_shader_parameter("story_time",clock)
+	cloth.set_shader_parameter("story_time",clock)
+	for knit in fabric:
+		knit.set_shader_parameter("story_time",clock)
 	var active := get_viewport().get_camera_3d()
 	var camera_at := active.global_position if active else Vector3(0,3,-7)
 	for f in crowd:
@@ -109,19 +111,25 @@ func tick(clock: float, after_goal: float) -> void:
 		var t := clock * (3.4+f.phase*.23) + f.phase
 		var wave := after_goal - 7.3 - absf(pos.x)*.084 - f.phase*.063
 		var lift := smoothstep(.1,.74,wave)*(1.-smoothstep(.85,1.85,wave))
-		var bounce := .013*sin(t)+.046*lift
+		var bounce := .009*sin(t)+.031*lift
+		var weight := sin(.45*t+.6*f.phase)
+		var lean := .032*weight
+		f.torso.rotation.z = lean
+		f.torso.rotation.y = .056*sin(.42*t+f.phase)
+		f.torso.scale.z = 1.+.012*sin(t*.614)
+		f.torso.position.x = .032*weight
 		f.torso.position.y = bounce
-		f.head.position = Vector3(0,1.447+bounce,0)
-		f.head.rotation = Vector3(.11+.071*sin(t*.7), .248*sin(.65*t),.046*cos(.47*t))
+		f.head.position = Vector3(-.013*weight,1.46+bounce,0)
+		f.head.rotation = Vector3(-.076+.067*sin(t*.7)+.147*lift, .227*sin(.47*t)+.095*sin(.13*t),.058*cos(.47*t)+lean)
 		if f.scarf:
 			f.scarf.position = Vector3(.059*sin(t*.51),1.997+.034*cos(t)+lift*.063,-.147+.035*cos(t*.76))
 			f.scarf.rotation = Vector3(-.093,.052*sin(t),.092*sin(t*.88+f.phase))
 			for j in 2:
-				_arm(f,j,f.scarf.transform*Vector3((j*2.-1)*Loom.GRIP,0,0),bounce)
+				_arm(f,j,f.scarf.transform*Vector3((j*2.-1)*Loom.GRIP,0,0))
 		else:
 			for j in 2:
 				var s := j*2.-1.
-				var target := Vector3(s*(.055+.112*(1.+cos(t*1.93))),1.465+.06*sin(t),-.386)
+				var target := Vector3(s*(.047+.097*(1.+cos(t*1.93))),1.449+.069*sin(t)+.15*lift,-.386-.047*weight)
 				if f.activity == 0 or f.activity == 3 and j == 1:
 					target = Vector3(s*.236,1.826+.098*sin(t+j)+.167*lift,-.247-.058*sin(t*.5))
-				_arm(f,j,target,bounce)
+				_arm(f,j,target)

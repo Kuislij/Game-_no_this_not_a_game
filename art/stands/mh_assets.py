@@ -72,7 +72,8 @@ def fetch():
     morph=['macrodetails/caucasian-male-young','macrodetails/caucasian-female-young','macrodetails/caucasian-male-old',
             'expression/units/caucasian/mouth-open','expression/units/caucasian/mouth-corner-puller',
             'expression/units/caucasian/mouth-upward-retraction','expression/units/caucasian/eyebrows-left-up',
-            'expression/units/caucasian/eyebrows-right-up']
+            'expression/units/caucasian/eyebrows-right-up','expression/units/caucasian/eye-left-slit','expression/units/caucasian/eye-right-slit',
+            'expression/units/caucasian/eye-left-closure','expression/units/caucasian/eye-right-closure']
     with ThreadPoolExecutor(5) as pool:
         list(pool.map(core,['3dobjs/base.obj']+['targets/'+p+'.target.gz' for p in morph]))
         list(pool.map(pack.get,names))

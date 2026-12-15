@@ -23,8 +23,12 @@ func _still(tag: String) -> void:
 	if frame.save_png(filename) != OK:
 		push_error("Не удалось сохранить снимок " + filename)
 		quit(1)
-	if comparisons and tag in ["refCorner","refSide","finder","pitch1","board"]:
+	if comparisons and tag in ["refCorner","refSide","finder","pitch1","board","supporter","row"]:
 		frame.save_webp("res://art/stands/"+tag+".webp",true,.87)
+		if tag in ["supporter","row"]:
+			var before := "res://build/arena/before/%s_1280.png" % tag
+			if FileAccess.file_exists(before):
+				Image.load_from_file(before).save_webp("res://art/stands/previous_"+tag+".webp",true,.87)
 
 func _walk() -> bool:
 	var player := preload("res://memory/player.tscn").instantiate()

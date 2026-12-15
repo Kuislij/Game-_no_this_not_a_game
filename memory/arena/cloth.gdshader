@@ -1,14 +1,34 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-// Разная частота нитей для джинсовой ткани, нейлона и шерсти.
-uniform int cut;
-uniform float style;
+// Группа материала передаётся при экспорте из Blender через UV.x.
 varying vec3 local;
-varying vec3 normal_world;
+uniform float story_time;
 void vertex(){
+	int group = int(UV.x*8.+.5);
+	float phase = dot(MODEL_MATRIX[3].xz, vec2(3.43,8.925));
+	if (group==1 && COLOR.r>.265 && VERTEX.z<-.064) {
+		// Развести пряди каре у глаз.
+		float front=1.-smoothstep(-.123,-.071,VERTEX.z);
+		float lift=front*(1.-smoothstep(.019,.083,abs(VERTEX.x)));
+		VERTEX.y+=.078*lift*(1.-smoothstep(.18,.24,VERTEX.y));
+		VERTEX.x*=1.+.18*lift;
+		VERTEX.z+=.021*lift;
+	}
+	if(group==1 && VERTEX.y<.03){
+		float lag=smoothstep(.03,.25,.06-VERTEX.y);
+		VERTEX.x+=.028*lag*sin(3.72*story_time+phase);
+		VERTEX.z+=.014*lag*cos(4.29*story_time+phase);
+	}
+	if (group==0 || group==7) {
+		vec2 center = vec2(abs(VERTEX.x)-.03, VERTEX.y-.155);
+		float radius=length(center/vec2(.023,.018));
+		float blink=smoothstep(.996,1.,sin(story_time*1.86+phase));
+		float eye=(1.-smoothstep(.69,1.09,radius))*(1.-smoothstep(-.076,-.049,VERTEX.z));
+		if(group==7) VERTEX.z+=.019*blink;
+		if(group==0) VERTEX.y+=eye*blink*(.154-VERTEX.y)*.919;
+	}
 	local = VERTEX;
-	normal_world = NORMAL;
 }
 
 float noise(vec2 p){
@@ -31,63 +51,43 @@ float rib(vec2 p){
 	return .97 + visible*(.144*cos(loop)+.084*cos(6.28318*stitches.x));
 }
 void fragment(){
+	if(!FRONT_FACING) NORMAL=-NORMAL;
 	vec3 p = local;
-	vec3 tint = COLOR.rgb;
-	vec2 uv = vec2(p.x*normal_world.z-p.z*normal_world.x, p.y);
+	vec3 tint = pow(max(COLOR.rgb,vec3(.00016)),vec3(.47));
+	vec2 grain = vec2(p.x+.512*p.z,p.y+.136*p.z);
 	float rough = .82;
 	float rim = .09;
 	float glint = .24;
-	if (cut==0){
-		vec2 grain = vec2(p.x+.72*p.z,p.y);
+	int cut = int(UV.x*8.+.5);
+	if(cut==0){
+		rough=.742;
+		glint=.154;
+		rim=.19;
+		tint*=.922+.081*smoothstep(.02,.135,p.y);
+	}else if(cut==1){
+		float strand=924.*(p.x+.321*p.y+.71*p.z)+.724*sin(77.*p.y)+2.5*sin(119.*p.z);
+		float strand2 = .071*cos(strand*1.76)+.23*(noise(floor(grain*vec2(531.,73.)))-.5);
+		tint *= .912+.086*sin(strand)+strand2;
+		glint=.337;
+		rim=.25;
+		rough=.661;
+	}else if(cut==2){
+		tint*=rib(grain);
+		rough=.956;
+	}else if(cut==3){
+		float fold = .025*sin(p.y*89.+12.*p.x)+.024*cos(26.*p.y+21.*p.z+33.*p.x);
+		tint *= fibre(grain,231.)*(.98+fold);
+		rough=.687;
+	}else if(cut==4){
 		float crease = sin(99.*p.y+13.*p.x+sin(54.*p.x+p.z*31.));
 		float folds = (1.-smoothstep(.0,.125,abs(p.y-.406))) + .7*(1.-smoothstep(.0,.087,abs(p.y-.194)));
-		if(p.y>.136){
-			tint *= fibre(grain,296.)*(.92+.113*folds*crease);
-			tint *= .88+.14*sin(p.y*4.2);
-		}else{
-			tint *= fibre(grain,162.)*smoothstep(-.037,.044,p.y);
-			rough = .57;
-		}
-	}else if(cut==1){
-		float fold = .025*sin(p.y*89.+12.*p.x+3.1*style)+.024*cos(26.*p.y+21.*p.z+33.*p.x);
-		float seam_y = p.y+.011*sin(9.*p.x)+.008*sin(12.*p.z+style);
-		float seam = abs(fract(10.*seam_y)-.5);
-		bool knitted = (p.y>1.396 && p.z<.099) || p.z<-.184;
-		if(knitted){
-			tint *= rib(vec2(p.x+.58*p.z,p.y));
-			rough = .97;
-		}else{
-			tint *= fibre(vec2(p.x+.64*p.z,p.y),227.);
-			tint *= (.914+fold+.05*sin(43.*p.y+9.*p.x));
-			tint *= 1.-.13*smoothstep(.43,.495,seam);
-			tint *= (1.-.21*smoothstep(1.235,1.421,p.y));
-			rough = .659;
-		}
-	}else if(cut==2){
-		bool wool = p.y>.19 && (style<.5 || style>1.5 && style<3.5 || style>4.5);
-		if(wool) {
-			vec2 cap = vec2(atan(p.x,p.z+.011)*.099,p.y);
-			tint *= rib(cap)*(.94+.068*sin(726.*cap.x));
-			rough = .99;
-		}else if(p.z>.035 || p.y>.212){
-			tint *= .89+.068*sin(547.*(p.x+.179*p.y+.535*p.z));
-			rough = .68;
-			glint = .19;
-		}else{
-			rough = .91;
-			glint = .089;
-			tint *= .814+.143*smoothstep(.046,.221,p.y);
-		}
-	}else if(cut==3){
-		float angle = atan(p.x,p.z);
-		vec2 tube = vec2(angle*.08,p.y*.31);
-		tint *= fibre(tube,219.);
-		float quilt = sin(24.*p.y+1.6*sin(angle*1.6+style));
-		tint *= .917+.068*quilt+.025*sin(105.*tube.y+3.*angle);
-		rough = .71;
+		tint *= fibre(grain,296.)*(.92+.113*folds*crease);
+	}else if(cut==5){
+		tint *= fibre(grain,175.)*smoothstep(-.037,.044,p.y);
+		rough=.627;
 	}else{
-		tint *= rib(vec2(p.x+.36*p.z,p.y));
-		rough = .93;
+		rough=.311;
+		glint=.51;
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? tint : pow(tint,vec3(2.2));
 	RIM = rim;
