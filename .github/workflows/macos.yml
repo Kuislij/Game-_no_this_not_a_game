@@ -59,7 +59,7 @@ jobs:
           bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
           test -x "$bin"
           lipo -archs "$bin"
-          lipo -verify_arch arm64 x86_64 "$bin"
+          lipo "$bin" -verify_arch arm64 x86_64
           codesign --force --sign - --timestamp=none "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           "$bin" --headless --quit-after 12 2>&1 | tee "$RUNNER_TEMP/boot.log"
