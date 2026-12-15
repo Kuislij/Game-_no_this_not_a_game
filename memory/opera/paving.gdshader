@@ -148,14 +148,14 @@ void fragment() {
 		float skim = pow(1.-clamp(dot(view,n),0.,1.),4.);
 		float slick = runoff*smoothstep(.22,.74,wet-.27*(pbr.b-.44));
 		float frost = pow(max(0.,dot(n,normalize(vec3(.8,.32,-.55)+view))),25.);
-		EMISSION = ALBEDO*vec3(1.,.52,.184)*(lamp + .086*frost*compact);
+		EMISSION = ALBEDO*vec3(.764,.517,.312)*(lamp + .074*frost*compact);
 		vec3 film=normalize(mix(vec3(0.,1.,0.),n,.46+.27*pbr.g));
 		float reflected=wet_source(view,film,vec3(21.3,1.76,4.87),1.31);
 		reflected+=wet_source(view,film,vec3(18.91,3.8,11.44),1.42);
 		reflected+=wet_source(view,film,vec3(25.47,3.8,4.1),1.53);
 		reflected+=.54*wet_source(view,film,vec3(22.17,1.44,1.16),.92);
 		float melt=wet*mix(.17*slush,smoothstep(.02,.7,pbr.g),bare);
-		EMISSION+=vec3(1.,.69,.363)*(.36*shine*slick+reflected*melt*.625);
+		EMISSION+=vec3(.961,.755,.488)*(.33*shine*slick+reflected*melt*.539);
 
 		// Reflections of the book-shaped playbill case and lanterns in the
 		// meltwater. The film only levels inside low, saturated joints.
@@ -167,7 +167,7 @@ void fragment() {
 		ribbons += wet_source(view,puddle,vec3(18.91,3.8,11.44),.76);
 		ribbons += .57*wet_source(view,puddle,vec3(22.66,1.24,1.28),.92);
 		ribbons += .66*wet_source(view,puddle,vec3(21.46,2.71,1.93),.84);
-		EMISSION += vec3(1.,.609,.225)*ribbons*shine_mask*.93;
+		EMISSION += vec3(.97,.672,.366)*ribbons*shine_mask*.831;
 		EMISSION += vec3(.21,.32,.49)*skim*shine_mask*(.41+.84*cleft);
 		float fleck = pow(max(0.,dot(n,normalize(view+vec3(.68,.57,-.49)))),242.);
 		EMISSION += vec3(.51,.68,.85)*fleck*(1.-bare)*(.06+.31*fines);

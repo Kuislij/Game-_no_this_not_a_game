@@ -756,6 +756,120 @@ def colonnade():
     capital()
 
 
+def loggia():
+    """Five barrel-vaulted bays. Four lights per opening, a low transom in
+    the arched fanlight and paired recessed panels between floors."""
+    global region
+    region='Arcade'
+    for i in range(-2,3):
+        x=i*4.8
+        z=14.16
+        # Ring in the spandrel. Make a single watertight reveal instead
+        # of stacking flat boxes over the curved underside of the vault.
+        section=[]
+        for j in range(41):
+            a=pi*(1.-j/40.)
+            section.append((x+1.904*cos(a),z+1.904*sin(a)))
+        section.extend([(x+2.4,z),(x+2.4,16.187),(x-2.4,16.187),(x-2.4,z)])
+        loft('Lime',[[(a,b,q) for a,b in section] for q in (-3.46,-.005)])
+        arch('Carved',x,z,[(1.788,-.222),(1.788,.027),(1.811,.063),(1.827,.073),
+            (1.858,.073),(1.876,.051),(1.884,.039),(1.946,.042),(1.963,.069),
+            (1.971,.108),(1.986,.117),(2.012,.121),(2.034,.112),(2.04,.086),
+            (2.064,.083),(2.074,.042),(2.074,-.134)],52)
+        arch('Cream',x,z,[(1.817,-3.436),(1.817,-.166),(1.928,-.166),(1.928,-3.436)],42)
+        for q,r in [(-.434,1.759),(-1.854,1.773),(-2.31,1.692)]:
+            arch('Carved',x,z,[(r,q),(r,q+.058),(r+.039,q+.071),(r+.039,q+.139),
+                (r+.071,q+.151),(r+.103,q+.171),(1.86,q+.173),(1.86,q)],36)
+        for j in range(13):
+            arch('Lime',x,z,[(1.404,-2.82),(1.404,-2.363),(1.754,-2.363),
+                (1.754,-2.82)],5,pi*j/13+.004,pi*(j+1)/13-.004)
+        arch('Carved',x,z,[(1.263,-2.953),(1.263,-2.371),(1.291,-2.363),
+             (1.324,-2.305),(1.357,-2.297),(1.375,-2.316),(1.391,-2.337),
+             (1.414,-2.337),(1.421,-2.369),(1.484,-2.393),(1.484,-2.923)],36)
+        # Fanlight with a full-width lintel below. Pane edges are captive
+        # in two stepped wooden glazing beads. Glass is deeply recessed.
+        shade='Glaze' if i in (-1,2) else 'Tea' if i==0 else 'Cold'
+        arch(shade,x,z,[(.001,-2.782),(.001,-2.738),(1.272,-2.738),(1.272,-2.782)],36)
+        arch('Walnut',x,z,[(1.177,-2.772),(1.177,-2.659),(1.205,-2.651),
+            (1.216,-2.613),(1.263,-2.601),(1.289,-2.614),(1.289,-2.772)],34)
+        for j in (-1,0,1):
+            u=x+.592*j
+            h=sqrt(1.235**2-(.592*j)**2)
+            block('Walnut',u,z+h*.5,-2.584,.108 if not j else .065,h,.187,.008)
+        block('Walnut',x,z,-2.547,2.582,.105,.227,.009)
+        block('Walnut',x,z+.294,-2.619,2.401,.048,.161,.006)
+        for s in (-1,1):
+            # Two-stage deep reveal and side piers picked out by the bay light.
+            u=x+s*1.72
+            block('Cream',u,9.493,-2.342,.689,9.435,.83,.021)
+            pilaster('Carved',x+s*1.396,9.446,-2.281,.154,9.445,
+                [(0,-.469),(0,.012),(.021,.058),(.039,.064),(.057,.048)])
+            for j in range(6):
+                block('Lime',x+1.801*s,5.509+j*1.571,-2.274,.367,1.556,.16,.012)
+        for level,(bottom,top) in enumerate(((4.815,7.867),(9.210,11.027))):
+            y=(top+bottom)/2
+            h=top-bottom
+            d=-2.673
+            # Individual lower quarters of the French windows and a fixed
+            # row of transom panes are separated by a projecting meeting rail.
+            block('Inner',x,y,d-.082,2.823,h+.04,.139,.009)
+            frame('Walnut',x,y,d+.067,2.54,h-.182,1.34,ovolo)
+            cross=top-(.732 if level else .891)
+            for cell in range(4):
+                u=x+.636*(cell-1.5)
+                for row,(low,high) in enumerate(((bottom+.038,cross),(cross,top-.046))):
+                    gr='Tea' if (cell+level+i)%5==0 else 'Honey' if not level else 'Amber'
+                    if i==-1: gr='Glaze'
+                    block(gr,u,(high+low)*.5,d,.637,high-low,.027,0.)
+                    frame('Walnut',u,(high+low)*.5,d+.035,.572,high-low-.072,.58,
+                          [(0,-.055),(0,.014),(.017,.026),(.035,.026),(.067,.043),(.073,-.055)])
+            for j in (-1,0,1):
+                u=x+j*.636
+                block('Walnut',u,y,d+.119,.107 if j==0 else .069,h-.086,.156,.01)
+            block('Walnut',x,cross,d+.122,2.69,.105,.191,.011)
+            block('Bronze',x,cross+.044,d+.133,2.624,.012,.042,.003)
+            if not level:
+                block('Walnut',x,6.451,d+.092,2.69,.058,.103,.006)
+            belt('Carved',x,bottom-.035,-2.504,2.747,
+                [(0,.028),(.033,.15),(.062,.204),(.114,.205),(.124,.109)],.259)
+        # A low course below the fan joins the three mullions. It is
+        # visible between the outside columns above the banner tie-rods.
+        for cell in range(4):
+            u=x+.592*(cell-1.5)
+            block('Tea' if (i+cell)%7==1 else shade,u,13.512,-2.738,.591,1.307,.06,0.)
+        frame('Walnut',x,13.512,-2.607,2.351,1.214,1.13,ovolo)
+        for j in (-1,0,1):
+            block('Walnut',x+.592*j,13.512,-2.584,.108 if not j else .065,1.303,.187,.008)
+        for j in (-1,1):
+            block('Lime',x+j*1.319,13.512,-2.443,.154,1.316,.362,.014)
+        for low,high in ((7.861,9.214),(11.023,12.868)):
+            # The panel below the lunette is shallow on the real façade.
+            # Set its transom at the same height as the low return on the pier.
+            for lower,upper in [(low,high)]:
+                y=(lower+upper)/2
+                h=upper-lower
+                block('Lime',x,y,-2.503,2.847,h,.333,.013)
+                for s in (-1,1):
+                    u=x+s*.65
+                    block('Pale',u,y,-2.462,1.072,h-.234,.078,.019)
+                    frame('Cream',u,y,-2.441,1.03,h-.274,.704,step)
+                belt('Carved',x,upper-.106,-2.411,2.711,
+                    [(0,.002),(.035,.052),(.056,.097),(.096,.096)],.167)
+        # Pendant globes are hung from the vault return by covered brass stems.
+        for s in (-1,1):
+            u=x+1.462*s
+            tube('Bronze',[(u,15.221,-1.62),(u,13.486,-1.62)],.018,6)
+            lathe('Bronze',u,13.437,-1.62,[(0,.079),(.021,.087),(.061,.053),(.137,.024)],10)
+            lathe('Opal',u,13.236,-1.62,[(0,.031),(.047,.079),(.113,.091),(.197,.057),(.222,.043)],12)
+        # Feet of the poster rails with real bronze clevises, no floating ends.
+        if abs(i)<2:
+            for s in (-1,1):
+                u=x+s*1.935
+                tube('Iron',[(u,13.4,-.79),(u,13.98,-.705)],.023,7)
+                block('Bronze',u,13.43,-.729,.121,.156,.134,.016)
+                disc('Satin',u,13.416,-.724,[(0,.036),(.031,.029)],9)
+
+
 def clerestory():
     # A continuous plaster wall closes the spandrels above the arcade.
     # Fine stepped mouldings at the returns catch the low raking light.
@@ -1046,10 +1160,10 @@ def tint(k):
     return m
 
 def restore():
-    # Keep the original barrel vaults, terrace and upper cornice.
+    # Keep the original terrace and upper cornice.
     bpy.ops.import_scene.gltf(filepath=str(root/'memory/opera/portico.glb'))
     for o in list(sc.objects):
-        if not o.name.startswith(('Loggia_','Entablature_','Terrace_')):
+        if not o.name.startswith(('Entablature_','Terrace_')):
             bpy.data.objects.remove(o,do_unlink=True)
 
 def assemble():
@@ -1111,7 +1225,7 @@ def bake():
         seen.add(m)
         if m.materials[0].name not in ('Lime','Pale','Carved','Cream','Shade','Recess','Joint','Walnut'):
             continue
-        if o.name.startswith(('Loggia_','Entablature_','Terrace_')): continue
+        if o.name.startswith(('Entablature_','Terrace_')): continue
         layer=m.color_attributes.new(name='Occlusion',type='FLOAT_COLOR',domain='POINT')
         m.color_attributes.active_color=layer
         m.color_attributes.render_color_index=0
@@ -1185,6 +1299,7 @@ def clay():
 if __name__=='__main__':
     restore()
     building()
+    loggia()
     colonnade()
     risalti()
     vestibule()

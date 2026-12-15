@@ -54,10 +54,10 @@ vec3 bounce(vec3 n) {
 	float edge_lamp = exp(-.22*abs(abs(p.x)-18.))*smoothstep(6.3,11.3,p.y);
 	float lobby = (1.-smoothstep(3.21,4.561,p.y))*(1.-smoothstep(5.43,9.11,abs(p.x)));
 	float key = (1.-smoothstep(3.67,4.71,p.y))*smoothstep(.0,.68,n.z);
-	return vec3(1.37,.694,.316)*(high+light+low) + vec3(1.32,.884,.53)*shaft
-			+ vec3(1.05,.924,.782)*door + vec3(.408,.222,.101)*rake
-			+ vec3(.758,.429,.229)*cove + vec3(.364,.218,.14)*soffit
-			+ vec3(.293,.178,.105)*edging*parapet + vec3(.281,.161,.087)*edging*edge_lamp
+	return vec3(1.07,.708,.422)*(high+light+low) + vec3(1.17,.943,.686)*shaft
+			+ vec3(1.05,.924,.782)*door + vec3(.336,.25,.16)*rake
+			+ vec3(.742,.515,.341)*cove + vec3(.395,.294,.209)*soffit
+			+ vec3(.323,.247,.192)*edging*parapet + vec3(.281,.161,.087)*edging*edge_lamp
 			+ vec3(.131,.106,.083)*lobby + vec3(.104,.095,.086)*key;
 }
 
@@ -96,5 +96,5 @@ void fragment() {
 	SPECULAR = .241;
 	AO = (.88+.12*grain.b)*(.21+.79*cavity);
 	AO_LIGHT_AFFECT = .34;
-	if(facade_lamps) EMISSION = ALBEDO*bounce(face)*(.43+.57*cavity);
+	if(facade_lamps) EMISSION = ALBEDO*bounce(face)*(.25+.75*cavity);
 }

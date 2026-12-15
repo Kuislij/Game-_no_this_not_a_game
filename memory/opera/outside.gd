@@ -41,12 +41,12 @@ func build() -> void:
 	# The poster case lights the turn. The side casement picks out the next shelf.
 	# Actual local sources along the playable aisle. Lower sources represent
 	# warm bounce from the glazed kiosk and the snow below the lamp.
-	bulb_at(Vector3(21.924,1.59,5.202),Color("ffbb75"),1.21,4.64).light_specular=.13
-	bulb_at(Vector3(21.596,1.59,1.82),Color("ffcd86"),.955,3.53)
-	bulb_at(Vector3(22.31,4.79,-2.67),Color("ffd19c"),1.39,4.81)
-	bulb_at(Vector3(20.63,1.81,11.61),Color("ffba70"),2.17,5.537)
-	bulb_at(Vector3(20.76,1.08,14.22),Color("ffbf76"),1.32,4.32)
-	bulb_at(Vector3(24.68,1.88,7.53),Color("ffd791"),1.03,4.39)
+	bulb_at(Vector3(21.924,1.59,5.202),Color("ffcf9f"),1.10,4.64).light_specular=.13
+	bulb_at(Vector3(21.596,1.59,1.82),Color("ffdbb0"),.915,3.53)
+	bulb_at(Vector3(22.31,4.79,-2.67),Color("ffddba"),1.29,4.81)
+	bulb_at(Vector3(20.63,1.81,11.61),Color("ffd19b"),1.89,5.537)
+	bulb_at(Vector3(20.76,1.08,14.22),Color("ffd6aa"),1.08,4.32)
+	bulb_at(Vector3(24.68,1.88,7.53),Color("ffe0af"),.96,4.39)
 	for x in [-4.8,0.,4.8]:
 		bulb_at(Vector3(x,3.15,1.35),Color("ffbf70"),2.17,5.09)
 	for point:OmniLight3D in find_children("*","OmniLight3D",true,false):
@@ -347,21 +347,22 @@ func _open_window() -> void:
 		var sill := Finish.sill_mesh(s,rng)
 		surface_node(sill,_surface(Finish.DRIFT),_root*(p-Vector3.UP*1.4525),_root.basis)
 		line(p+Vector3(.647*s,-1.445,.164),p+Vector3(.647*s,-1.424,.164),.019,BRASS,GILT)
+	var linen := preload("res://memory/opera/architecture/voile.glb").instantiate()
+	var fabric: Mesh = linen.find_children("*","MeshInstance3D",true,false)[0].mesh
+	linen.free()
 	for s in [-1,1]:
 		var mat := ShaderMaterial.new()
 		mat.shader = CLOTH_SHADER
+		mat.set_shader_parameter("weft",preload("res://memory/opera/prima/satin.png"))
 		mat.set_shader_parameter("fibres",preload("res://memory/opera/velour_velvet_diff_1k.jpg"))
 		mat.set_shader_parameter("edge",float(s))
-		var model := PlaneMesh.new()
-		model.orientation = PlaneMesh.FACE_Z
-		model.size = Vector2(0.719,2.85)
-		model.subdivide_width = 89
-		model.subdivide_depth = 55
-		var drape := surface_node(model,mat,_root*(p+Vector3(s*0.382,-0.032,0.209)),_root.basis)
+		var drape := surface_node(fabric,mat,_root*(p+Vector3(s*0.382,-0.032,0.209)),_root.basis)
+		drape.visibility_range_end = 16.0
+		drape.lod_bias = 1.24
 		drape.extra_cull_margin = 1.0
 		_fabric.append(mat)
 	line(p+Vector3(-1.04,1.451,0.199),p+Vector3(1.04,1.451,0.199),0.022,BRASS)
-	bulb_at(p+Vector3(0,-0.822,0.67),Color("ffb365"),1.01,4.59)
+	bulb_at(p+Vector3(0,-0.822,0.67),Color("ffc884"),.96,4.59)
 
 func _fittings() -> void:
 	for side in [-1,1]:
@@ -404,12 +405,12 @@ func _lantern_materials() -> void:
 	add_child(castings)
 
 func _lamp(p: Vector3) -> void:
-	bulb_at(p+Vector3.UP*3.63,Color("ffbf77"),2.44,6.85)
+	bulb_at(p+Vector3.UP*3.63,Color("ffd199"),2.18,6.85)
 	var haze := QuadMesh.new()
-	haze.size = Vector2(3.41,3.41)
+	haze.size = Vector2(2.84,2.84)
 	var flare := ShaderMaterial.new()
 	flare.shader = preload("res://memory/winter/halo.gdshader")
-	flare.set_shader_parameter("tint",Color("e9a458"))
+	flare.set_shader_parameter("tint",Color("dfab70"))
 	flare.render_priority=-99
 	var glow := surface_node(haze,flare,p+Vector3(0,3.71,0.28))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
