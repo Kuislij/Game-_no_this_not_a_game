@@ -37,6 +37,20 @@ func build(outside: bool):
 	rim.rotation_degrees = Vector3(-15,156,0)
 	rim.light_color = Color("afdcff")
 	rim.light_energy = 0.13
+	if not outside:
+		env.background_color=Color("dfebf4")
+		env.ambient_light_color=Color("b1cce8")
+		env.ambient_light_energy=.41
+		env.fog_light_color=Color("dfebf4")
+		env.fog_depth_begin=2.4
+		env.fog_depth_end=30.
+		env.fog_depth_curve=1.27
+		sun.rotation_degrees=Vector3(-23,-139,0)
+		sun.light_energy=.48
+		sun.light_color=Color("ffdcad")
+		rim.rotation_degrees=Vector3(-23,17,0)
+		rim.light_color=Color("d2e7ff")
+		rim.light_energy=.12
 	var flake := SphereMesh.new()
 	flake.radial_segments = 5
 	flake.rings = 2
@@ -46,7 +60,7 @@ func build(outside: bool):
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flake.material = white
 	flakes.mesh = flake
-	flakes.amount = 1400
+	flakes.amount = 2450
 	flakes.lifetime = 8
 	flakes.preprocess = 7
 	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -57,7 +71,6 @@ func build(outside: bool):
 	flakes.initial_velocity_max = 1.25
 	flakes.spread = 16
 	flakes.scale_amount_min = 0.2
-	flakes.scale_amount_max = 1.2
+	flakes.scale_amount_max = 1.55
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flakes)
-

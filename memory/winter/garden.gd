@@ -126,14 +126,14 @@ func lamp(park,p:Vector3):
 		w.sweep([UP*1.915,n*.091+UP*2.025,n*.097+UP*2.135],.007)
 	w.commit(self,iron,p)
 	var glow := QuadMesh.new()
-	glow.size=Vector2.ONE*1.92
+	glow.size=Vector2.ONE*2.7
 	var halo = f.piece(self,glow,p+UP*2.33,foglight)
 	halo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var light := OmniLight3D.new()
 	light.position = p+UP*2.14
 	light.light_color = Color("ffac56")
-	light.light_energy = 1.65
-	light.omni_range = 4.1
+	light.light_energy = 1.28
+	light.omni_range = 4.5
 	light.omni_attenuation=1.36
 	light.distance_fade_enabled=true
 	light.distance_fade_begin=6
@@ -190,4 +190,3 @@ func arch(park,p:Vector3):
 	w.commit(self,iron,p)
 	deco.commit(self,brass,p)
 	snowcap.commit(self,snow,p)
-

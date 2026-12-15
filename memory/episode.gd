@@ -8,9 +8,12 @@ const Arena := preload("res://memory/arena/stand.gd")
 const ROAM := ["park","climb","back","row"]
 const PHOTO := ["still","victory"]
 const CUTS := {"bow":"wide","curtain":"show","flash":"back","eyes":"row","paper":"dawn"}
-const LENGTH := {"bow":4.3,"curtain":1.8,"flash":1.45,"eyes":3.1,"paper":5.5}
+const LENGTH := {"bow":6.2,"curtain":1.8,"flash":1.45,"eyes":4.3,"paper":5.5}
 
 var park := Park.new()
+var emerge := preload("res://memory/winter/reveal.gd").new()
+var action_from:=Vector3.ZERO
+var contact:=Vector3.ZERO
 var place
 var sky
 var player = preload("res://memory/player.tscn").instantiate()
@@ -57,6 +60,8 @@ func _ready():
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load_preferences()
 	_mount(park)
+	park.add_child(emerge)
+	emerge.build(player.hero,park.pendant)
 	menu()
 
 func _exit_tree():
@@ -99,6 +104,7 @@ func _mount(scene):
 
 func menu():
 	_mount(park)
+	emerge.reset()
 	park.clear()
 	sound.reset()
 	sound.ambience = "wind"
@@ -152,17 +158,21 @@ func _enter(next: String):
 		cine.make_current()
 	match phase:
 		"wake":
-			player.spawn(Vector3(0,0,0.13),-2.0)
+			player.spawn(Vector3(-.32,0,.32),0)
+			player.hero.rotation.y=-PI/2
+			player.visible=true
+			emerge.step(phase,0.,park.lens)
 			sound.cue("start")
 		"park":
 			player.spawn(Park.START,0)
 			record(0)
 			sound.say("iron_cat")
 		"bow":
-			sound.cue("violin")
-			player.gesture("touch",2.5)
+			action_from=player.position
+			contact=Park.VIOLIN+Vector3(-.18,0,.37)
 			sound.say("violin")
 		"wide":
+			player.visible=true
 			_mount(Outside.new())
 			player.spawn(place.spawn,0)
 		"climb":
@@ -185,7 +195,8 @@ func _enter(next: String):
 			player.visible = true
 			player.spawn(Park.VIOLIN+Vector3(0.77,0,0.53),-0.18)
 		"eyes":
-			player.gesture("sleep",3.1)
+			action_from=player.position
+			contact=Park.CUP+Vector3(0,.14,.245)
 			sound.ambience = "arena"
 		"row":
 			_mount(Arena.new())
@@ -205,6 +216,7 @@ func _enter(next: String):
 			player.visible = true
 			player.spawn(Vector3(0.18,0,1.52),0)
 			park.develop(shots)
+			emerge.step(phase,0.,park.lens)
 			sound.finale = true
 			sound.cue("finish")
 		"end":
@@ -274,21 +286,40 @@ func _process(dt):
 		place.tick(dt)
 	elif phase=="show" or (place is Outside and place.has_method("tick")):
 		place.tick(dt)
-	if player.visible and phase not in ROAM:
-		player.pose(dt,0.66 if (phase=="wake" and t>1.12 and t<2.52) or (phase=="dawn" and t>0.7 and t<3.9) else 0.0)
+	if player.visible and phase not in ROAM+["wake","dawn","bow","eyes"]:
+		player.pose(dt)
 	match phase:
 		"iron":
 			if before<2.1 and t>=2.1:
 				sound.cue("photo")
 		"wake":
-			if t>=1.12:
-				park.pendant.hide()
-				player.show()
-				player.position = Vector3(0,0,0.14).lerp(Park.START,smoothstep(1.12,2.52,t))
-				player.hero.rotation.y = lerp_angle(-2,0,smoothstep(2.2,3.8,t))
-			if t>4.6:
+			var u:=smoothstep(1.43,3.83,t)
+			var pos:=Vector3(-.32,.002,.32).lerp(Park.START,u)
+			pos.z+=.13*sin(PI*u)
+			_direct(pos,dt)
+			player.hero.rotation.y=lerp_angle(-PI/2,0.,smoothstep(2.87,4.52,t))
+			emerge.step(phase,t,park.lens)
+			if t>5.85:
+				emerge.reset()
 				_enter("park")
 				return
+		"bow","eyes":
+			var violin:=phase=="bow"
+			var dest:=contact+Vector3(-.047,0,.34)
+			dest.y=.002
+			_direct(action_from.lerp(dest,smoothstep(.15,1.81,t)),dt)
+			if t<1.46:
+				player.face(dest,1.-exp(-dt*9.))
+			else:
+				player.face(contact+Vector3(-.047,0,0),1.-exp(-dt*10.))
+			if before<1.68 and t>=1.68:
+				player.gesture("touch",1.56)
+			if violin:
+				if before<2.11 and t>=2.11:
+					sound.cue("violin")
+				emerge.trail(contact+Vector3(0,.16,0),Park.VIOLIN+Vector3(-.16,1.32,.06),smoothstep(1.85,3.91,t),.14)
+			elif before<3.10 and t>=3.10:
+				player.gesture("sleep",1.2)
 		"park":
 			if before<7 and t>=7:
 				sound.cue("string")
@@ -316,11 +347,14 @@ func _process(dt):
 				_enter("victory")
 				return
 		"dawn":
-			player.position = Vector3(0.18,0,1.52).lerp(Vector3(-0.02,0,0.29),smoothstep(0.7,3.9,t))
+			_direct(Vector3(0.18,0,1.52).lerp(Vector3(-0.042,0,0.338),smoothstep(.7,3.85,t)),dt)
+			player.hero.rotation.y=.176*(1.-smoothstep(3.,4.,t))
+			emerge.step(phase,t,park.lens)
 			if before<3.7 and t>=3.7:
 				player.gesture("touch",2.1)
-			if before<5.7 and t>=5.7:
+			if before<6.36 and t>=6.36:
 				player.hide()
+				emerge.reset()
 				park.pendant.show()
 				park.photos.show()
 				sound.say("return")
@@ -331,6 +365,13 @@ func _process(dt):
 		_enter(CUTS[phase])
 		return
 	_frame(dt)
+
+func _direct(pos:Vector3,dt:float):
+	var moved:=pos.distance_to(player.position)
+	player.position=pos
+	player.pose(dt,moved/maxf(dt,.001))
+	if phase!="wake" or t>2.05:
+		player.tracks(moved,true)
 
 func _look(origin: Vector3,at: Vector3,fov: float,blend := 1.0):
 	var target := Transform3D(Basis.looking_at(at-origin),origin)
@@ -344,17 +385,29 @@ func _frame(dt):
 			var u := smoothstep(1.7,5.6,t)
 			_look(park.lens+Vector3(0.082,0.071,0.33).lerp(Vector3(0.58,0.31,2.48),u),park.lens.lerp(Vector3(0,0.8,0),u),42)
 		"wake":
-			var u := smoothstep(0,2.75,t)
-			_look(Vector3(1.23,1.0,1.8),Vector3(0.27,0.35,0.06),52,u)
-			if t>2.75:
-				player.orbit(dt)
-				cine.global_transform = cine.global_transform.interpolate_with(player.view.global_transform,smoothstep(2.75,4.6,t))
-				cine.fov = lerpf(52,58,smoothstep(2.75,4.6,t))
-		"bow","eyes","curtain":
-			var p: Vector3 = player.position
-			player.face(goal,1-exp(-dt*7))
-			var target := p.lerp(goal,0.55)+Vector3.UP*0.54
-			_look(target+Vector3(1.4,0.04,1.1),target,48,smoothstep(0,1.25,t))
+			var u:=smoothstep(1.33,4.04,t)
+			var at:=Vector3(-.16,.19,.3).lerp(Vector3(.73,.215,.28),u)
+			_look(Vector3(.45,.58,1.29).lerp(Vector3(1.29,.34,1.33),u),at,44.,smoothstep(0.,1.43,t))
+			player.orbit(dt)
+			if t>3.64:
+				var blend:=smoothstep(3.64,5.85,t)
+				cine.global_transform=cine.global_transform.interpolate_with(player.view.global_transform,blend)
+				cine.fov=lerpf(44.,58.,blend)
+		"bow","eyes":
+			var u:=smoothstep(2.,4.67,t)
+			if phase=="eyes": u=smoothstep(2.04,3.61,t)
+			var low:=contact+Vector3(.0,.09,.08)
+			var high:=goal+Vector3(-.06,1.27,.04)
+			if phase=="eyes": high=contact+Vector3(0,.135,.119)
+			var from:=low+Vector3(.81,.22,.21)
+			var to:=high+Vector3(.57,.05,1.19)
+			if phase=="eyes": to=high+Vector3(.36,.03,-.112)
+			_look(from.lerp(to,u),low.lerp(high,u),lerpf(47.,39.,u),smoothstep(0,1.79,t))
+		"curtain":
+			var p:Vector3=player.position
+			player.face(goal,1.-exp(-dt*7.))
+			var target:=p.lerp(goal,.55)+Vector3.UP*.39
+			_look(target+Vector3(.89,.01,.51),target,49.,smoothstep(0,1.16,t))
 		"wide":
 			var u := smoothstep(1.85,7.5,t)
 			sky.env.fog_depth_begin = lerpf(24,5,u)
@@ -382,8 +435,8 @@ func _frame(dt):
 			cine.rotate_y(aim.x)
 			cine.rotate_object_local(Vector3.RIGHT,aim.y)
 		"dawn","end":
-			var u := smoothstep(5.2,11.6,t) if phase=="dawn" else 1.0
-			_look(Vector3(1.07,0.89,2.51).lerp(Vector3(0.07,0.97,0.88),u),Vector3(0,0.58,0.17).lerp(Vector3(0,0,0.384),u),lerpf(44,40,u))
+			var u := smoothstep(6.3,12.12,t) if phase=="dawn" else 1.0
+			_look(Vector3(1.07,.89,2.51).lerp(Vector3(.885,.351,1.14),smoothstep(1.,4.21,t)).lerp(Vector3(.07,.97,.88),u),Vector3(0,.58,.17).lerp(Vector3(.0,.26,.241),smoothstep(1.,4.21,t)).lerp(Vector3(0,0,.384),u),lerpf(44,40,u))
 
 func _capture():
 	if saving or phase not in PHOTO or not finder:

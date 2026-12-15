@@ -58,14 +58,14 @@ func build():
 
 func print_paw(p: Vector3,yaw: float):
 	if not paw_mesh:
-		var s := SphereMesh.new()
-		s.radius=0.031
-		s.height=0.006
-		var m := StandardMaterial3D.new()
-		m.albedo_color=Color("8799a6")
-		s.material = m
-		paw_mesh = s
-	var item := part(prints,paw_mesh,p,null)
+		var plane:=PlaneMesh.new()
+		plane.size=Vector2(.065,.072)
+		var m:=ShaderMaterial.new()
+		m.shader=preload("res://memory/winter/print.gdshader")
+		plane.material=m
+		paw_mesh=plane
+	var item:=part(prints,paw_mesh,Vector3(p.x,.0023,p.z),null)
+	item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	item.rotation.y=yaw
 	if prints.get_child_count()>420:
 		prints.get_child(0).queue_free()
@@ -101,4 +101,12 @@ func animate(phase:String, time:float):
 	figures.tail.rotation.z = 0.24*sin(time*4)*exp(-time*.8) if phase=="wake" else (.055*sin(time*2.7) if phase=="end" else 0.0)
 	var pivot := Vector3(.285,.532,0)
 	figures.tail.position = pivot-pivot.rotated(Vector3.BACK,figures.tail.rotation.z)
-	figures.bow.rotation.x = sin(time*13)*exp(-time*2.8)*.044 if phase=="bow" else 0.0
+	var drop:=smoothstep(.37,2.13,time)*(1.-smoothstep(2.45,3.94,time)) if phase=="bow" else .0
+	figures.bow.position=Vector3(0,-1.177,.31)*drop
+	figures.bow.rotation.x=.037*drop+.023*sin(time*23)*drop*smoothstep(1.93,2.29,time)
+	if phase=="dawn" and time>6.36:
+		for i in photos.get_child_count():
+			var paper:=photos.get_child(i) as Node3D
+			var u:=smoothstep(6.36+i*.38,7.44+i*.38,time)
+			paper.position.y=.006+.086*(1.-u)
+			paper.rotation.z=(1.-u)*(.29 if i==0 else -.28)

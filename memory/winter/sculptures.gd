@@ -113,24 +113,62 @@ func _camera(park):
 	var strap := Wire.new()
 	strap.sweep([Vector3(.024,.107,-.007),Vector3(.015,.122,-.031),Vector3(-.004,.126,-.007),Vector3(-.038,.115,.008),Vector3(-.05,.013,.019)],.003)
 	strap.sweep([Vector3(.081,.117,-.007),Vector3(.087,.12,-.027),Vector3(.104,.116,-.02),Vector3(.098,.09,0),Vector3(.05,.013,.019)],.003)
-	strap.commit(root,metal(Color("985537"),.28))
-	park.box(root,Vector3.ZERO,Vector3(.111,.073,.037),Color("1a2327"))
+	strap.commit(root,metal(Color("854026"),.28))
+	var belt:=Wire.new()
+	var velvet:=ShaderMaterial.new()
+	velvet.shader=preload("res://memory/winter/leather.gdshader")
+	velvet.set_shader_parameter("dimples",preload("res://memory/winter/rusty_metal_02_nor_gl.jpg"))
+	park.box(root,Vector3.ZERO,Vector3(.111,.073,.037),Color("1a2327")).material_override=velvet
+	for side in [-1,1]:
+		var start:=Vector3(.051*side,.011,.021)
+		belt.ring(start,RT*.004,UP*.0045,.0011)
+		belt.rod(start+UP*.002,start+Vector3(.001*side,.009,-.002),.0032)
+		for y in [-.025,.024]:
+			for i in 4:
+				var p:=Vector3((.037+.004*i)*side,y,.0188)
+				belt.rod(p,p+RT*.0025*side,.00037)
+	belt.commit(root,gold)
+	var ridges:=Wire.new()
+	var ticks:=Wire.new()
+	for i in 104:
+		var n:=RT.rotated(BK,TAU*i/104.)
+		ridges.rod(n*.030+BK*.031,n*.030+BK*.039,.00056)
+		if i%2==0:
+			ticks.rod(n*.0241+BK*.051,n*.0241+BK*(.0554 if i%8==0 else .0534),.00031)
+		if i%3==0:
+			ridges.rod(n*.0088+Vector3(-.035,.037,0),n*.0088+Vector3(-.035,.041,0),.00027)
+	for rad in [.0218,.0228,.0243]:
+		ticks.ring(BK*.0562,RT*rad,UP*rad,.00031,88)
+	for h in [.042,.047,.0495]:
+		ridges.ring(BK*h,RT*.0268,UP*.0268,.00038,88)
+	ridges.commit(root,patina)
+	ticks.commit(root,gold)
+	lathe(root,Vector3(.033,.039,0),.012,.012,.007,patina,36)
+	lathe(root,Vector3(.033,.043,0),.011,.011,.0014,gold,36)
+	lathe(root,Vector3(-.036,.043,0),.006,.006,.003,patina)
+	park.box(root,Vector3(.037,.013,.021),Vector3(.026,.017,.007),Color("1e2831")).material_override=gold
+	park.box(root,Vector3(.037,.013,.025),Vector3(.023,.014,.003),Color("1e2831"))
+	park.box(root,Vector3(.037,.013,.027),Vector3(.017,.010,.001),Color("4a7680"))
+	_label(root,"М  /  0 2",Vector3(-.041,.014,.019),.000084)
+	for i in 6:
+		pearl(root,Vector3(-.048+i*.0024,-.014,.0189),Vector3.ONE*.00084,patina)
+
 	for i in [-1,1]:
 		park.box(root,UP*.032*i,Vector3(.114,.009,.039),Color("a78861")).material_override = gold
 		for x in [-1,1]:
 			pearl(root,Vector3(x*.049,.032*i,.0195),Vector3.ONE*.002,chrome)
 	lathe(root,Vector3(-.036,.039,0),.009,.009,.006,chrome)
-	park.box(root,Vector3(.036,.017,.021),Vector3(.021,.012,.005),Color("c5c6b6"))
+
 	for i in 4:
 		var rad:float = [.033,.03,.027,.024][i]
 		var z:float = [.024,.035,.044,.05][i]
 		lathe(root,BK*z,rad,rad,.012,[gold,patina,gold,patina][i]).rotation.x=PI/2
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color("122133")
-	glass.metallic = 0.41
-	glass.roughness=0.1
-	pearl(root,BK*.055,Vector3(.022,.022,.006),glass)
-	pearl(root,Vector3(-.006,.007,.0605),Vector3(.002,.003,.001),chrome)
+	var glass:=ShaderMaterial.new()
+	glass.shader=preload("res://memory/winter/optic.gdshader")
+	var convex:=SphereMesh.new()
+	convex.radial_segments=72
+	convex.rings=36
+	piece(root,convex,BK*.055,glass).scale=Vector3(.043,.043,.012)
 	var snow := StandardMaterial3D.new()
 	snow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	var crystal := Wire.new()

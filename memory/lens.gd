@@ -20,7 +20,7 @@ func update(g):
 	var wintry:bool=g.sky!=null
 	match g.phase:
 		"menu":
-			soft=2.1
+			soft=2.85
 			focus=Vector2(.69,.48)
 			vignette=.42
 		"iron":
@@ -40,10 +40,12 @@ func update(g):
 		"flash","paper":
 			flash=maxf(smoothstep(g.LENGTH[g.phase]-1.12,g.LENGTH[g.phase],t),1.-smoothstep(0.,.83,t))
 		"eyes":
-			blink=smoothstep(2.15,3.05,t)
+			blink=smoothstep(3.48,4.24,t)
 			soft=blink*2.9
 		"row": blink=1.-smoothstep(0.,1.24,t)
-		"pan": vignette=.28
+		"pan":
+			vignette=.28
+			soft=1.69 if t>4.25 and t<9.8 else .0
 	if g.overlay!="":
 		soft=4.5
 		vignette=.57

@@ -114,7 +114,7 @@ func _draw():
 
 func _menu():
 	draw_texture_rect(shade,Rect2(0,0,851,720),false)
-	draw_set_transform(cursor*4.+Vector2(0,9.*exp(-g.t*3.)),0.)
+	draw_set_transform((cursor*4.+Vector2(0,9.*exp(-g.t*3.))).round(),0.)
 	var x:=94.
 	line("Д О Н Е Ц К    ·    З И М А",x,144,13,GOLD)
 	line("Муршрут",x-8,260,116,PAPER,-1,false,typeface)
@@ -126,7 +126,7 @@ func _menu():
 		var h:float=selected.get(id,0.)
 		var s:float=1. if i==0 and selected.get("exit",0.)<.1 else h
 		var col:=Color("d4dde2").lerp(GOLD,s)
-		var w:=20.+24.*s
+		var w:=roundf(20.+24.*s)
 		draw_line(Vector2(x,y-7),Vector2(x+w,y-7),col,1.4,true)
 		if s>.01:
 			for sign_ in [-1,1]:

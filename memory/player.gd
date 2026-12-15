@@ -10,6 +10,7 @@ var pitch := -0.22
 var shake := 0.22
 var impact := 0.0
 var jump := -1.0
+var anticipation:=0.0
 var duration := 0.0
 var origin := Vector3.ZERO
 var goal := Vector3.ZERO
@@ -112,10 +113,11 @@ func leap(p: Vector3):
 	origin = position
 	goal = p+Vector3.UP*0.003
 	jump = 0.0
+	anticipation=.11
+	gesture("crouch",.12)
 	duration = 0.38 + origin.distance_to(goal)*0.16
 	velocity = Vector3.ZERO
 	speed = 0.0
-	face(p,1)
 
 func face(p: Vector3, weight: float):
 	var angle := atan2(position.x-p.x,position.z-p.z)
@@ -123,6 +125,14 @@ func face(p: Vector3, weight: float):
 
 func walk(dt: float, input: Vector2, run: bool, ledge: bool):
 	if jump >= 0.0:
+		if anticipation>0.:
+			anticipation-=dt
+			face(goal,1.-exp(-dt*27.))
+			hero.pose(dt,0.,-1.,"crouch")
+			orbit(dt)
+			return
+		face(goal,1.0)
+		action_left=0.
 		jump = minf(1,jump+dt/duration)
 		position = _arc(origin,goal,jump)
 		if jump >= 1:
@@ -151,10 +161,14 @@ func walk(dt: float, input: Vector2, run: bool, ledge: bool):
 	speed = dist/maxf(dt,0.0001)
 	if speed > 0.02:
 		face(position+next,1.0-exp(-dt*17.0))
-		travelled += dist
-		if travelled > (0.32 if speed>2 else 0.205) and is_on_floor():
-			travelled = 0
-			side *= -1
-			foot.emit(position+Vector3(side*0.042,0,0.08).rotated(Vector3.UP,hero.rotation.y),hero.rotation.y)
+		tracks(dist,is_on_floor())
 	pose(dt,speed)
 	orbit(dt)
+
+func tracks(dist:float,grounded:bool):
+	travelled+=dist
+	var stride:=.33 if speed>2. else .208
+	if travelled>=stride and grounded:
+		travelled=fmod(travelled,stride)
+		side*=-1
+		foot.emit(position+Vector3(side*.042,0,.087).rotated(Vector3.UP,hero.rotation.y),hero.rotation.y)
