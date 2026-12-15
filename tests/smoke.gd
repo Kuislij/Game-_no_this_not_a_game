@@ -18,7 +18,7 @@ func _run() -> void:
 		push_error("Route test timed out")
 		quit(1)
 	)
-	var scene := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
+	var scene := load("res://scenes/main.tscn") as PackedScene
 	if scene == null or DisplayServer.get_name() != "headless":
 		push_error("A valid main scene and --headless are required")
 		quit(1)
@@ -182,3 +182,4 @@ func _melody() -> void:
 		return
 	for note in heard:
 		game._key(KEY_1 + note)
+

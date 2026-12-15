@@ -139,6 +139,7 @@ func _menu() -> void:
 	_text("пропустить на обычной прогулке.",76,479,23,CLOUD)
 	_button("start","Начать прогулку",Rect2(76,526,279,62),true,24)
 	_button("help","Как играть",Rect2(372,526,158,62))
+	_button("memory","Память города",Rect2(76,657,240,45))
 	_text("Enter   начать                F11   полный экран",77,639,17,CLOUD)
 	_button("sound","Звук  " + ("выкл" if game.muted else "вкл"),Rect2(1031,28,125,44),false,17)
 	_button("quit","Выйти",Rect2(1166,28,90,44),false,17)
@@ -345,3 +346,4 @@ func _overlay() -> void:
 			_button("menu","Q    В главное меню",Rect2(455,309,370,60))
 			_button("quit","Выйти из игры",Rect2(455,391,370,60))
 	_button("back","Вернуться",Rect2(462,505,356,64),true,22)
+

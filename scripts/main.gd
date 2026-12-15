@@ -535,6 +535,7 @@ func act(id: String) -> void:
 		"notes","pause","help","album": overlay = id
 		"back": overlay = ""
 		"menu": _menu()
+		"memory": get_tree().change_scene_to_file("res://memory/episode.tscn")
 		"start": start()
 		"leave":
 			mode = "roam"
@@ -560,3 +561,4 @@ func act(id: String) -> void:
 				elif mode == "end":
 					viewed = i
 					overlay = "album"
+

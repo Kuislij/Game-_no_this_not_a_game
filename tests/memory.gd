@@ -1,0 +1,175 @@
+extends SceneTree
+## Runs the authored route with real physics, viewfinder events and no teleporting.
+## Add -- --screens to record real viewport frames, or -- --realtime for timed review.
+var game
+var screens := false
+var realtime := false
+var previous := ""
+var seen := {}
+var entered := 0
+var paused_once := false
+var first
+var start_ms := 0
+var path := "res://build/check/"
+var frame_times := []
+var last_frame := 0
+var failed := false
+var hold := 0.0
+
+func _initialize():
+	begin.call_deferred()
+
+func begin():
+	screens = "--screens" in OS.get_cmdline_user_args()
+	realtime = "--realtime" in OS.get_cmdline_user_args()
+	if screens:
+		path = "res://build/%d/"%root.size.x
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	game = load("res://memory/episode.tscn").instantiate()
+	game.test_inputs = true
+	root.add_child(game)
+	current_scene = game
+	if not realtime:
+		game.sound.toggle()
+	start_ms = Time.get_ticks_msec()
+	await process_frame
+	await process_frame
+	while is_instance_valid(game) and not failed:
+		await process_frame
+		if game.phase!=previous:
+			print(game.phase," ",snapped(game.total,0.01),"s  ",game.player.position)
+			previous=game.phase
+			entered=Time.get_ticks_msec()
+		if Time.get_ticks_msec()-entered>90000 or game.t>80:
+			fail("Route timed out")
+			break
+		if game.saving:
+			continue
+		var t: float = game.t
+		var p = game.player
+		game.controls = Vector2.ZERO
+		match game.phase:
+			"menu":
+				snap("00-menu")
+				if t>0.8:
+					game.key(KEY_ENTER)
+			"iron":
+				if t>2:
+					snap("01-lens")
+				if t>5.8:
+					snap("02-iron")
+				if t>6.1:
+					game.key(KEY_E)
+			"wake":
+				if t>2.42:
+					snap("03-wake")
+			"park","climb","back","row":
+				if t>0.9:
+					snap("04-"+game.phase)
+				if game.phase=="back" and (game.shots.size()!=1 or game.shots[0]!=first or game.park.prints.get_child_count()<10):
+					fail("Lost tracks or first print")
+					break
+				if game.phase=="row" and t>1.0 and realtime:
+					frame_times.append(Time.get_ticks_usec()-last_frame)
+				last_frame = Time.get_ticks_usec()
+				if p.jump>=0:
+					if p.jump>0.54:
+						snap("06-"+game.phase+str(game.step))
+					hold = t+(1.35 if realtime else 0.28)
+					continue
+				if t<hold or t<(6.6 if realtime else 1.2):
+					continue
+				if game.near:
+					snap("07-"+game.phase)
+					game.key(KEY_E)
+				elif game.jump_ok:
+					game.key(KEY_SPACE)
+				else:
+					var v: Vector3 = (game.goal-p.position).rotated(Vector3.UP,-p.yaw)
+					game.controls = Vector2(v.x,v.z).normalized()
+				if game.phase=="climb" and game.step==5:
+					snap("08-ledge")
+			"wide":
+				hold=0
+				if t>1.1:
+					snap("05-wide")
+			"show":
+				if t>2:
+					snap("09-show")
+			"still","victory":
+				hold=0
+				if t>1.1:
+					snap("10-"+game.phase)
+				if not paused_once:
+					paused_once=true
+					var stop: float = game.place.age
+					game.key(KEY_ESCAPE)
+					await process_frame
+					await process_frame
+					if game.overlay!="pause" or game.place.age!=stop:
+						fail("Pause or frozen performance broken")
+					game.key(KEY_ESCAPE)
+					game.key(KEY_TAB)
+					game.key(KEY_ESCAPE)
+				if t>9.2 and not game.finder:
+					click(MOUSE_BUTTON_RIGHT)
+				if t>10:
+					snap("11-"+game.phase)
+				if t>(16.5 if realtime else 10.4):
+					click(MOUSE_BUTTON_LEFT)
+					if game.hud.visible and game.saving:
+						fail("HUD visible during exposure")
+			"flash":
+				first = game.shots[0]
+				if screens and not first: fail("First photo absent")
+			"pan":
+				if t>2:
+					snap("12-score")
+			"dawn":
+				if t>9.0:
+					snap("13-dawn")
+			"end":
+				if game.shots.size()!=2 or (screens and game.shots[1]==null) or game.notes.size()!=3:
+					fail("Missing prints or notes")
+					break
+				snap("14-end")
+				if t>0.5:
+					game.key(KEY_ENTER)
+					game.key(KEY_RIGHT)
+					if game.inspected!=1: fail("Album")
+					game.key(KEY_ESCAPE)
+					print("Elapsed wall time ",(Time.get_ticks_msec()-start_ms)/1000.0)
+					if frame_times:
+						frame_times.sort()
+						print("Row median frame ms ",frame_times[frame_times.size()/2]/1000.0)
+					game.key(KEY_R)
+					if game.phase!="iron" or game.shots or game.notes:
+						fail("Restart")
+					game.key(KEY_ESCAPE)
+					game.key(KEY_Q)
+					if game.phase!="menu": fail("Menu")
+					break
+	game.queue_free()
+	await process_frame
+	await create_timer(0.35).timeout
+	if not failed:
+		print("Memory OK: two returns, six landings, two exposures, pause, notes, album, restart.")
+	quit(1 if failed else 0)
+
+func click(button):
+	var e := InputEventMouseButton.new()
+	e.pressed = true
+	e.button_index = button
+	game._input(e)
+
+func snap(label: String):
+	if screens and not seen.has(label):
+		seen[label]=true
+		await RenderingServer.frame_post_draw
+		var picture := root.get_texture().get_image()
+		if picture==null or picture.is_empty() or picture.save_png(path+label+".png")!=OK:
+			fail("No frame "+label)
+
+func fail(why: String):
+	push_error(why+" in "+game.phase+" at "+str(game.player.position)+" target "+str(game.goal))
+	failed=true
