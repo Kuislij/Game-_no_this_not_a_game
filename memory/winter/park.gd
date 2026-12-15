@@ -82,7 +82,7 @@ func animate(phase:String, time:float):
 		figures.flake.rotation.z = 5*u
 	spirit.visible = true
 	figures.tail.rotation.z = 0.126*sin(time*4)*exp(-time*.8) if phase=="wake" else (.055*sin(time*2.7) if phase=="end" else 0.0)
-	var pivot := Vector3(.288,.587,-.019)
+	var pivot := Vector3(.285,.690,0.) # Joint of the two iron bars at (378, 478).
 	figures.tail.position = pivot-pivot.rotated(Vector3.BACK,figures.tail.rotation.z)
 	var drop:=smoothstep(.37,2.13,time)*(1.-smoothstep(2.45,3.94,time)) if phase=="bow" else .0
 	figures.bow.position=Vector3(0,-1.177,.31)*drop

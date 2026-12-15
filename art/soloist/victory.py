@@ -13,16 +13,16 @@ SILVER='Panel'
 GOLD='Brass'
 IVORY='Enamel'
 DARK='Oxide'
-H=1.106
-LOW=.788
-HIGH=2.050
+H=1.107
+LOW=.786
+HIGH=2.051
 FACET=pi/8
-R0=.129
-R1=.346
+R0=.128
+R1=.344
 RISE=(R1-R0)/(HIGH-H)
-PLAYERS=10
+PLAYERS=12
 
-def frieze(t,odd):
+def frieze(t,odd,with_ball):
     # Draw profiles into the metal by distance to a rounded chasing tool.
     # Work in mm on an unrolled sheet then wrap it into the collar.
     x,y=t
@@ -76,7 +76,7 @@ def frieze(t,odd):
     high+=np.exp(-((x+1.)/15)**2-((y-189)/36)**2)*1.22
     high+=1.3*np.exp(-((y-144)/5)**2)*height(path(body))
     high+=2.4*np.exp(-((y-265)/5)**2)*height(path(head))
-    if not odd:
+    if with_ball:
         ball=np.hypot(x+3,y-38)
         high=np.maximum(high,14*np.sqrt(np.maximum(0,1-(ball/26)**2))+height(ball-26,3)*5)
         high+=.86*np.exp(-((ball-30)/2.8)**2)
@@ -89,24 +89,24 @@ def players():
     rows=[]
     # Shared vertical seams are evaluated on both adjacent panels. A flat collar
     # at each end is welded to the rim and the enamel foot.
-    w=58
+    w=54
     a=np.linspace(-.5,.5,w,endpoint=False)[None,:]
-    y=np.linspace(0,318,178)[:,None]
-    radius=.185-.0002*y
+    y=np.linspace(0,321,178)[:,None]
+    radius=.194-.000205*y
     span=radius*(tau/PLAYERS)*1000
     profiles=[]
-    for odd in (False,True):
-        high=frieze((a*span,y),odd)
-        high*=np.clip((318-y)/9.,0,1)*np.clip(y/8.,0,1)
+    for i in range(3):
+        high=frieze((a*span*1.2,y),i==0,i!=0)
+        high*=np.clip((321-y)/9.,0,1)*np.clip(y/8.,0,1)
         high*=np.clip((.50-abs(a))/.064,0,1)
         profiles.append(radius+.001*high)
     for j in range(PLAYERS):
         u=(a+j)*(tau/PLAYERS)
-        r=profiles[j%2]
+        r=profiles[j%3]
         rows.append(np.stack((r*np.sin(u),np.broadcast_to(y*.001+LOW,r.shape),r*np.cos(u)),axis=-1))
     surface(PEWTER,np.concatenate(rows,axis=1),cap=True)
     obj=flush()[0]
-    simplify(obj,30500)
+    simplify(obj,42100)
 
 def bowl():
     # Tight bends between flat forged panels, inner lining and folded top lip.
@@ -159,58 +159,38 @@ def bowl():
     # Front medallion. Simple concentric raised lips echo the park copy.
     up=unit(Y+Z*RISE*cos(FACET))
     front=np.cross(X,up)
-    mark=Y*1.921+Z*((R0+RISE*(1.921-H))*cos(FACET))
+    mark=Y*1.920+Z*((R0+RISE*(1.920-H))*cos(FACET))
     lathe(RIM,[(-.001,.064),(.003,.065),(.005,.063),(.005,.041),(.003,.039),(-.001,.039)],56,mark,front,loop=True)
     for r in (.064,.039):
         ring(RIM,mark+front*.004,X*r,up*r,.0022,56)
-    for angle in (-.96,-.48,0,.48,.96):
-        p=mark+(X*sin(angle)+up*cos(angle))*.051
-        stud(RIM,p+front*.005,.0029,front)
     lathe(RIM,[(H-.016,.122),(H-.007,.131),(H,.132),(H+.008,.129),(H+.012,.124)],64)
 
 def stand():
     # The original ten pierced football motifs are retained as a separate GLB.
     # New rings and split collars bear on that sheet at .258 m radius.
     lathe(IRON,[(-.042,.239),(-.042,.279),(.032,.279),(.039,.274),(.043,.26),(.046,.248),(.04,.236)],80,loop=True)
-    lathe(IRON,[(.578,.245),(.578,.264),(.582,.269),(.592,.269),(.608,.272),
-        (.62,.274),(.627,.269),(.629,.254)],80)
-    for h,r,k in [(.041,.265,.004),(.588,.267,.0035),(.621,.272,.003),(.784,.202,.0054)]:
+    lathe(IRON,[(.578,.245),(.578,.264),(.582,.269),(.592,.269),(.608,.269),
+        (.62,.269),(.634,.269),(.637,.254)],80)
+    for h,r,k in [(.041,.265,.004),(.588,.267,.0035),(.631,.268,.002),(.784,.202,.0054)]:
         ring(RIM,Y*h,X*r,Z*r,k,88)
-    for y,r,w,h in [(.629,.258,.011,.010),(.041,.265,.017,.017)]:
+    for y,r,w,h in [(.637,.26,.008,.010),(.041,.265,.017,.017)]:
         for i in range(6):
             a=i*pi/3-.5
             drift([Y*y+rim(a+t)*r for t in np.linspace(.07+.14*sin(i)**2,.84+.11*cos(i),19)],w,h,i)
-    for j,a in enumerate(angles(5)):
-        n=rim(a)
-        # Chased pentagonal bosses engaging the centres of the existing cut-outs.
-        for h in (.155,.451):
-            point=.252*n+Y*h
-            b=rim(a+pi/2)
-            profile=A([b*sin(t)+Y*cos(t) for t in angles(5)])
-            rows=[point+profile*r+n*s for r,s in [(.041,.001),(.043,.007),(.039,.012),(.030,.012),(.028,.009)]]
-            surface(IRON,rows,cap=True)
-            stud(RIM,point+n*.009,.009,n)
-        for h in (.299,):
-            stud(IRON,Y*h+n*.254,.012,n)
-        side=rim(a+pi/5)
-        for h in (.022,.602):
-            stud(RIM,Y*h+side*.272,.009,side)
-        for h in (.198,.407):
-            stud(IRON,Y*h+side*.255,.009,side)
+    # Keep the openwork of Gefest.glb visible right through the footballs.
     # Top and bottom lips protect the enamel from the steel.
     lathe(IVORY,[(.628,.221),(.63,.248),(.636,.252),(.652,.25),(.66,.241),
         (.661,.239),(.748,.2129),(.75,.215),(.754,.218),(.774,.213),
         (.781,.208),(.787,.2),(.789,.178)],96)
     for h,r in [(.659,.242),(.752,.215)]:
         ring(GOLD,Y*h,X*r,Z*r,.002,84,5)
-    lathe(RIM,[(.784,.181),(.786,.204),(.792,.203),(.796,.196),(.797,.179)],72)
+    lathe(RIM,[(.786,.181),(.79,.204),(.796,.205),(.800,.196),(.800,.179)],72)
     # Raised donor plate, four countersunk fasteners and a rounded picture rail.
-    plate=Y*.576+Z*.277
-    rail(DARK,[plate+X*t for t in (-.145,.145)],.046,axis=Y,depth=.006,square=True)
+    plate=Y*.596+Z*.276
+    rail(DARK,[plate+X*t for t in (-.131,.131)],.041,axis=Y,depth=.0045,square=True)
     for sign in (-1,1):
-        rail(GOLD,[plate+X*x+Y*(.04*sign)+Z*.006 for x in (-.14,.14)],.0019,5)
         for side in (-1,1):
-            stud(RIM,plate+X*(.133*side)+Y*(.031*sign)+Z*.006,.0044,Z)
+            stud(RIM,plate+X*(.123*side)+Y*(.032*sign)+Z*.0045,.003,Z)
 
 def lettering():
     # Bake real contour lettering in Blender. Fit each letter to the local
@@ -241,8 +221,8 @@ def lettering():
         add(m,p,[f.vertices[:] for f in mesh.polygons],smooth=False)
         bpy.data.objects.remove(ob,do_unlink=True)
     line("COUPE UEFA",GOLD,Y*.725,.208,.021,.2215)
-    line("Подарок",RIM,Y*.594+Z*.284,.105,.021)
-    line("Донецку",RIM,Y*.56+Z*.284,.134,.024)
+    line("Подарок",RIM,Y*.612+Z*.2815,.105,.021)
+    line("Донецку",RIM,Y*.58+Z*.2815,.134,.024)
 
 def build(preview):
     reset()

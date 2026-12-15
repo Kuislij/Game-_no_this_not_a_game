@@ -32,17 +32,12 @@ static func violin(owner, park) -> void:
 	owner.add_child(model)
 	model.position = park.VIOLIN + Vector3.RIGHT * .25
 	_metalwork(owner, model, {
-		"Bronze": ["ae9075", .57, .17],
-		"Graphite": ["3d3737", .50, .20],
-		"Plates": ["575f69", .56, .42],
-		"Blued": ["3b4149", .57, .41],
-		"Trim": ["d8ac6a", .73, .13],
-		"Chased": ["949896", .70, .20],
-		"Ribbons": ["636c74", .61, .67],
-		"Copper": ["753f2b", .57, .04],
-		"Violin": ["b16942", .64, .13],
-		"Bow": ["efbd6c", .81, .02],
-		"Notation": ["303136", .43, .0]
+		"Patina": ["42484e", .54, .70],
+		"Ribbons": ["55595d", .62, .46],
+		"Crest": ["989e9f", .74, .0],
+		"Strings": ["898c89", .61, .0],
+		"Notation": ["929797", .56, .0],
+		"Bow": ["edba70", .76, .0]
 	})
 	assert(owner.bow != null)
 

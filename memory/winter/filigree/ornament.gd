@@ -8,12 +8,12 @@ const ROSE_SITE := Vector3(-3.02, 0., -12.97)
 
 static func _finishes(park) -> Dictionary:
 	var finishes := {
+		"PeahenIron": park.figures.metal(Color("42484e"), .54, .70),
+		"PeahenCopper": park.figures.metal(Color("a68766"), .48, .0),
+		"PeahenGold": park.figures.metal(Color("edba70"), .76, .0),
+		"PeahenPaint": park.figures.metal(Color("384e56"), .31, .0),
 		"Graphite": park.figures.metal(Color("343e49"), .51, .65),
 		"Blue": park.figures.metal(Color("34535c"), .57, .51),
-		"Steel": park.figures.metal(Color("627580"), .62, .46),
-		"Bronze": park.figures.metal(Color("bb8e58"), .68, .25),
-		"Garnet": park.figures.metal(Color("963f41"), .52, .35),
-		"Madder": park.figures.metal(Color("702b38"), .49, .22),
 	}
 	for material: ShaderMaterial in finishes.values():
 		material.set_shader_parameter("baked", true)

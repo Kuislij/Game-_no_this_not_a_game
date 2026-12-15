@@ -40,7 +40,9 @@ func piece(parent:Node3D, m: Mesh, p:Vector3,mat: Material) -> MeshInstance3D:
 const CAT := preload("res://memory/winter/statuary/Firecat.glb")
 const PALETTE := {
 	"Gunmetal":["343f4d",.52,.62], "Steel":["606e7a",.64,.52], "Oxide":["835233",.52,.25],
-	"Bronze":["c88c56",.71,.19], "Gilt":["fcc775",.78,.09], "Amber":["ef933b",.73,.0],
+	"Bronze":["c88c56",.71,.19], "Gilt":["fcc775",.78,.09],
+	"Forging":["42484e",.54,.70], "Eye":["42484e",.54,.70],
+	"Plaque":["858278",.48,.21], "BrightPin":["afb6ba",.80,.05],
 	"Brilliant":["c1cfda",.88,.08], "Jet":["121820",.36,.0], "Mahogany":["7e3929",.26,.12]
 }
 
@@ -89,9 +91,9 @@ func build(park):
 							on_statue.append(skin)
 							exterior[key]=skin
 						finish=exterior[key]
-						if key=="Amber":heartbeat=finish
+						if key=="Eye":heartbeat=finish
 				item.set_surface_override_material(i,finish)
-	_label(self,"КОТ   ·   2001",Vector3(.085,.452,.0935),.00032)
+	_label(self,"КОТ   ·   2001",Vector3(.14,.69,.024),.00029)
 	_camera(park)
 	_feet(park)
 	preload("res://memory/winter/soloist/exhibits.gd").violin(self,park)
@@ -125,7 +127,7 @@ func _camera(park):
 	flake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _feet(park):
-	# A short falloff under the four mounting shoes, following their splayed position.
+	# The traced upright and the rear leg cross the ground at these points.
 	var stop:=Gradient.new()
 	stop.colors=PackedColorArray([Color("10202fdc"),Color("27364e9a"),Color("36445c28"),Color("45607800")])
 	stop.offsets=PackedFloat32Array([0.,.39,.71,1.])
@@ -139,8 +141,8 @@ func _feet(park):
 	shade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	shade.albedo_texture=stain
 	var plate:=PlaneMesh.new()
-	plate.size=Vector2(.253,.19)
-	for p in [Vector3(-.211,.002,.068),Vector3(-.115,.002,-.12),Vector3(.228,.002,.068),Vector3(.322,.002,-.12)]:
+	plate.size=Vector2(.124,.107)
+	for p in [Vector3(.007,.002,0),Vector3(.119,.002,0)]:
 		var shoe:=piece(park.spirit,plate,p,shade)
 		shoe.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
