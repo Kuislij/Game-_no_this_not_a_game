@@ -8,13 +8,19 @@ on:
       - "project.godot"
       - "docs/MAC.md"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Host to launch the Universal executable on
+        type: choice
+        options: [macos-15-intel, macos-15, macos-26]
+        default: macos-15-intel
 
 permissions:
   contents: read
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 22
     defaults:
       run:
@@ -58,6 +64,7 @@ jobs:
           app="$dst/Murshrut.app"
           bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
           test -x "$bin"
+          echo "Native macOS test on $(uname -m)"
           lipo -archs "$bin"
           lipo "$bin" -verify_arch arm64 x86_64
           codesign --force --sign - --timestamp=none "$app"
