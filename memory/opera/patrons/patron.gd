@@ -1,0 +1,236 @@
+extends Node3D
+## Single skinned pedestrian. Caller moves the node before tick(), in metres, facing -Z.
+## stance speed drives heel contact. The scene director owns both time and yaw.
+signal foot(at:Vector3, heading:float, side:int)
+
+const CAST := preload("res://memory/opera/patrons/people.glb")
+const CLOTH := preload("res://memory/opera/patrons/snowcoat.gdshader")
+const HEIGHT := [.937, 1.036, .964, 1.058, .99, .949]
+const FWD := Vector3.FORWARD
+const UP := Vector3.UP
+const RT := Vector3.RIGHT
+
+var prop := "" # "umbrella" or "flowers" occupies the right hand.
+var stature := 1.
+var fade := 1. # 0 = occluding the cat and fully dissolved
+var kind := 0
+var actor: MeshInstance3D
+var cloth: ShaderMaterial
+var rig: Skeleton3D
+var _bones := {}
+var _bone_pose: Array[Transform3D]=[]
+var _phase := .0
+var _time := .0
+var _seed_phase := .0
+var _stride := .98
+var _walk := .0
+var _talk := .0
+var _listen := .0
+var _wave := .0
+var _kneel := .0
+var _umbrella := .0
+var _flowers := .0
+var _holding := [false,false]
+var _anchors: Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
+var _grips: Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
+var _soles: Array[Vector3]=[Vector3.ZERO,Vector3.ZERO]
+var _initial := true
+
+func build(variant:int, seed_id:int=0) -> void:
+	kind=posmod(variant,6)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=2267+kind*734+seed_id*7111
+	_seed_phase=rng.randf()*TAU
+	_phase=rng.randf()
+	_time=rng.randf_range(0.,13.)
+	_stride=rng.randf_range(.94,1.083)
+	stature=HEIGHT[kind]*rng.randf_range(.979,1.016)
+	var ensemble=CAST.instantiate()
+	var model=ensemble.get_node("Winter"+str(kind))
+	model.get_parent().remove_child(model)
+	ensemble.free()
+	model.transform=Transform3D.IDENTITY
+	model.scale=Vector3.ONE*stature
+	add_child(model)
+	rig=model.get_node("Skeleton3D")
+	actor=rig.get_node("Person"+str(kind))
+	actor.extra_cull_margin=.57
+	actor.lod_bias=.59
+	cloth=ShaderMaterial.new()
+	cloth.shader=CLOTH
+	cloth.set_shader_parameter("tint",Vector3(rng.randf_range(.82,1.16),rng.randf_range(.87,1.14),rng.randf_range(.84,1.18)))
+	cloth.set_shader_parameter("flurries",rng.randf_range(.62,1.31))
+	cloth.set_shader_parameter("dye",rng.randf_range(-.75,.75))
+	actor.material_override=cloth
+	for i in rig.get_bone_count():
+		_bones[str(rig.get_bone_name(i))]=i
+		_bone_pose.append(rig.get_bone_global_rest(i))
+	tick(.0,.0,global_position+Vector3(0,40.,0))
+	_initial=true
+
+func grip(side:int=1) -> Vector3:
+	return to_global(_grips[1 if side>0 else 0]*stature)
+
+func sole(side:int) -> Vector3:
+	return to_global(_soles[1 if side>0 else 0]*stature)
+
+func _joint(key:String,origin:Vector3,basis:Basis) -> void:
+	var i:int=_bones[key]
+	var parent:=rig.get_bone_parent(i)
+	var world:=Transform3D(basis,origin)
+	_bone_pose[i]=world
+	rig.set_bone_pose(i,world if parent<0 else _bone_pose[parent].inverse()*world)
+
+func _rest(key:String) -> Vector3:
+	return rig.get_bone_global_rest(_bones[key]).origin
+
+func _aim(a:Vector3,b:Vector3) -> Basis:
+	return Basis(Quaternion(a.normalized(),b.normalized()))
+
+func _hinge(a:Vector3,b:Vector3,bend:Vector3,first:float,second:float) -> Vector3:
+	var d:=b-a
+	var length:=maxf(.001,d.length())
+	var axis:=d/length
+	var along:=(length*length+first*first-second*second)/(2.*length)
+	var normal:=(bend-axis*axis.dot(bend)).normalized()
+	return a+axis*along+normal*sqrt(maxf(.00012,first*first-along*along))
+
+func _step(j:int,hips:Transform3D,moving:bool) -> void:
+	var s:=1. if j else -1.
+	var suffix:="R" if j else "L"
+	var leg:="Thigh"+suffix
+	var calf:="Calf"+suffix
+	var boot:="Foot"+suffix
+	var u:=fposmod(_phase+.5*j,1.)
+	var ground:=.598
+	var t:=clampf((u-ground)/(1.-ground),.0,1.)
+	var swing:=sin(t*PI)
+	var advance:=(_stride*ground*.5)*_walk
+	var z:=lerpf(-advance,advance,u/ground) if u<ground else lerpf(advance,-advance,smoothstep(.0,1.,t))
+	var toe:=.046*smoothstep(.78,.93,t)*(1.-smoothstep(.93,1.,t))
+	toe+=-.256*swing*(1.-t)+.045*swing*t
+	toe*= _walk
+	var raised:=(.071*swing*_walk+.0)+.137*absf(sin(toe))
+	var foot_basis:=Basis(UP,-s*(.086-.048*_walk))*Basis(RT,toe)
+	var p:=Vector3(s*(.098-.019*_walk),raised,-.05+z+.045*s*sin(_seed_phase)*(1.-_walk))
+	# Keep stance feet fixed even through a gentle turn. Reject stale anchors
+	# after teleports or a sudden stop, then settle into a balanced stance.
+	if moving and u<ground:
+		if not _holding[j]:
+			_anchors[j]=to_global(p*stature)
+			if not _initial and _walk>.38:
+				foot.emit(_anchors[j],global_rotation.y,int(s))
+		var local:=to_local(_anchors[j])/stature
+		local.y=.0
+		if local.distance_to(p)<.12:
+			p=p.lerp(local,_walk*(1.-smoothstep(.50,ground,u)))
+		else:
+			_anchors[j]=to_global(p*stature)
+		_holding[j]=true
+	else:
+		_holding[j]=false
+	_soles[j]=p
+	var ankle:=p+foot_basis*Vector3(0,.09,.05)
+	var hip:=hips*_rest(leg)
+	var knee:=_hinge(hip,ankle,Vector3(.171*s,.0,-1.),.422,.394)
+	_joint(leg,hip,_aim(_rest(calf)-_rest(leg),knee-hip))
+	_joint(calf,knee,_aim(_rest(boot)-_rest(calf),ankle-knee))
+	_joint(boot,ankle,foot_basis)
+
+func _hand(j:int,chest:Transform3D) -> void:
+	var s:=1. if j else -1.
+	var suffix:="R" if j else "L"
+	var upper:="Upper"+suffix
+	var lower:="Lower"+suffix
+	var palm:="Palm"+suffix
+	var has_bag:=not j and kind in [0,2,3,5]
+	var side:=.311 if has_bag else .245
+	var cadence:=cos(TAU*(_phase+.5*j-.037))
+	var gesture:=sin(4.5*_time+s*_seed_phase)
+	var shift:=.023*cos(2.4*_time+_seed_phase+s)
+	var shoulder:=chest*(_rest(upper)+Vector3(-s*.022,0,0))
+	var wrist:=Vector3(s*side,.845+shift,-.094+.162*cadence*_walk)
+	var rest:=Vector3(s*(side-.057),1.007,-.308)
+	wrist=wrist.lerp(rest,.27*_listen)
+	var talk_target:=Vector3(s*(.233+.053*gesture),1.146+.084*cos(3.9*_time+s),-.341-.049*gesture)
+	wrist=wrist.lerp(talk_target,_talk*(.63+.29*s*sin(2.4*_time)))
+	wrist=wrist.lerp(Vector3(s*(.27+.016*gesture),.72,-.34),_kneel)
+	if j:
+		wrist=wrist.lerp(Vector3(.387+.070*gesture,1.544+.038*cos(3.*_time),-.24),_wave)
+		wrist=wrist.lerp(Vector3(.244,1.194,-.251),_umbrella)
+		wrist=wrist.lerp(Vector3(.229,1.072,-.281),_flowers)
+	var elbow:=_hinge(shoulder,wrist,Vector3(s*.189,-.84,.71),.306,.286)
+	var direction:=(wrist-elbow).normalized()
+	var upper_basis:=_aim(_rest(lower)-_rest(upper),elbow-shoulder)
+	var lower_basis:=_aim(_rest(palm)-_rest(lower),direction)
+	var hand_basis:=_aim(Vector3.DOWN,direction)
+	if j:
+		var raised:=Basis(RT,2.52)
+		hand_basis=hand_basis.slerp(raised,_wave)
+		hand_basis=hand_basis.slerp(Basis(RT,2.24),_umbrella)
+		hand_basis=hand_basis.slerp(Basis(RT,1.69),_flowers)
+	_joint(upper,shoulder,upper_basis)
+	_joint(lower,elbow,lower_basis)
+	_joint(palm,wrist,hand_basis)
+	_grips[j]=wrist+hand_basis*Vector3(-s*.024,-.056,-.014)
+
+func _occlusion(dt:float,cat_global:Vector3) -> void:
+	var camera:=get_viewport().get_camera_3d()
+	if not camera:return
+	var a:=camera.global_position
+	var b:=cat_global+UP*.218
+	var line:=b-a
+	var XZ:=Vector3(line.x,0,line.z)
+	var q:=clampf((global_position-a).dot(XZ)/maxf(.00001,XZ.length_squared()),0.,1.)
+	var p:=a+q*line-global_position
+	var d:=Vector3(p.x,p.y-clampf(p.y,0.,1.78*stature),p.z).length()
+	# At the lens a 30 cm margin already fills most of the picture. Keep
+	# peripheral figures solid until a leg or the hem actually covers the cat.
+	var frontal:=smoothstep(.15,1.14,(p+global_position-a).length())
+	var margin:=lerpf(.198,.284,frontal)
+	var wanted:=smoothstep(margin,margin+.142,d)
+	if q>.98 and global_position.distance_to(b)>.408:wanted=1.
+	actor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if a.distance_squared_to(global_position)<529. else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Finite traversal avoids the lingering screen-door pattern of a low-pass filter.
+	fade=wanted if _initial else move_toward(fade,wanted,dt*(12.5 if wanted<fade else 8.6))
+	cloth.set_shader_parameter("coverage",fade)
+	actor.visible=fade>.004
+
+func tick(dt:float,speed:float,cat_global:Vector3,pose:String="idle",amount:float=1.) -> void:
+	_time+=dt
+	var k:=1. if _initial else 1.-exp(-dt*8.)
+	var power:=clampf(amount,0.,1.)
+	_walk=lerpf(_walk,smoothstep(.02,.51,speed),k)
+	_talk=lerpf(_talk,power if pose=="talk" else .0,k)
+	_listen=lerpf(_listen,power if pose=="listen" else .0,k)
+	_kneel=lerpf(_kneel,power if pose=="cat" else .0,k)
+	_wave=lerpf(_wave,power if pose=="wave" else .0,k)
+	_umbrella=lerpf(_umbrella,1. if prop=="umbrella" else .0,k)
+	_flowers=lerpf(_flowers,1. if prop=="flowers" else .0,k)
+	_phase=fposmod(_phase+dt*maxf(.0,speed)/(stature*_stride),1.)
+	var swing:=sin(_phase*TAU)
+	var step:=cos(_phase*TAU)
+	var breath:=sin(_time*2.087+_seed_phase)
+	var sway:=sin(_time*1.287+_seed_phase)
+	var dy:=.003*breath-.005-.023*_walk-.017*cos(_phase*TAU*2.)*_walk
+	var pivot:=_rest("Hips")
+	var lean:=Vector3(-.022*swing*_walk+.012*sway,dy-.084*_kneel,.053*_kneel)
+	var hips_basis:=Basis(UP,-.092*step*_walk)
+	var hips:=Transform3D(hips_basis,pivot+lean-hips_basis*pivot)
+	_joint("Hips",pivot+lean,hips_basis)
+	var chest_basis:=Basis.from_euler(Vector3(-.048*_walk-.439*_kneel+.013*breath,.074*step*_walk+.044*sway,.014*sway))
+	var waist:=_rest("Chest")
+	var chest:=Transform3D(chest_basis,hips*waist-chest_basis*waist)
+	_joint("Chest",chest*waist,chest_basis)
+	var local_cat:=to_local(cat_global)
+	var turn:=clampf(atan2(-local_cat.x,-local_cat.z),-.76,.76)
+	var nod:=.079*_talk*sin(_time*4.78)+.126*_listen*sin(_time*3.13)
+	var head_basis:=Basis.from_euler(Vector3(-.029+.026*breath-.481*_kneel+nod,.177*sin(.84*_time+_seed_phase)+.041*sway+turn*_kneel,.032*sway))
+	_joint("Head",chest*_rest("Head"),chest_basis*head_basis)
+	_joint("Bag",chest*_rest("Bag"),chest_basis*Basis(RT,.114*swing*_walk))
+	for j in 2:
+		_step(j,hips,speed>.066)
+		_hand(j,chest)
+	cloth.set_shader_parameter("blink",smoothstep(.995,1.,sin(_time*1.72+_seed_phase)))
+	_occlusion(dt,cat_global)
+	_initial=false

@@ -82,6 +82,14 @@ func _ready():
 		add_child(street)
 		street.play.call_deferred(self)
 		return
+	if "--route-check" in args:
+		test_inputs=true
+		set_process_input(false)
+		_cursor()
+		var route=load("res://review/route.gd").new()
+		add_child(route)
+		route.play.call_deferred(self)
+		return
 
 func _exit_tree():
 	if not park.is_inside_tree():
@@ -261,6 +269,9 @@ func _step(at: Vector3,heading: float):
 	if place==park and absf(at.y)<0.02:
 		park.print_paw(at,heading)
 	if sky and player.speed>1.8: sky.scatter(at,false)
+	if place is Outside and place.crowd and absf(at.y)<.03:
+		place.crowd.tracks.puff(at,heading,.39,.69)
+		place.crowd.tracks.set_process(false)
 	sound.cue("seat" if place is Arena else FOOTSTEPS[step_count%4],-6)
 	step_count+=1
 
@@ -479,6 +490,7 @@ func _frame(dt):
 			sky.env.fog_depth_begin=2.4-gust*.7
 		elif place is Outside:
 			place.weather(phase,t,gust,sky)
+			if place.crowd:place.crowd.advance(dt,self,gust)
 	optics.update(self)
 
 func _capture():
@@ -503,6 +515,7 @@ func _capture():
 func panel(id: String):
 	overlay = id
 	sound.hold(id!="")
+	if place is Outside and place.crowd:place.crowd.audio.hold(id!="")
 	if sky:
 		sky.flakes.speed_scale = 1 if id=="" else 0
 	hud.buttons.clear()

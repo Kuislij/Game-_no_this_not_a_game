@@ -20,6 +20,13 @@ func play(game):
 	output=dir+"/"
 	DirAccess.make_dir_recursive_absolute(output)
 	captures=not "--skip-frames" in args
+	if "--1080" in args:
+		var window:=get_tree().root
+		window.mode=Window.MODE_WINDOWED
+		window.borderless=true
+		window.size=Vector2i(1920,1080)
+		window.position=Vector2i.ZERO
+		await get_tree().process_frame
 	g.set_process_input(true)
 	g.test_inputs=false
 	g._enter("wide")
@@ -57,6 +64,13 @@ func play(game):
 	press(KEY_W,false)
 	await pause_for(.38)
 	snap("10-jump",0.)
+	if g.place.crowd:
+		var crowd=g.place.crowd
+		print("Street contacts: ",crowd.watched.size()," within 94 cm, nearest centre ",crowd.closest," m, heel strikes ",crowd.steps)
+		if crowd.watched.size()<3 or crowd.closest<.29 or crowd.steps<8:failures+=1
+	else:
+		push_error("Missing forecourt")
+		failures+=1
 	print("Bench approach ",g.player.position," time ",g.t)
 	for i in 5:
 		if not g.jump_ok:

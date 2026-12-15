@@ -114,6 +114,8 @@ func _draw():
 
 func _menu():
 	draw_texture_rect(shade,Rect2(0,0,851,720),false)
+	if g.revision!="dev":
+		line(g.revision,30,694,12,Color(PAPER,.68))
 	draw_set_transform((cursor*4.+Vector2(0,9.*exp(-g.t*3.))).round(),0.)
 	var x:=94.
 	line("Д О Н Е Ц К    ·    З И М А",x,144,13,GOLD)

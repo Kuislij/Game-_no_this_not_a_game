@@ -2,6 +2,8 @@
 
 Фотографии из [задания](CODEX.md) используются как справочный материал. Они не входят в игру.
 
+- Люди на площади — шесть скелетных персонажей в зимней одежде. Основа лиц и причёсок взята из HM08, MPFB и системного комплекта MakeHuman, CC0. [Источники и авторы](../art/patrons/README.md) также перечислены в PATRONS.md в сборке. Зонты, букеты и рельеф следов созданы для игры.
+- [Звуки площади](SQUARE_SOUND.md) включают записи Joseph Sardin из BigSoundBank и сэмплы VSCO 2 CE. Источники CC0, ссылки и обработка указаны по каждому файлу.
 - [Snow 02](https://polyhaven.com/a/snow_02), [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02), [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) — Rob Tuytel, Poly Haven, [CC0](https://polyhaven.com/license). Карты diffuse, normal GL и roughness скачаны через официальный API с проверкой MD5. Файлы лежат в `memory/winter`.
 - [Cormorant Garamond](https://github.com/google/fonts/tree/main/ofl/cormorantgaramond) и [Golos Text](https://github.com/google/fonts/tree/main/ofl/golostext) из Google Fonts, SIL OFL 1.1. Уведомления авторов и полные тексты лицензий в `memory/fonts`. Для табло используется Nunito с лицензией в `assets/OFL.txt`.
 - Музыка нового эпизода — оригинальная партитура в `art/sound/score.py`. В ней использованы сэмплы сольной скрипки, секций струнных и арфы из [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) от Versilian Studios, [CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/master/LICENSE). Записи конкретного спектакля нет.

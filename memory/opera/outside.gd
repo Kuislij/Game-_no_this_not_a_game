@@ -1,6 +1,7 @@
 extends "res://memory/opera/workshop.gd"
 ## Approach from the square. The playable strip along the side wing is original scenery.
 const Night=preload("res://memory/winter/december.gd")
+var crowd
 var storm:=ShaderMaterial.new()
 var crystals:=ShaderMaterial.new()
 var spawn := Vector3(22.65,0,15)
@@ -40,10 +41,16 @@ func build() -> void:
 	bulb_at(Vector3(21.86,2.18,5.39),Color("ffc37d"),.87,3.8)
 	bulb_at(Vector3(22.73,2.15,1.43),Color("ffcd86"),.58,2.45)
 	bulb_at(Vector3(23.09,4.7,-2.61),Color("ffcb8f"),1.05,4.58)
+	bulb_at(Vector3(21.33,2.4,11.31),Color("ffcc92"),.71,4.53)
+	bulb_at(Vector3(23.61,2.56,6.52),Color("ffbe76"),.38,3.62)
 	for x in [-4.8,0.,4.8]:
 		bulb_at(Vector3(x,3.15,1.35),Color("ffbf70"),2.17,5.09)
 	for point:OmniLight3D in find_children("*","OmniLight3D",true,false):
 		point.light_cull_mask=1
+	if get_parent().get("player") and not "--review-models" in OS.get_cmdline_user_args():
+		crowd=preload("res://memory/opera/crowd.gd").new()
+		add_child(crowd)
+		crowd.build(get_parent().player)
 
 func _evening() -> void:
 	var stone := ShaderMaterial.new()

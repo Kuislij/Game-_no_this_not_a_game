@@ -71,7 +71,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           "$bin" --headless --quit-after 12 2>&1 | tee "$RUNNER_TEMP/boot.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/boot.log"; then exit 1; fi
-          cp docs/{MAC.md,VOICE.md,ASSETS.md,CAT.md,OPERA.md,ARENA.md} "$dst/"
+          cp docs/{MAC.md,VOICE.md,ASSETS.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,SQUARE_SOUND.md} "$dst/"
+          cp art/patrons/README.md "$dst/PATRONS.md"
           cp docs/VOICE.md "$dst/audio/voice/ru/README.md"
           cp assets/OFL.txt "$dst/Nunito-OFL.txt"
           cp memory/fonts/*-OFL.txt "$dst/"
