@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform float show_time = 0.0;
-uniform sampler2D fibres : source_color, repeat_enable, filter_linear_mipmap;
+#include "res://memory/opera/salon/nap.gdshaderinc"
 uniform float edge = 1.0;
 uniform bool gauze = false;
 
@@ -30,14 +30,28 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 weave = texture(fibres,UV * vec2(3.0,8.0)).rgb;
-	float hem = 1.-smoothstep(0.002,0.005,abs(UV.y-0.961));
-	vec3 velvet = weave*vec3(0.94,0.72,0.89);
-	vec3 dye = gauze ? vec3(0.82,0.61,0.39) : velvet;
-	dye = mix(dye, vec3(0.9,0.58,0.23), hem);
-	ALBEDO = dye * (0.24+ridge*0.78);
-	ROUGHNESS = 0.79;
-	RIM = 0.23;
-	RIM_TINT = 0.68;
-	EMISSION = dye*(gauze ? 0.45 : 0.12)*ridge;
+	vec3 slope;
+	float rough;
+	vec2 at = UV*vec2(3.25,7.38)/SWATCH;
+	vec3 velvet = pile(at,vec3(.600,.119,.172),dot(NORMAL,VIEW),slope,rough);
+	// Two lines of couching and a woven diamond border along the hem.
+	float hem_y = abs(UV.y-.961);
+	float hem = 1.-smoothstep(.0033,.0045,hem_y);
+	float pattern = abs(fract(32.*UV.x)-.5)*2.+hem_y/.0038;
+	float thread = (1.-smoothstep(.095,.29,abs(pattern-.81)))*(1.-smoothstep(.13,.5,fwidth(pattern)));
+	float pinch = 1.-smoothstep(.0,.106,abs(UV.y-.565));
+	float crease = sin(UV.x*123.+ridge*6.+.8*sin(UV.y*26.));
+	float gather = pinch*(.72+.28*sin(UV.x*31.+4.*UV.y));
+	float stitch = 1.-smoothstep(.00045,.0011,abs(abs(UV.y-.961)-.006));
+	vec3 dye = gauze ? vec3(.82,.61,.39) : velvet;
+	dye *= (1.-.34*gather)*(1.+(.071+.064*gather)*crease);
+	dye = mix(dye,vec3(.79,.48,.21)*(1.+thread*.39),hem+.78*stitch);
+	ALBEDO = dye*(.26+ridge*.75);
+	NORMAL_MAP = slope+vec3(.053,.017,.0)*crease;
+	NORMAL_MAP_DEPTH = .86;
+	ROUGHNESS = mix(rough,.53,hem);
+	SPECULAR = .26;
+	RIM = .15;
+	RIM_TINT = .77;
+	EMISSION = dye*(gauze ? .45 : .12)*ridge;
 }

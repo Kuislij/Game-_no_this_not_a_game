@@ -9,6 +9,16 @@
 - Музыка нового эпизода — оригинальная партитура в `art/sound/score.py`. В ней использованы сэмплы сольной скрипки, секций струнных и арфы из [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) от Versilian Studios, [CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/master/LICENSE). Записи конкретного спектакля нет.
 - Крупные планы кованых фигур построены по двум ракурсам из каталога парка. [Кот](https://pkf.donbass-name.ru/o-proekte/main/2773-sadovo-parkovaja-skulptura-kot.html), [Скрипачка](https://pkf.donbass-name.ru/o-proekte/main/3705-sadovo-parkovaja-skulptura-skripachka.html), [копия кубка](https://pkf.donbass-name.ru/o-proekte/main/3681-kopija-kubka-uefa.html). Опора, компоновка аллеи, фонари и фотоаппарат — художественные допущения.
 
+## Игровые поверхности
+
+Точные источники, авторы, лицензии и обработка карт приведены по месту в кадре. Доработанные материалы сохраняют лицензию исходных сканов [Poly Haven CC0](https://polyhaven.com/license).
+
+- [Площадь, гранит, утоптанный снег и оголённая плитка](THAW.md).
+- [Скамья, штукатурка, опоры и подоконник](OPERA_FINISHES.md).
+- [Занавес, кресла, деревянные панели и латунь](OPERA_INTERIOR.md).
+- [Бетон, сиденья и поручни на Арене](ARENA_FINISHES.md).
+- [Железо, панорама и основание Кубка в парке](FORGE.md).
+
 ## Персонажи и локации
 
 - Рыжий кот с фотоаппаратом — переработка [Tabby Cat](https://grab3d.com/models/animals/cat/) от Grab3D под [CC0 1.0](https://grab3d.com/license/). Автор сообщает об использовании Meshy и Blender. Геометрия, риг, окрас, веки, усы, подвес и движения переработаны для этой игры. [Исходники, условия, сравнение моделей и звуки](CAT.md).

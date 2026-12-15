@@ -16,7 +16,9 @@ var shade := StandardMaterial3D.new()
 func build(park):
 	rand.seed=66352
 	plank.shader=preload("res://memory/winter/wood.gdshader")
-	plank.set_shader_parameter("grain_map",preload("res://memory/winter/bark_brown_02_Diffuse.jpg"))
+	plank.set_shader_parameter("pine_rgb",preload("res://memory/opera/touch/pine_rgb.jpg"))
+	plank.set_shader_parameter("pine_rao",preload("res://memory/opera/touch/pine_rao.jpg"))
+	plank.set_shader_parameter("pine_n",preload("res://memory/opera/touch/pine_n.jpg"))
 	iron=park.figures.patina
 	brass=park.figures.gold
 	bark.albedo_texture = preload("res://memory/winter/bark_brown_02_Diffuse.jpg")

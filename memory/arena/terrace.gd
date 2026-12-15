@@ -41,6 +41,8 @@ func _label_at(p: Vector3, caption: String) -> void:
 
 func build() -> void:
 	floor_material.shader = preload("res://memory/arena/stone.gdshader")
+	floor_material.set_shader_parameter("cast_cra",preload("res://memory/arena/terrace/cast_cra.jpg"))
+	floor_material.set_shader_parameter("cast_n",preload("res://memory/arena/terrace/cast_n.jpg"))
 	_stone(Vector3(0.,-.17,.266), Vector3(23.4,.34,2.18))
 	_stone(Vector3(0.,.229,1.059), Vector3(23.4,.482,.85))
 	_stone(Vector3(0.,.689,1.548), Vector3(23.4,.485,.20))
@@ -51,6 +53,10 @@ func build() -> void:
 	var atelier := Models.new()
 	var surface := ShaderMaterial.new()
 	surface.shader = preload("res://memory/arena/seating.gdshader")
+	surface.set_shader_parameter("shell_cra",preload("res://memory/arena/terrace/shell_cra.jpg"))
+	surface.set_shader_parameter("shell_n",preload("res://memory/arena/terrace/shell_n.jpg"))
+	surface.set_shader_parameter("steel_cra",preload("res://memory/arena/terrace/steel_cra.jpg"))
+	surface.set_shader_parameter("steel_n",preload("res://memory/arena/terrace/steel_n.jpg"))
 	for i in range(-19,20):
 		var p := Vector3(i*.60,.0,.0)
 		if i in [-9,0]:
@@ -70,5 +76,8 @@ func build() -> void:
 		frame.rod(Vector3(x,0,-.724), Vector3(x,.038,-.724), .052,DARK)
 	frame.rod(Vector3(-11.,.23,-.724), Vector3(11.,.23,-.724),.027,STEEL)
 	var boundary := MeshInstance3D.new()
-	boundary.mesh = frame.make(.4,.52)
+	boundary.mesh = frame.make()
+	var rail: ShaderMaterial = surface.duplicate()
+	rail.set_shader_parameter("guard",true)
+	boundary.material_override = rail
 	add_child(boundary)

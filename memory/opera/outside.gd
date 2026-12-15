@@ -1,5 +1,6 @@
 extends "res://memory/opera/workshop.gd"
 ## Approach from the square. The playable strip along the side wing is original scenery.
+const Finish = preload("res://memory/opera/touch/finishes.gd")
 const Night=preload("res://memory/winter/december.gd")
 var crowd
 var storm:=ShaderMaterial.new()
@@ -53,11 +54,7 @@ func build() -> void:
 		crowd.build(get_parent().player)
 
 func _evening() -> void:
-	var stone := ShaderMaterial.new()
-	stone.shader = preload("res://memory/opera/plaster.gdshader")
-	stone.set_shader_parameter("limestone",preload("res://memory/opera/white_plaster_02_diff_1k.jpg"))
-	stone.set_shader_parameter("pores",preload("res://memory/opera/white_plaster_02_nor_gl_1k.jpg"))
-	_surfaces[STONE] = stone
+	_surfaces[STONE] = Finish.plaster()
 	var glass := ShaderMaterial.new()
 	glass.shader = preload("res://memory/opera/foyer.gdshader")
 	_surfaces[GLASS] = glass
@@ -128,10 +125,23 @@ func weather(phase:String,age:float,gust:float,day):
 
 func _square() -> void:
 	solid(Vector3(0,-0.25,0), Vector3(180,0.5,180))
-	var paving:=ShaderMaterial.new()
-	paving.shader=preload("res://memory/opera/paving.gdshader")
-	paving.set_shader_parameter("crust",preload("res://memory/winter/snow_02_Diffuse.jpg"))
-	paving.set_shader_parameter("grains",preload("res://memory/winter/snow_02_nor_gl.jpg"))
+	var paving := ShaderMaterial.new()
+	paving.shader = preload("res://memory/opera/paving.gdshader")
+	paving.set_shader_parameter("setts_rgb", preload("res://memory/opera/thaw/setts_rgb.jpg"))
+	paving.set_shader_parameter("setts_n", preload("res://memory/opera/thaw/setts_n.jpg"))
+	paving.set_shader_parameter("setts_rah", preload("res://memory/opera/thaw/setts_rah.jpg"))
+	paving.set_shader_parameter("press_crh", preload("res://memory/opera/thaw/press_crh.jpg"))
+	paving.set_shader_parameter("press_n", preload("res://memory/opera/thaw/press_n.jpg"))
+	paving.set_shader_parameter("loose_crh", preload("res://memory/opera/thaw/loose_crh.jpg"))
+	paving.set_shader_parameter("loose_n", preload("res://memory/opera/thaw/loose_n.jpg"))
+	paving.set_shader_parameter("traffic", preload("res://memory/opera/thaw/traffic.jpg"))
+	paving.set_shader_parameter("bases",Vector4(steps[0].x,steps[0].z,steps[1].x,steps[1].z))
+	var plinth := ShaderMaterial.new()
+	plinth.shader = preload("res://memory/opera/thaw/plinth.gdshader")
+	plinth.set_shader_parameter("plinth_rgb", preload("res://memory/opera/thaw/plinth_rgb.jpg"))
+	plinth.set_shader_parameter("plinth_n", preload("res://memory/opera/thaw/plinth_n.jpg"))
+	plinth.set_shader_parameter("plinth_rah", preload("res://memory/opera/thaw/plinth_rah.jpg"))
+	_surfaces[SLAB] = plinth
 	var square:=PlaneMesh.new()
 	square.size=Vector2(180.,180.)
 	var road:=surface_node(square,paving,Vector3.ZERO)
@@ -163,6 +173,7 @@ func _front() -> void:
 			var mat:StandardMaterial3D=part.mesh.surface_get_material(0)
 			match key:
 				"Opal": surfaces[key]=_surface(LIT)
+				"Granite": surfaces[key] = _surface(SLAB)
 				"Ice": surfaces[key]=preload("res://memory/winter/snow.tres")
 				"Amber","Glaze":
 					var window_mat:=ShaderMaterial.new()
@@ -188,23 +199,27 @@ func _walkway() -> void:
 	solid(bench-Vector3.UP*0.055, Vector3(1.87,0.11,0.66))
 	for i in 6:
 		box(bench + Vector3(0,-0.054,0.11*(i-2.5)),Vector3(1.86,0.076,0.103),PANEL,WALNUT)
-	box(bench-Vector3.UP*0.012,Vector3(1.87,0.024,0.66),SNOW,ICE)
+	surface_node(Finish.drift_mesh(),_surface(Finish.SEAT),bench)
 	for side in [-1,1]:
 		for z in [-0.26,0.26]:
-			var foot := bench+Vector3(side*0.69,0,z)
-			column(foot-Vector3.UP*0.27,0.07,0.42,IRON,PATINA)
+			var foot := bench+Vector3(side*.723,0,z)
+			column(foot-Vector3.UP*.268,.069,.407,IRON,PATINA)
+			column(foot-Vector3.UP*.415,.089,.079,IRON,PATINA)
+			column(foot-Vector3.UP*.409,.102,.008,IRON,METAL)
+			column(foot-Vector3.UP*.384,.094,.009,BRASS,GILT)
 	var base := steps[1]
+	box(base-Vector3.UP*1.065,Vector3(.864,.108,.864),GRANITE,SLAB)
 	box(base-Vector3.UP*0.57,Vector3(0.74,1.04,0.74),GRANITE,SLAB)
-	box(base-Vector3.UP*0.023,Vector3(0.85,0.046,0.85),SNOW,ICE)
+	box(base-Vector3.UP*0.023,Vector3(0.85,0.046,0.85),SNOW,Finish.DRIFT)
 	solid(base-Vector3.UP*0.545,Vector3(0.84,1.09,0.84))
 	for i in [2,3]:
 		var p := steps[i]
 		box(p-Vector3.UP*0.11,Vector3(1.45,0.13,0.9),TEAL,METAL)
-		box(p-Vector3.UP*0.025,Vector3(1.46,0.05,0.92),SNOW,ICE)
+		box(p-Vector3.UP*0.025,Vector3(1.46,0.05,0.92),SNOW,Finish.DRIFT)
 		solid(p-Vector3.UP*0.09,Vector3(1.45,0.18,0.92))
 	var ledge := Vector3(22.48,3.38,-7.5)
 	box(ledge-Vector3.UP*0.16,Vector3(1.18,0.22,7.3),CHALK)
-	box(ledge-Vector3.UP*0.027,Vector3(1.18,0.054,7.3),SNOW,ICE)
+	box(ledge-Vector3.UP*0.027,Vector3(1.18,0.054,7.3),SNOW,Finish.DRIFT)
 	solid(ledge-Vector3.UP*0.135,Vector3(1.18,0.27,7.3))
 
 
@@ -427,9 +442,8 @@ func _open_window() -> void:
 			column(pintle+Vector3(-.031*s,0,.013),.032,.176,BRASS,GILT)
 			for sign_y in [-1,1]:
 				ball(pintle+Vector3(.014*s,.049*sign_y,.01),Vector3.ONE*.016,IRON,PATINA)
-		for j in 9:
-			var pos := p+Vector3((.51+.044*j)*s,-1.459,.211+rng.randf_range(-.022,.019))
-			ball(pos,Vector3(.188,rng.randf_range(.011,.043),.111),SNOW,ICE)
+		var sill := Finish.sill_mesh(s,rng)
+		surface_node(sill,_surface(Finish.DRIFT),_root*(p-Vector3.UP*1.4525),_root.basis)
 		line(p+Vector3(.647*s,-1.445,.164),p+Vector3(.647*s,-1.424,.164),.019,BRASS,GILT)
 	for j in [0.26,1.032]:
 		box(p+Vector3(0,j,0.112),Vector3(1.64,0.073,0.111),PANEL,WALNUT)
@@ -485,13 +499,22 @@ func _fittings() -> void:
 		line(a+Vector3(0,0.116,-0.30),a+Vector3(0,0.116,0.30),0.044,IRON)
 		for z in [-0.26,0.26]:
 			column(a+Vector3(0,-0.231,z),0.122,0.068,IRON,PATINA)
-			column(a+Vector3(0.019,0.103,z),0.138,0.052,BRASS,GILT)
-		var elbow := Vector3(s*0.809,-0.104,0)
-		for j in 15:
-			var d1 := 0.162*Vector3(0,sin(j*PI/15),cos(j*PI/15))
-			var d2 := 0.162*Vector3(0,sin((j+1)*PI/15),cos((j+1)*PI/15))
-			line(bench+elbow+d1,bench+elbow+d2,0.021,IRON)
-		line(bench+elbow+Vector3(0,-0.219,0.16),bench+elbow+Vector3.BACK*0.16,0.018,IRON)
+			column(a+Vector3(0,0.103,z),0.113,0.052,BRASS,GILT)
+			column(a+Vector3(0,0.072,z),0.086,0.014,IRON,METAL)
+		# Pin the diagonal braces together. The ends meet the post centre.
+		line(a-Vector3.RIGHT*.041,a+Vector3.RIGHT*.041,.031,IRON,PATINA)
+		for face in [-1,1]:
+			ball(a+Vector3(.041*face,0,0),Vector3(.018,.04,.04),BRASS,GILT)
+		# A continuous bent rod returns to the transverse rail below the seat.
+		# The original individual cylinders left a visible seam at each joint.
+		var elbow := Vector3(s*.809,-.104,0.)
+		var hoop := Wire.new()
+		var curve := [Vector3(-s*.135,-.034,.162), Vector3(-s*.022,-.034,.162)]
+		for j in 17:
+			curve.append(.162*Vector3(0,sin(j*PI/16),cos(j*PI/16)))
+		curve.append_array([Vector3(-s*.022,-.034,-.162), Vector3(-s*.135,-.034,-.162)])
+		hoop.sweep(curve,.021,16,3)
+		hoop.commit(self,_surface(METAL),bench+elbow)
 	for i in [2,3]:
 		var p := steps[i]
 		for s in [-1,1]:
@@ -537,19 +560,12 @@ func _fittings() -> void:
 	projection.reparent(_reflection,false)
 
 func _lantern_materials() -> void:
-	for finish in [PATINA,GILT]:
-		var enamel := ShaderMaterial.new()
-		enamel.shader = preload("res://memory/winter/metal.gdshader")
-		enamel.set_shader_parameter("tint",Color("34505a") if finish==PATINA else Color("b18c52"))
-		enamel.set_shader_parameter("polish",.39 if finish==PATINA else .67)
-		enamel.set_shader_parameter("patina",preload("res://memory/winter/rusty_metal_02_Diffuse.jpg"))
-		enamel.set_shader_parameter("hammered",preload("res://memory/winter/rusty_metal_02_nor_gl.jpg"))
-		enamel.set_shader_parameter("grain",preload("res://memory/winter/rusty_metal_02_Rough.jpg"))
-		_surfaces[finish]=enamel
-	var grain:=ShaderMaterial.new()
-	grain.shader=preload("res://memory/opera/walnut.gdshader")
-	grain.set_shader_parameter("grain_map",preload("res://memory/winter/bark_brown_02_Diffuse.jpg"))
-	_surfaces[WALNUT]=grain
+	_surfaces[WALNUT] = Finish.timber()
+	_surfaces[PATINA] = Finish.metal(Color("294047"))
+	_surfaces[GILT] = Finish.metal(Color("ae8552"),true)
+	_surfaces[METAL] = Finish.metal(Color("30514f"),false,true)
+	_surfaces[Finish.DRIFT] = Finish.frost()
+	_surfaces[Finish.SEAT] = Finish.frost(true)
 	var horn := CylinderMesh.new()
 	horn.radial_segments = 8
 	horn.height=1.0

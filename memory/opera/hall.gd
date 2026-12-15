@@ -17,6 +17,7 @@ const SKIN := Color("eab697")
 const SILK := Color("fff3db")
 const FROST := Color("b1dcfb")
 const GLOW_SHADER := preload("res://memory/opera/aura.gdshader")
+const Finish := preload("res://memory/opera/salon/finish.gd")
 const CLOTH_SHADER := preload("res://memory/opera/velour.gdshader")
 const CYC_SHADER := preload("res://memory/opera/night.gdshader")
 const CENTRE := Vector3(0,0,6.1)
@@ -32,6 +33,9 @@ var _whiskers: MeshInstance3D
 
 func build() -> void:
 	setup()
+	_surfaces[WALNUT] = Finish.wood()
+	_surfaces[GILT] = Finish.brass()
+	_surfaces[VELVET] = Finish.velvet(preload("res://memory/opera/salon/velvet.gdshader"))
 	_models()
 	_house_lights()
 	_stage()
@@ -122,9 +126,15 @@ func _aura(p: Vector3, size: Vector2, c: Color, shaft := false, angle := 0.0) ->
 
 func _stage() -> void:
 	# Proscenium, nested plaster mouldings, leafy red-and-gold trim and footlights.
-	box(Vector3(0,0.34,-5.0),Vector3(24,1.2,10.46),WOOD,PLAIN)
+	box(Vector3(0,0.34,-5.0),Vector3(24,1.2,10.46),WOOD,WALNUT)
 	for i in 41:
-		box(Vector3(0,0.955,-9.6+i*0.24),Vector3(16,0.05,0.238),Color("694c51").lightened(rng.randf()*0.029),PLAIN)
+		box(Vector3(0,0.955,-9.6+i*0.24),Vector3(16,0.05,0.238),Color("694c51").lightened(rng.randf()*0.029),WALNUT)
+	# Receivers only. The large flat boards otherwise project a grid onto
+	# themselves under the two crossing side spots in the GL shadow atlas.
+	var floor_node := group_node("Stage floor",Vector3.ZERO)
+	flush(floor_node)
+	for board: GeometryInstance3D in floor_node.get_children():
+		board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	box(Vector3(0,0.60,0.23),Vector3(16,0.76,0.44),WINE,VELVET)
 	for i in 33:
 		ball(Vector3((i-16)*0.41,1.0,0.18),Vector3(0.072,0.051,0.062),FIRE,LIT)
@@ -135,16 +145,16 @@ func _stage() -> void:
 	for trim in [[0,0.31,0.57,IVORY],[0.20,0.065,0.64,GOLD],[0.33,0.21,0.58,LIGHT_STONE],
 			[0.47,0.10,0.67,IVORY],[0.66,0.29,0.48,FRIEZE],[0.85,0.10,0.66,GOLD],
 			[1.02,0.3,0.55,LIGHT_STONE],[1.22,0.18,0.61,IVORY]]:
-		frame(Vector3(0,3.61,0),13.56+2*trim[0],8.98+2*trim[0],trim[1],trim[2],trim[3])
+		frame(Vector3(0,3.61,0),13.56+2*trim[0],8.98+2*trim[0],trim[1],trim[2],trim[3],GILT if trim[3]==GOLD else STONE)
 	for i in 73:
 		var x := 0.204*(i-36)
 		var rot := Basis(Vector3.BACK, PI*0.25)
-		box(Vector3(x,8.76,0.267),Vector3(0.142,0.142,0.074),GOLD,METAL,rot)
+		box(Vector3(x,8.76,0.267),Vector3(0.142,0.142,0.074),GOLD,GILT,rot)
 		ball(Vector3(x,8.76,0.323),Vector3.ONE*0.092,IVORY)
 	for side in [-1,1]:
 		for i in 43:
 			var p := Vector3(7.44*side,0.15+i*0.202,0.267)
-			box(p,Vector3(0.135,0.135,0.08),GOLD,METAL,Basis(Vector3.BACK,PI/4))
+			box(p,Vector3(0.135,0.135,0.08),GOLD,GILT,Basis(Vector3.BACK,PI/4))
 			ball(p+Vector3.BACK*0.049,Vector3.ONE*0.087,IVORY)
 		_drape(side)
 	# Scalloped pelmet with a fine gilded border.
@@ -153,7 +163,7 @@ func _stage() -> void:
 		var h := 0.73+0.29*pow(absf(sin(a*PI/4.6+PI/2)),0.74)
 		var z := -0.44+sin(a*15.0)*0.071
 		column(Vector3(a,8.26-h/2,z),0.19,h,WINE.lightened(0.03),VELVET)
-		ball(Vector3(a,8.26-h,z),Vector3(0.19,0.055,0.19),HEM,METAL)
+		ball(Vector3(a,8.26-h,z),Vector3(0.19,0.055,0.19),HEM,GILT)
 
 func _drape(side: int) -> void:
 	var model := PlaneMesh.new()
@@ -161,9 +171,7 @@ func _drape(side: int) -> void:
 	model.size = Vector2(3.25,7.38)
 	model.subdivide_width = 112
 	model.subdivide_depth = 37
-	var mat := ShaderMaterial.new()
-	mat.shader = CLOTH_SHADER
-	mat.set_shader_parameter("fibres",preload("res://memory/opera/velour_velvet_diff_1k.jpg"))
+	var mat := Finish.velvet(CLOTH_SHADER)
 	mat.set_shader_parameter("edge",float(side))
 	_cloth.append(mat)
 	var node := surface_node(model,mat,Vector3(5.78*side,4.68,-0.89))
@@ -171,7 +179,7 @@ func _drape(side: int) -> void:
 	for j in 3:
 		line(Vector3(5.29*side,4.28+j*0.031,-0.61),Vector3(6.88*side,4.04+j*0.031,-0.64),0.035,GOLD)
 	line(Vector3(5.56*side,4.21,-0.56),Vector3(5.49*side,3.73,-0.58),0.022,HONEY)
-	ball(Vector3(5.49*side,3.73,-0.58),Vector3(0.11,0.13,0.11),GOLD,METAL)
+	ball(Vector3(5.49*side,3.73,-0.58),Vector3(0.11,0.13,0.11),GOLD,GILT)
 	for i in 11:
 		var x := (5.49+float(i-5)*0.008)*side
 		line(Vector3(x,3.71,-0.58),Vector3(x+(i-5)*0.008,3.49,-0.58),0.008,GOLD)
@@ -210,12 +218,12 @@ func _pit() -> void:
 	var p := Vector3(0,0,0.15)
 	for x in [-3.23,0.0,3.23]:
 		bulb_at(Vector3(x,1.94,3.57),Color("ffcf98"),.53,4.07)
-	ellipse(p+Vector3.UP*0.42,7.34,3.88,0.26,1.05,HONEY,PLAIN,-PI*0.5,PI*0.5,46)
-	ellipse(p+Vector3.UP*0.986,7.34,3.88,0.31,0.092,BRASS,METAL,-PI*0.5,PI*0.5,46)
-	ellipse(p+Vector3.UP*0.147,7.34,3.88,0.28,0.14,WOOD,PLAIN,-PI*0.5,PI*0.5,46)
+	ellipse(p+Vector3.UP*0.42,7.34,3.88,0.26,1.05,HONEY,WALNUT,-PI*0.5,PI*0.5,46)
+	ellipse(p+Vector3.UP*0.986,7.34,3.88,0.31,0.092,BRASS,GILT,-PI*0.5,PI*0.5,46)
+	ellipse(p+Vector3.UP*0.147,7.34,3.88,0.28,0.14,WOOD,WALNUT,-PI*0.5,PI*0.5,46)
 	for i in 39:
 		var theta := (i-19)*PI/40
-		box(p+Vector3(7.5*sin(theta),0.48,4.0*cos(theta)),Vector3(0.06,0.94,0.06),WOOD,PLAIN)
+		box(p+Vector3(7.5*sin(theta),0.48,4.0*cos(theta)),Vector3(0.06,0.94,0.06),WOOD,WALNUT)
 	# Musicians face the conductor. Bows travel across the strings in offset groups.
 	for j in 3:
 		for i in range(-8,9):
@@ -276,10 +284,10 @@ func _auditorium() -> void:
 			box(Vector3(13.99*side,y,8),Vector3(0.34,0.088,20),LIGHT_STONE)
 		for i in 31:
 			for y in [2.79,9.74]:
-				column(Vector3(13.88*side,y,0.08+i*0.64),0.39,0.066,GOLD,METAL,Basis(Vector3.BACK,PI/2))
+				column(Vector3(13.88*side,y,0.08+i*0.64),0.39,0.066,GOLD,GILT,Basis(Vector3.BACK,PI/2))
 		for z in [2.47,6.83,11.23]:
 			_root = Transform3D(Basis(Vector3.UP,-side*PI/2),Vector3(13.86*side,1.34,z))
-			box(Vector3.ZERO,Vector3(1.47,2.65,0.15),WOOD,PLAIN)
+			box(Vector3.ZERO,Vector3(1.47,2.65,0.15),WOOD,WALNUT)
 			frame(Vector3.ZERO,1.51,2.76,0.13,0.31,IVORY)
 			_root = Transform3D.IDENTITY
 	# Main floor and rising stalls.
@@ -302,10 +310,10 @@ func _auditorium() -> void:
 		box(Vector3(0,4.31,0.31),Vector3(cord+0.04,0.34,4.05),CANVAS)
 		box(Vector3(0,4.85,-1.62),Vector3(cord+0.03,1.16,0.36),SHELL,PLAIN)
 		for y in [4.27,4.38,4.68,5.27,5.34]:
-			box(Vector3(0,y,-1.84),Vector3(cord+0.037,0.041,0.056),GOLD,METAL)
+			box(Vector3(0,y,-1.84),Vector3(cord+0.037,0.041,0.056),GOLD,GILT)
 		for j in 5:
 			var x := (j-2)*0.20
-			ball(Vector3(x,4.54,-1.82),Vector3(0.125,0.115,0.082),BRASS,METAL)
+			ball(Vector3(x,4.54,-1.82),Vector3(0.125,0.115,0.082),BRASS,GILT)
 		ball(Vector3(0,4.98,-1.84),Vector3(0.22,0.22,0.11),FIRE,LIT)
 		box(Vector3(0,5.43,-1.65),Vector3(cord+0.057,0.15,0.44),SEAT,VELVET)
 		# Upper row of portraits between engaged columns.
@@ -323,7 +331,7 @@ func _auditorium() -> void:
 			box(bust-Vector3.UP*0.25,Vector3(0.57,0.12,0.37),LIGHT_STONE)
 			box(bust-Vector3.UP*0.69,Vector3(0.39,0.81,0.21),SHELL)
 		column(back+Vector3(0.544,0,-0.15),0.2,3.9,LIGHT_STONE)
-		box(back+Vector3(0.54,1.87,-0.17),Vector3(0.34,0.24,0.38),GOLD,METAL)
+		box(back+Vector3(0.54,1.87,-0.17),Vector3(0.34,0.24,0.38),GOLD,GILT)
 		ball(back+Vector3(0.535,2.13,-0.17),Vector3(0.22,0.32,0.28),LIGHT,LIT)
 		for y in [10.26,10.73,11.09,11.3]:
 			box(Vector3(0,y,1.09),Vector3(1.21,0.133,0.62),LIGHT_STONE)
@@ -336,18 +344,18 @@ func _auditorium() -> void:
 	flush()
 	# A velvet rim directly below the lens.
 	_root = Transform3D(Basis(Vector3.UP,0.246),eye)
-	box(Vector3(0,-1.7,1.08),Vector3(4.6,0.45,3.54),WOOD)
+	box(Vector3(0,-1.7,1.08),Vector3(4.6,0.45,3.54),WOOD,WALNUT)
 	box(Vector3(0,-1.01,-0.72),Vector3(4.6,0.8,0.28),SHELL)
 	for z in [-0.88,2.75]:
 		for y in [-0.71,-1.29,-1.52]:
-			box(Vector3(0,y,z),Vector3(4.61,0.065,0.074),GOLD,METAL)
+			box(Vector3(0,y,z),Vector3(4.61,0.065,0.074),GOLD,GILT)
 	for i in 13:
 		ball(Vector3((i-6)*0.334,-1.01,-0.887),Vector3(0.134,0.134,0.073),FIRE,LIT)
 	box(Vector3(0,-0.59,-0.72),Vector3(4.61,0.11,0.29),SEAT,VELVET)
 	line(Vector3(-2.31,-0.56,-0.72),Vector3(2.31,-0.56,-0.72),0.091,WINE,VELVET)
 	line(Vector3(-2.31,-0.536,-0.824),Vector3(2.31,-0.536,-0.824),0.005,GOLD)
 	for j in 59:
-		ball(Vector3((j-29)*0.077,-0.536,-0.84),Vector3(0.009,0.008,0.009),GOLD,METAL)
+		ball(Vector3((j-29)*0.077,-0.536,-0.84),Vector3(0.009,0.008,0.009),GOLD,GILT)
 	line(Vector3(-2.31,-0.598,-0.63),Vector3(2.31,-0.598,-0.63),0.009,GOLD)
 	for s in [-1,1]:
 		box(Vector3(2.04*s,-1.56,1.57),Vector3(0.44,2.24,4.06),SHELL)
@@ -377,8 +385,8 @@ func _person(p: Vector3, yaw: float) -> void:
 	box(Vector3(0,0.45,0.235),Vector3(0.51,0.81,0.10),SEAT,VELVET,Basis(Vector3.RIGHT,0.091))
 	ball(Vector3(0,0.827,0.259),Vector3(0.524,0.159,0.127),SEAT,VELVET)
 	box(Vector3(0,0.42,-0.039),Vector3(0.51,0.133,0.54),SEAT,VELVET)
-	box(Vector3(0.27,0.53,0),Vector3(0.041,0.22,0.49),WOOD,PLAIN)
-	box(Vector3(0.27,0.64,-0.017),Vector3(0.065,0.035,0.442),HONEY,PLAIN)
+	box(Vector3(0.27,0.53,0),Vector3(0.041,0.22,0.49),WOOD,WALNUT)
+	box(Vector3(0.27,0.64,-0.017),Vector3(0.065,0.035,0.442),HONEY,WALNUT)
 	if rng.randf()>0.034:
 		_patron(Basis(Vector3.UP,PI+rng.randf_range(-0.093,0.093)))
 	_root = origin

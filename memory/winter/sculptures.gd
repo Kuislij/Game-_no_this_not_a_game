@@ -4,7 +4,7 @@ const UNIT := 1.66/606.0
 const UP := Vector3.UP
 const RT := Vector3.RIGHT
 const BK := Vector3.BACK
-var patina := metal(Color("384047"),0.51)
+var patina := metal(Color("42484e"),.54,.70)
 var chrome := metal(Color("c7d0d5"),0.91)
 var gold := metal(Color("edba70"),0.76)
 var eye: MeshInstance3D
@@ -14,14 +14,15 @@ var bow: MeshInstance3D
 var body: MeshInstance3D
 var ball := SphereMesh.new()
 
-func metal(tint:Color,polish:float) -> ShaderMaterial:
+func metal(tint:Color,polish:float,frost:=.0) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://memory/winter/metal.gdshader")
 	mat.set_shader_parameter("tint",tint)
 	mat.set_shader_parameter("polish",polish)
-	mat.set_shader_parameter("patina",preload("res://memory/winter/rusty_metal_02_Diffuse.jpg"))
-	mat.set_shader_parameter("hammered",preload("res://memory/winter/rusty_metal_02_nor_gl.jpg"))
-	mat.set_shader_parameter("grain",preload("res://memory/winter/rusty_metal_02_Rough.jpg"))
+	mat.set_shader_parameter("frost",frost)
+	mat.set_shader_parameter("patina",preload("res://memory/winter/forge/mottling.jpg"))
+	mat.set_shader_parameter("hammered",preload("res://memory/winter/forge/struck_n.jpg"))
+	mat.set_shader_parameter("winter",preload("res://memory/winter/forge/winter_sky.jpg"))
 	return mat
 
 func piece(parent:Node3D, m: Mesh, p:Vector3,mat: Material) -> MeshInstance3D:
@@ -108,6 +109,7 @@ func _label(parent:Node3D,s:String,at:Vector3,px:float):
 	parent.add_child(mark)
 
 func _camera(park):
+	var enclosure := metal(Color("384047"),.51)
 	var root:Node3D = park.pendant
 	root.position = park.lens-BK*.056
 	var strap := Wire.new()
@@ -141,17 +143,17 @@ func _camera(park):
 		ticks.ring(BK*.0562,RT*rad,UP*rad,.00031,88)
 	for h in [.042,.047,.0495]:
 		ridges.ring(BK*h,RT*.0268,UP*.0268,.00038,88)
-	ridges.commit(root,patina)
+	ridges.commit(root,enclosure)
 	ticks.commit(root,gold)
-	lathe(root,Vector3(.033,.039,0),.012,.012,.007,patina,36)
+	lathe(root,Vector3(.033,.039,0),.012,.012,.007,enclosure,36)
 	lathe(root,Vector3(.033,.043,0),.011,.011,.0014,gold,36)
-	lathe(root,Vector3(-.036,.043,0),.006,.006,.003,patina)
+	lathe(root,Vector3(-.036,.043,0),.006,.006,.003,enclosure)
 	park.box(root,Vector3(.037,.013,.021),Vector3(.026,.017,.007),Color("1e2831")).material_override=gold
 	park.box(root,Vector3(.037,.013,.025),Vector3(.023,.014,.003),Color("1e2831"))
 	park.box(root,Vector3(.037,.013,.027),Vector3(.017,.010,.001),Color("4a7680"))
 	_label(root,"М  /  0 2",Vector3(-.041,.014,.019),.000084)
 	for i in 6:
-		pearl(root,Vector3(-.048+i*.0024,-.014,.0189),Vector3.ONE*.00084,patina)
+		pearl(root,Vector3(-.048+i*.0024,-.014,.0189),Vector3.ONE*.00084,enclosure)
 
 	for i in [-1,1]:
 		park.box(root,UP*.032*i,Vector3(.114,.009,.039),Color("a78861")).material_override = gold
@@ -162,7 +164,7 @@ func _camera(park):
 	for i in 4:
 		var rad:float = [.033,.03,.027,.024][i]
 		var z:float = [.024,.035,.044,.05][i]
-		lathe(root,BK*z,rad,rad,.012,[gold,patina,gold,patina][i]).rotation.x=PI/2
+		lathe(root,BK*z,rad,rad,.012,[gold,enclosure,gold,enclosure][i]).rotation.x=PI/2
 	var glass:=ShaderMaterial.new()
 	glass.shader=preload("res://memory/winter/optic.gdshader")
 	var convex:=SphereMesh.new()
@@ -184,27 +186,49 @@ func _camera(park):
 # Раскованные полосы. По ширине сохраняют плоское сечение, по высоте
 # поворачиваются и расходятся к неровной кромке юбки.
 func _pleat(st:SurfaceTool,a:float):
+	# A bent strip with rolled edges. Arc-length normals run continuously
+	# down the front, instead of reflecting a different sky on each quad.
 	var out:=Vector3(cos(a),0,sin(a))
 	var tangent:=Vector3(-out.z,0,out.x)
 	var hem:=.46+.09*cos(a+.5)+.016*sin(3*a)
-	var path:=[Vector2(0,1.04),Vector2(.126,.951),Vector2(.157,.78),Vector2(.225,.66),Vector2(.425,hem)]
+	var path:=[Vector2(.009,1.04),Vector2(.126,.951),Vector2(.157,.78),Vector2(.225,.66),Vector2(.425,hem)]
 	var breadth:=[.009,.012,.014,.013,.008]
-	var previous:=[]
-	for i in 25:
-		var j:=mini(i/6,3)
-		var t:=i/6.-j
+	const SECTIONS:=32
+	var centers:=PackedVector3Array()
+	var widths:=PackedFloat32Array()
+	for i in SECTIONS+1:
+		var j:=mini(i>>3,3)
+		var t:=i/8.-j
 		var point:Vector2=path[j].cubic_interpolate(path[j+1],path[maxi(0,j-1)],path[mini(4,j+2)],t)
-		var center:=UP*point.y+out*point.x+tangent*(.008*sin(i*.27)*cos(a*3.))
-		var width:=tangent.rotated(UP,.18*cos(a*3.+i*.24))*lerpf(breadth[j],breadth[j+1],t)
-		var depth:=out*.0037
-		var current:=[center-width+depth,center+width+depth,center+width-depth,center-width-depth]
-		if i:
-			for k in 4:
-				var p:Vector3=previous[k]
-				var q:Vector3=previous[(k+1)%4]
-				var r:Vector3=current[(k+1)%4]
-				_facet(st,p,q,r,current[k],(p-q).cross(r-q))
-		previous=current
+		var wave:=.0026*sin(i*.36+a*7.)*smoothstep(.72,.99,1.-point.y*.18)
+		centers.append(UP*point.y+out*(point.x+wave)+tangent*(.008*sin(i*.23)*cos(a*3.)))
+		widths.append(minf(lerpf(breadth[j],breadth[j+1],t),.077*point.x))
+	var previous:=PackedVector3Array()
+	var prev_normals:=PackedVector3Array()
+	for i in centers.size():
+		var axis:=(centers[mini(i+1,SECTIONS)]-centers[maxi(i-1,0)]).normalized()
+		var lateral:=tangent.slide(axis).normalized().rotated(axis,.11*cos(a*3.+i*.16))
+		var face:=axis.cross(lateral).normalized()
+		var r:=minf(widths[i]*.32,.00165)
+		var section:=PackedVector3Array()
+		var normals:=PackedVector3Array()
+		for si in [0,1,2,3]:
+			var sx:=1. if si in [0,3] else -1.
+			var sy:=1. if si<2 else -1.
+			var corner:=centers[i]+sx*lateral*(widths[i]-r)+sy*face*(.00355-r)
+			for k in 2:
+				var v:=lateral*sx if (k+si)%2==0 else face*sy
+				section.append(corner+r*v)
+				normals.append(v)
+		if i>0:
+			for k in 8:
+				var m:=(k+1)%8
+				for idx in [k,m,8+k,8+k,m,8+m]:
+					var j:int=idx%8
+					st.set_normal(normals[j] if idx>=8 else prev_normals[j])
+					st.add_vertex(section[j] if idx>=8 else previous[j])
+		prev_normals=normals
+		previous=section
 
 func _instrument(root:Node3D):
 	var instrument:=Node3D.new()
@@ -269,7 +293,7 @@ func _violin(park):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 40:
 		_pleat(st,TAU*i/40.)
-	piece(root,st.commit(),Vector3.ZERO,metal(Color("4a5056"),.58))
+	piece(root,st.commit(),Vector3.ZERO,metal(Color("55595d"),.62,.46))
 	var bottom:=[]
 	for i in 81:
 		var a:=TAU*i/80
@@ -383,35 +407,11 @@ func _cup(park):
 	var root := Node3D.new()
 	add_child(root)
 	root.position = park.CUP
-	var w := Wire.new()
-	for y in [.012,.302,.595]:
-		w.ring(UP*y,RT*.253,BK*.253,.012)
-	# Плоские мячи из полосы повторяют изгиб пьедестала.
-	var cores:=SurfaceTool.new()
-	cores.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a:=TAU*i/5
-		var n:=BK.rotated(UP,a+PI/5)
-		w.rod(n*.25,n*.25+UP*.6,.007)
-		for y: float in [.156,.45]:
-			var border:=[]
-			var center:=BK.rotated(UP,a)*.252+UP*y
-			var hub:=[]
-			for j in 41:
-				var t:=TAU*j/40
-				var normal:=BK.rotated(UP,a+sin(t)*.596)
-				var at:=normal*.252+UP*(y+cos(t)*.144)
-				border.append(at)
-				if j%8==0:
-					var v:=BK.rotated(UP,a+sin(t)*.233)*.254+UP*(y+cos(t)*.057)
-					w.rod(v,at,.011)
-					if not hub.is_empty():
-						_facet(cores,center,hub.back(),v,center,center-UP*y)
-						w.rod(hub.back(),v,.009)
-					hub.append(v)
-			w.sweep(border,.012,8,1,.65)
-	piece(root,cores.commit(),Vector3.ZERO,patina)
-	w.commit(root,patina)
+	# The real stand is pierced sheet iron, with ten football motifs.
+	var stand := preload("res://memory/winter/forge/Gefest.glb").instantiate()
+	root.add_child(stand)
+	for metalwork in stand.find_children("*","MeshInstance3D",true,false):
+		metalwork.material_override = patina
 	lathe(root,UP*.618,.269,.269,.038,patina)
 	var bone:=StandardMaterial3D.new()
 	bone.albedo_color=Color("f7f5e6")
