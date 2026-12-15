@@ -90,6 +90,60 @@ func sample(fps:int,goal:float,rotate:bool):
 		measure(i,dt)
 	report()
 
+# Reference surface heights in mm at phase 0 and 1/2 of the supplied GLB.
+# These measure the withers, back, rump and tail tip, not the joint origins.
+const PROFILE := {
+	"WALK_SLOW":[[263.6,274.8,276.8,67.0],[262.8,274.3,276.5,64.2]],
+	"WALK":[[269.5,269.1,276.7,70.4],[268.0,268.3,275.9,62.6]],
+	"TROT":[[284.2,292.8,288.5,59.8],[283.9,292.8,288.4,61.9]],
+	"RUN":[[264.7,304.5,266.2,159.9],[269.2,236.5,232.6,169.2]]
+}
+func check_surface():
+	var surface:=preload("res://tests/cat_surface.gd").new(cat)
+	if surface.stride!=8 or surface.coat.skin.get_bind_count()!=250:failures+=1
+	var markers:=PackedInt32Array()
+	for point in [Vector3(.105,.262,0),Vector3(0,.274,0),Vector3(-.120,.271,0),Vector3(-.438,.252,0)]:
+		var i:=surface.nearest(point)
+		if surface.positions[i].distance_to(point)>.005:failures+=1
+		markers.append(i)
+	var worst:=0.
+	for speed in [.37,.87,1.35,3.4]:
+		for i in 30:cat.pose(1./60.,speed,-1.,"")
+		var player:AnimationPlayer=cat.preview.player
+		for k in 2:
+			player.seek(.5*k*player.current_animation_length,true)
+			for i in markers.size():
+				var h:=surface.skinned(markers[i]).y*1000.
+				worst=maxf(worst,absf(h-PROFILE[player.current_animation][k][i]))
+	print("Maximum GLB profile error at skinned markers (mm) ",worst)
+	if worst>2.:failures+=1
+
+func check_clips(fps:int):
+	var motion=cat.preview
+	var coat:MeshInstance3D=cat.rig.get_node("Coat")
+	var dt:=1./fps
+	actor.position=Vector3.ZERO
+	cat.pose(0.,0.,-1.,"")
+	var original:=coat.skin
+	for row in [[.37,"WALK_SLOW",.37],[.87,"WALK",.55],[1.35,"TROT",1.98],[3.4,"RUN",3.28],[1.35,"TROT",1.98]]:
+		var speed:float=row[0]
+		for i in fps:
+			actor.position.z-=speed*dt
+			cat.pose(dt,speed,-1.,"")
+		var player:AnimationPlayer=motion.player
+		if player.current_animation!=row[1] or coat.get_node(coat.skeleton)!=motion.rig or motion.rig.get_bone_count()!=250:
+			failures+=1
+		var t:=player.current_animation_position
+		actor.position.z-=speed*dt
+		cat.pose(dt,speed,-1.,"")
+		var elapsed:=fposmod(player.current_animation_position-t,player.current_animation_length)
+		if absf(elapsed-dt*speed/row[2])>.00001:failures+=1
+		if coat.skin!=original or not coat.transform.is_finite():failures+=1
+	for i in fps/3:
+		cat.pose(dt,0.,-1.,"crouch")
+	if coat.get_node(coat.skeleton)!=motion.rig or coat.skin!=original or motion.weight!=0.:failures+=1
+	print("GLB clips at ",fps," FPS, failures ",failures)
+
 func work():
 	if "--data" in OS.get_cmdline_user_args():
 		log_file=FileAccess.open("res://build/locomotion.csv",FileAccess.WRITE)
@@ -98,6 +152,11 @@ func work():
 	root.add_child(actor)
 	cat=preload("res://memory/cat/tabby/hero.tscn").instantiate()
 	actor.add_child(cat)
+	check_surface()
+	for fps:int in [30,60,144]:check_clips(fps)
+	# The original foot-lock and fixed segment-length checks exercise the
+	# procedural solver alone. The 250-bone rig has different limb lengths.
+	cat.preview=null
 	print("Tabby ",cat.coat_root.scene_file_path,", ",cat.rig.get_bone_count()," bones")
 	for fps:int in [30,60,144]:
 		for velocity:float in [.87,1.35,3.4]:sample(fps,velocity,false)

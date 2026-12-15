@@ -72,16 +72,15 @@ func _damped(dt:float,origin:Vector3,axes:Basis)->Vector3:
 func update(cat,dt:float):
 	var base:Basis=cat.correction*cat.torso.basis
 	var center:Vector3=cat.correction*(cat.torso*cat.home.Finder)
-	# Use the animated head in the same model frame as the case, even while
-	# blending out of a deep landing. Do not feed this constraint to the camera.
-	var skull:Transform3D=cat.pose_now[cat.index.Head]
-	var up:Vector3=(skull.basis*cat.rest[cat.index.Head].basis.transposed()).y
-	center-=up*clampf(.085-up.dot(skull.origin-center),0.,.009)
+	# The GLB lowers the chin towards the chest during the walk and trot.
+	# Let the case hang below the jaw, including while blending back to idle.
+	if cat.preview:
+		var head:Transform3D=cat.pose_now[cat.index.Head]
+		var up:Vector3=(head.basis*cat.rest[cat.index.Head].basis.transposed()).y
+		center-=up*maxf(0.,.078-up.dot(head.origin-center))
 	var motion:=_damped(dt,cat.global_transform*center,cat.global_basis*base)
 	center+=base*motion
 	twist=Vector3(-motion.z*13.,-motion.x*7.4,motion.x*13.)
-	twist.x+=.052*cat.braking-.026*cat.surge
-	twist.z+=.044*(cat.curve-cat.pivot)
 	var frame:=base*Basis.from_euler(twist)*Basis(Vector3.RIGHT,REST)
 	var inverse:=frame.transposed()
 	# Skin a sparse set of chest probes in the same frame as the case.
@@ -98,12 +97,14 @@ func update(cat,dt:float):
 		var q:=inverse*(p-center)
 		var bevel:=.93*maxf(0.,q.y-.017)+3.5*maxf(0.,-q.y-.017)+1.62*maxf(0.,absf(q.x)-.027)
 		nearest=minf(nearest,q.z+bevel)
-	var adjust:float=nearest-BACK-.0038-.0015*cat.surge
+	var adjust:=nearest-BACK-.003
 	if dt<=0.:settling=adjust
 	settling=minf(adjust,lerpf(settling,adjust,1.-exp(-dt*21.)))
-	var offset:=clampf(settling+motion.z,-.013,.002)
+	var offset:=clampf(settling+motion.z,-.009,.002)
 	center+=frame.z*offset
 	gap=nearest-BACK-offset
 	plate=Transform3D(frame,center)
 	body.transform=Transform3D(frame.scaled(Vector3.ONE*SIZE),center)
 	cat.bone("Finder",cat.correction.transposed()*center,cat.correction.transposed()*frame*Basis(Vector3.RIGHT,-REST))
+	if cat.preview:
+		cat.preview.attach_case(cat)
