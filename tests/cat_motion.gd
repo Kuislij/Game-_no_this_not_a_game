@@ -14,6 +14,8 @@ func _initialize() -> void:
 func study() -> void:
 	var clay := "--clay" in OS.get_cmdline_user_args()
 	var contact_sheet := "--sheet" in OS.get_cmdline_user_args()
+	var turns := "--turn" in OS.get_cmdline_user_args()
+	var velocity := Vector3.ZERO
 	var actor := CharacterBody3D.new()
 	root.add_child(actor)
 	cat = Hero.instantiate()
@@ -76,17 +78,30 @@ func study() -> void:
 		elif k>=151 and k<205: goal = 1.35
 		speed = move_toward(speed,goal,dt*(10 if goal>speed else 15))
 		heading = smoothstep(153.,178.,k)*PI*.57
-		cat.rotation.y = heading
-		actor.position += Vector3.FORWARD.rotated(Vector3.UP,heading)*speed*dt
+		if turns:
+			jump = -1.
+			var aim:float = [.0,PI/6.,PI*.68,PI*1.68,PI*1.18,PI*.18][mini(k/36,5)]
+			var direction := Vector3.FORWARD.rotated(Vector3.UP,aim)
+			var top := 0. if k>=207 else 1.35
+			velocity = velocity.move_toward(top*direction,dt*(10 if top else 15))
+			speed = velocity.length()
+			if speed>.02:
+				cat.rotation.y = lerp_angle(cat.rotation.y,atan2(-velocity.x,-velocity.z),1.-exp(-dt*17.))
+			actor.position += velocity*dt
+		else:
+			cat.rotation.y = heading
+			actor.position += Vector3.FORWARD.rotated(Vector3.UP,heading)*speed*dt
 		if jump>=0:
 			actor.position.y = 1.3*jump*(1-jump)
 			actor.position.z -= .082
 		else:
 			actor.position.y = 0
-		cat.pose(dt,speed,jump,"crouch" if k in range(117,121) else "land" if k in range(142,149) else "")
+		cat.pose(dt,speed,jump,"" if turns else "crouch" if k in range(117,121) else "land" if k in range(142,149) else "")
 		var orbit := smoothstep(149.,188.,k)
 		var offset := Vector3(.94,.241,.042).lerp(Vector3(0,.69,1.34),orbit)
 		camera.global_position = actor.position+offset.rotated(Vector3.UP,heading)
+		if turns:
+			camera.global_position = actor.position+Vector3(.34,1.53,.61)
 		camera.look_at(actor.position+Vector3(0,.212,.04))
 		await RenderingServer.frame_post_draw
 		if contact_sheet and (k in [13,17,21,26,38,41,44,47,51,54,57,60,78,80,82,84,86,88,90,92,113,120,122,126,129,132,135,138,141,144,167,192]):

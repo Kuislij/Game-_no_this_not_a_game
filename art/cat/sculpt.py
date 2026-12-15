@@ -1,7 +1,9 @@
-"""Misha, an original domestic shorthair. Run with the Python environment in docs/CAT.md.
+"""Ginger II, an original domestic shorthair. Run with the Python environment in docs/CAT.md.
 All sculpt/rig coordinates are millimetres, Y up, nose along -Z. No external assets."""
 from pathlib import Path
 import os
+
+import anatomy
 
 import numpy as np
 from skimage.measure import marching_cubes
@@ -32,18 +34,18 @@ def frame(normal):
     return u, np.cross(normal,u)
 
 # Shoulder, elbow, carpus and toes / hip, stifle, hock and toes.
-chains={'Front':[(41,229,-146),(42,147,-100),(37,57,-145),(35,17,-151)],
-        'Back':[(41,241,140),(45,154,83),(43,81,151),(39,17,125)]}
+chains={'Front':[(38,227,-152),(41,148,-113),(36,57,-152),(34,17,-156)],
+        'Back':[(38,242,146),(43,161,96),(43,77,165),(40,17,139)]}
 rig={'Pelvis':(0,231,124),'Spine':(0,220,4),'Chest':(0,231,-126),
-     'Neck':(0,254,-164),'Head':(0,287,-211),'Jaw':(0,268,-255),
+     'Neck':(0,254,-164),'Head':(0,297,-228),'Jaw':(0,274,-272),
      'Bellows':(0,200,-229)}
 for i in range(15):
-    rig[f'Tip{i}']=(0,269,179+23*i)
+    rig[f'Tip{i}']=(0,270,188+23*i)
 for s in [-1,1]:
-    rig[f'Pinna{s}']=(42*s,330,-220)
-    rig[f'Bristle{s}']=(16*s,273,-289)
-    rig[f'Lid{s}']=(24*s,300,-289)
-    rig[f'Pupil{s}']=(24*s,300,-300)
+    rig[f'Pinna{s}']=(39*s,324,-238)
+    rig[f'Bristle{s}']=(16*s,272,-320)
+    rig[f'Lid{s}']=(22*s,303,-297)
+    rig[f'Pupil{s}']=(22*s,303,-310)
     for k,joints in chains.items():
         for i,(x,y,z) in enumerate(joints):
             rig[f'{k}{s}_{i}']=(x*s,y,z)
@@ -108,37 +110,26 @@ def surface(D,coords):
 
 def body():
     # Adaptive samplings increase resolution at the muzzle and eyes.
-    coords=(np.arange(-88,89,2.2),
+    coords=(np.arange(-88,89,2.0),
             np.r_[np.arange(-6,35,1.8),np.arange(35,256,3.2),np.arange(256,364,1.8)],
-            np.r_[np.arange(-330,-245,1.4),np.arange(-245,240,2.9)])
+            np.r_[np.arange(-360,-245,1.28),np.arange(-245,240,2.9)])
     x,y,z=np.ix_(*(v.astype(np.float32) for v in coords))
     def egg(cx,cy,cz,rx,ry,rz,a=0):
         dx=x if cx==0 else abs(x)
         dy,dz=y-cy,z-cz
         u,v=dy*cos(a)+dz*sin(a),dz*cos(a)-dy*sin(a)
         return (sqrt(((dx-cx)/rx)**2+(u/ry)**2+(v/rz)**2)-1)*min(rx,ry,rz)
-    # A deep ribcage tapering into the abdomen, narrow pelvis, long neck.
-    D=egg(0,218,-76,62,81,112)
-    for p,r in [
-        ((0,217,-13,58,77,112,-.11),23),
-        ((0,236,117,51,70,83),26),
-        ((0,253,45,51,52,115,.04),26),
-        ((0,198,-136,48,57,65,-.27),23),
-        ((0,252,-163,48,55,92,.53),26),
-        ((0,273,-196,46,54,76,.32),22),
-        ((0,297,-239,56,56,66),17),
-        ((27,284,-241,33,39,49),13),
-        ((33,276,-232,29,30,36),11),
-        ((0,269,-266,37,30,37),11),
-        ((0,286,-289,13,22,22,-.27),7),
-        ((12.3,272,-295,16.3,14.4,20),7),
-        ((0,253,-288,20,11,19),4),
-        ((28,312,-277,18,10,16,.20),8),
-        ((23,267,-114,27,42,38,.22),18),
-        ((20,247,126,37,48,65,-.19),19),
-    ]:
-        D=smin(D,egg(*p),r)
-    D=-smin(-D,egg(24.8,301,-292,12.6,10.4,11.4),3.9)
+    D=smin(anatomy.torso(x,y,z), anatomy.neck(x,y,z), 21)
+    H=anatomy.skull(x,y,z)
+    # The upper muzzle is divided into two pale whisker cushions below
+    # a tapering bridge. Leave a real hollow for the eye and the tear duct.
+    H=smin(H,egg(0,287,-318.7,11.7,25.,11.4,.67),8.8)
+    H=smin(H,egg(11.3,270,-321.7,15.2,13.3,15.,.11),6.5)
+    H=smin(H,egg(0,256.7,-310,17,7.6,14.7,.04),4.)
+    H=smin(H,egg(32.4,291,-269,23.,22.5,32.1,-.20),10.4)
+    H=smin(H,egg(23,314,-291,18,7.8,14.4,.12),6.)
+    H=-smin(-H,egg(22,303,-310,12.2,8.7,10.3),3.1)
+    D=smin(D,H,22.)
     # Fuse the shoulders and haunches to the same skin as the torso. Preserve
     # their distance fields to compute an anatomical skinning mask at vertices.
     from scipy.interpolate import RegularGridInterpolator
@@ -150,10 +141,10 @@ def body():
         D=smin(D,field_values,3.+15.*smooth(150.,210.,y))
     V,F=surface(D,coords)
     x,y,z=V.T
-    head=smooth(-173,-225,z-y*.27+73)*smooth(177,223,y)
+    head=smooth(-179,-229,z-y*.24+61)*smooth(199,244,y)
     neck=(1-head)*smooth(-106,-190,z-y*.1+23)*smooth(153,221,y)
     rest=1-neck-head
-    jaw=smooth(264,253,y)*smooth(-272,-298,z)
+    jaw=smooth(262,253,y)*smooth(-280,-314,z)
     chest=smooth(5,-111,z)
     hip=smooth(0,118,z)
     w={'Head':head*(1-jaw),'Jaw':head*jaw,'Neck':neck,
@@ -177,32 +168,14 @@ def leg_field(kind,joints,x,y,z):
         dy,dz=y-cy,z-cz
         u,v=dy*cos(a)+dz*sin(a),dz*cos(a)-dy*sin(a)
         return (sqrt(((x-cx)/rx)**2+(u/ry)**2+(v/rz)**2)-1)*min(rx,ry,rz)
-    def link(p,q,r1,r2):
-        v=A(q)-A(p)
-        dx,dy,dz=x-p[0],y-p[1],z-p[2]
-        t=clip((dx*v[0]+dy*v[1]+dz*v[2])/np.dot(v,v),0,1)
-        return sqrt((dx-v[0]*t)**2+(dy-v[1]*t)**2+(dz-v[2]*t)**2)-mix(r1,r2,t)
-    if front:
-        D=egg(37,220,-123,29,79,43,.16)
-        D=smin(D,egg(36,242,-129,28,52,39,.47),13)
-        D=smin(D,egg(41,172,-119,23,48,31,-.29),14)
-        D=smin(D,egg(41,124,-111,18.7,36,21,.41),9)
-        radii=[25,20,14.1,14.6]
-    else:
-        D=egg(35,222,127,36,83,60,.19)
-        D=smin(D,egg(41,192,114,31,64,50,.55),19)
-        D=smin(D,egg(43,160,103,26,46,39,.52),13)
-        D=smin(D,egg(43,132,107,23,49,26,-.77),12)
-        D=smin(D,egg(42,139,135,19,44,21,-.37),9)
-        radii=[30,25,15.2,13.8]
-    for j in range(3):
-        D=smin(D,link(*joints[j:j+2],*radii[j:j+2]),[14,10,5][j])
+    D=anatomy.leg(front,x,y,z)
     x0,_,z0=joints[3]
-    D=smin(D,egg(x0,16.3,z0-9,19.5,16.5,23),4)
+    D=smin(D,egg(x0,15.4,z0-9,18.3,15.6,21,-.31),6.1)
     for j in [-1.5,-.5,.5,1.5]:
-        D=smin(D,egg(x0+9.4*j,11.4,z0-28+abs(j)*4,7.4,12,12),2)
-    D=-smin(-D,y+0*x+0*z,1.8)
-    return D
+        # Unequal toe lengths and a slightly oblique front edge.
+        forward=27.-(4.5 if j<0 else 5.2)*abs(j)
+        D=smin(D,egg(x0+8.9*j,11.1,z0-forward,7.3,11.7,12.7,-.26),1.75)
+    return -smin(-D,y+0*x+0*z,1.6)
 
 def bind_limb(kind,joints,V,weights,freedom):
     front=kind=='Front'
@@ -239,174 +212,229 @@ def bind_limb(kind,joints,V,weights,freedom):
         orb((x0*s,.56,z0-6),(10.2,1.26,7.3),'b87862',key+'3','Skin',12,6)
 
 def paint(V):
+    # Ginger agouti guard hairs over a pale undercoat. Markings on either
+    # flank break and branch in different places as they reach the belly.
     x,y,z=V.T
     ax=abs(x)
-    # Marbled broken tabby, with a warmer saddle and a creamy undercoat.
-    n=sin(z*.125+cos(y*.18)+sin(x*.06))+sin(x*.32+y*.18+z*.035)*.52
-    a=z*.142+1.07*sin(.069*z)+1.2*sin(.035*y+.017*z+.19*sin(.07*x))+.011*x
-    v=cos(a-.018*y-.011*x+.30*n)+.18*n+.30*cos(.26*z+sin(y*.029))
-    stripes=smooth(.03,1.08,v)*smooth(126,242+14*n,y)
-    dorsal=gauss((ax+3*n)/19)*smooth(232,293,y)
-    warmth=.5+.18*n+.21*gauss((y-235)/59)
-    field=grad('d8a678','f5bc77',warmth)
-    field=mix(field,grad('b46a37','d5904d',.48+.23*n),np.maximum(stripes,dorsal)[:,None])
-    h=smooth(-176,-229,z)
-    crown=smooth(.06,.98,cos(.342*ax+sin(z*.081)+.31*n+sin(y*.09)))*smooth(304,331+n*3,y)
-    cheek=smooth(.13,.96,cos(.32*(y-.31*z-.21*ax)+.36*n))*smooth(21,46,ax)*smooth(306,285,y)
-    eye=sqrt(((ax-25)/16.1)**2+((y-300-.17*(ax-24))/11.5)**2)
-    face=grad('d68c49','ffcf8b',.49+.15*n)
-    face=mix(face,colour('a35528'),(np.maximum(crown,cheek)*.74)[:,None])
-    face=mix(face,colour('ffe2ba'),(gauss((eye-1.10)/.36)*smooth(-246,-276,z))[:,None])
-    face=mix(face,colour('743e2c'),(smooth(1.02,.76,eye)*smooth(-268,-283,z))[:,None])
-    field=mix(field,face,h[:,None])
-    f=smooth(-22,-68,z)
-    ankle=smooth(-.21,.96,cos(y*.247+.62*n+z*.021))*smooth(174,96,y)
-    field=mix(field,colour('ae683e'),(ankle*.63)[:,None])
-    bib=smooth(-115,-200,z)*smooth(66,22,ax+3*n)*smooth(284,238,y)*smooth(112,162,y)
-    belly=smooth(194,126,y)*smooth(66,18,ax+4*n)*smooth(163,88,abs(z))
-    muzzle=smooth(-222,-290,z)*smooth(291,270,y+ax*.13+2*n)
-    boots=smooth(66+7*n+f*10,34+f*8,y)
-    white=np.maximum.reduce([bib,belly,muzzle,boots])
-    field=mix(field,grad('f4daba','fff7e6',.53+.18*n),white[:,None])
+    n=sin(.151*x+.083*y+.021*z)+.61*sin(.219*z-.176*y+.1*x)+.3*cos(.44*z+.19*x+.12*y)
+    wisps=.34*sin(.11*y+.102*x+.05*z)+.24*sin(.079*y-.27*z)+.14*n
+    high=smooth(172,297,y+7*n)
+    field=grad('edc796','d58a4a',.08+.62*high+.13*n+.11*wisps)
+    # A warm saddle, broken flank dapples and fine stripe forks.
+    trail=z+11*sin(.034*y+.018*z)+3.6*sin(.049*z+.017*x)-.16*(y-232)+1.55*n
+    mackerel=cos(.177*trail+.66*sin(.049*z-.013*x))+.37*sin(.25*z+.094*y+.014*x)
+    branch=cos(.345*trail-.047*y+.022*x+wisps)
+    bars=smooth(.19,1.31,mackerel+.28*branch+.24*n)
+    broken=smooth(-1.1,.56,sin(.059*y+.054*z+.082*x)+.34*n)
+    marks=bars*(.36+.56*broken)*smooth(152,226,y+10*wisps)
+    dorsal=gauss((ax+1.6*n)/11.)*smooth(258,300,y)
+    field=mix(field,grad('b36936','d88a4b',.52+.17*n),np.maximum(marks,dorsal*.75)[:,None])
+    # The underside and a narrow asymmetric blaze rise onto the face.
+    belly=smooth(198,140,y+2*n)*smooth(67,15,ax+2.7*n)*smooth(176,82,abs(z))
+    bib=smooth(-130,-202,z+4*n)*smooth(60,22,ax+5*n)*smooth(272,218,y)*smooth(118,163,y)
+    lower=gauss((y-104)/53)*smooth(22,51,ax)
+    bands=smooth(.27,1.06,cos(.196*y+.040*z+.38*n+sin(.062*z))) * lower
+    field=mix(field,colour('c78244'),(.68*bands)[:,None])
+    field=mix(field,colour('f8d7a4'),(1.-smooth(36.,131.,y))[:,None]*.56)
+    head=smooth(-196,-246,z)
+    eye=np.sqrt(((ax-22)/15.1)**2+((y-303-.16*(ax-22))/10.9)**2)
+    face=grad('dc9049','f6c580',.43+.17*n+.15*wisps)
+    # Crown M, bridge streaks and a long narrow stroke from each outer canthus.
+    top=smooth(309,328,y)
+    arc=abs(ax-9.-.54*np.maximum(328.-y,0.)+1.35*wisps)
+    crown=gauss(arc/3.2)+.78*gauss((ax+.81*wisps)/2.5)+.55*gauss((ax-18+3.1*wisps)/3.3)
+    crown*=smooth(311,327,y)*smooth(-214,-260,z)
+    crown+=smooth(.44,1.,cos(.266*x+.64*sin(.12*z)+.07*n))*.62*top*smooth(-298,-233,z)
+    cheek_y=y-(287+.40*(z+289)+.16*(ax-40)+2.4*wisps)
+    cheek=gauss((cheek_y-7.)/4.0)+.76*gauss((cheek_y+7.)/3.8)
+    cheek*=smooth(24,46,ax)*smooth(322,301,y)
+    face=mix(face,colour('aa5725'),clip(.83*crown+.78*cheek,0,.92)[:,None])
+    face=mix(face,colour('ffe8c9'),(gauss((eye-1.16)/.34)*smooth(-268,-297,z)*.82)[:,None])
+    face=mix(face,colour('754229'),(smooth(.91,.67,eye)*smooth(-274,-300,z))[:,None])
+    bridge=gauss((ax-8.8+.77*wisps)/4.3)*smooth(-304,-321,z)*smooth(281,292,y)
+    face=mix(face,colour('ca7d43'),(.73*bridge)[:,None])
+    field=mix(field,face,head[:,None])
+    muzzle=smooth(-235,-309,z+3.7*wisps)*smooth(291,271,y+.17*ax+1.64*n)
+    chin=smooth(-173,-269,z)*smooth(264,246,y+4*n)*smooth(61,30,ax)
+    socks=smooth(48+4*n+3*wisps+5*(x<0),25.,y)
+    white=np.maximum.reduce([bib,belly,muzzle,chin,socks])
+    field=mix(field,grad('f2ddbc','fffbed',.55+.18*n),white[:,None])
     return field
 
 def features():
-    # The amber-green iris is a convex meniscus under an oblique almond opening.
-    for s in [-1,1]:
-        lid=f'Lid{s}'
-        def cornea(u,v):
-            x=24.8+11.89*u
-            y=300+.154*(x-25)+(9.82*v+.28)*np.maximum(0,1-u*u)**.57
-            z=-299.7+.49*(x-25)+4.82*(u*u+v*v*(1-u*u))
-            return x,y,z
-        v,u=np.meshgrid(np.linspace(-1,1,39),np.linspace(-1,1,53),indexing='ij')
-        x,y,z=cornea(u,v)
-        X,Y=(x-23.9)/10.1,(y-300)/10.2
-        a=np.arctan2(Y,X)
-        r=sqrt(X*X+Y*Y)
-        streaks=sin(43*a+2.5*r+sin(28*a))+sin(19*a+.76*r)*.64
-        C=grad('6cba90','ebe697',.36+.32*Y+.20*streaks)
-        C=mix(C,colour('cabe61'),gauss((r-.48)/.17)[...,None])
-        C=mix(C,colour('361e14'),smooth(.90,1.14,r)[...,None])
-        C=mix(C,colour('0e1518'),(1-smooth(.94,1.08,sqrt((X/.53)**2+(Y/.93)**2)))[...,None])
-        C=mix(C,colour('14141b'),smooth(.34,1,Y)[...,None]*.82)
-        C=mix(C,colour('9fb4c9'),(gauss((Y-.40)/.235)*gauss((X+.15*s)/.65)*.47)[...,None])
-        inner=(1-smooth(.34,.99,np.maximum(abs(u),abs(v)))).ravel()
-        add('Cornea',np.stack([x*s,y,z],axis=-1),grid(len(v),v.shape[1],False),
-            {lid:1-inner,f'Pupil{s}':inner},C.reshape(-1,3),s>0)
-        # Upper and lower lids close over the globe. The far edge buries into the socket.
-        for side in (-1,1):
-            t,q=np.meshgrid(np.linspace(0,1,7),np.linspace(-1.,1.,49),indexing='ij')
-            lx,ly,lz=cornea(q,side)
-            px=lx+t*4*q
-            py=ly+t*(5.9*side+.92*q)
-            pz=lz+.55*q*t+12*t**2-1.2*sin(pi*t)
-            T=t.ravel()
-            W={lid:1-T,'Head':T}
-            hue=grad('965535','ffce98',smooth(0,.27,T))
-            add('Lids',np.stack([px*s,py,pz],axis=-1),grid(len(t),t.shape[1],False),W,hue,side*s>0)
-        for a,b,r in [(-.166*s,.43,1.53),(.175*s,.573,.66),(.35*s,-.62,.45)]:
-            x0,y0,z0=cornea(a,b+.207*(-a))
-            orb((s*x0,y0,z0-.20),(r,r,r*.49),'fff9e8',lid,'Shine',10,7)
-        for t in [-1,1]:
-            x,y,z=cornea(u[0],t)
-            tube(np.stack([x*s,y,z-.18],axis=1),1.+t*.27,'43211c',lid,'Skin',7)
-        # Cheek whiskers. Taper and follow individual paths to break symmetry.
-        for j in range(10):
-            t=np.linspace(0,1,12)
-            u=j/9
-            x0,y0,z0=10+(.7*j%2)*5,279-u*13,-314+sin(j)*1.3
-            root=A([x0*s,y0,z0])
-            p=mix(root,A([(82+23*sin(2.4*u)+rng.uniform(-5,5))*s,296-67*u,-292+rng.uniform(-12,10)]),t[:,None])
-            p[:,1]+=8*sin(pi*t)
-            p[:,2]-=5*sin(pi*t)
-            touch=smooth(0,.35,t)
-            tube(p,mix(.31,.09,t),'fff5db',{'Head':1-touch,f'Bristle{s}':touch},'Silk',5)
-
-        for j in range(4):
-            t=np.linspace(0,1,10)
-            p=spline([[s*(19+3*j),319,-291+j*2],[s*(24+5*j),340,-304+3*j],[s*(29+9*j),360-5*j,-300+6*j]],10)
-            tube(p,mix(.36,.035,t),'ffe2b7','Head','Silk',4)
-        # Pinnae curved around a pink, fur-lined concha.
-        v,u=np.meshgrid(np.linspace(0,1,25),np.linspace(-1,1,23),indexing='ij')
-        width=(1-v)**.64*(26.2+1.6*sin(v*pi))+1.1
-        x=35+u*width+v*23+4.4*sin(v*pi)-7.2*(1-smooth(0,.35,v))*smooth(.2,1,u)
-        y=309+69*v-9*u*(1-v)+1.2*v*(1-u*u)-2.1*(1-abs(u))*(1-v)
-        z=-234+v*16+u*width*.89
-        rim=z-(10+3.7*sin(v*1.6*pi))*abs(u)**3*(1-v)
-        front=rim+6*(1-u*u)*(1-v)+2.4*sin(11*u+v*4)*(1-v)
-        shell=z+3+23*(1-u*u)*(1-v)
-        P=np.stack([x*s,y,front],axis=-1).reshape(-1,3)
-        B=np.stack([x*s,y,shell],axis=-1).reshape(-1,3)
-        C=grad('af6956','ffb5a0',v*.78+u*.11+.16)
-        C=mix(C,colour('ffe3b5'),smooth(.35,.91,abs(u))[...,None])
-        C=mix(C,colour('dfa04b'),smooth(.84,1,v)[...,None])
-        G=grid(len(v),v.shape[1],False)
-        outer=grad('b7693c','f4b069',.44+.18*cos(x*.26+v*4)+.12*sin(y*.16))
-        ear=smooth(-.04,.34,v).ravel()
-        W={'Head':1-ear,f'Pinna{s}':ear}
-        add('Skin',P,G,W,C.reshape(-1,3),s>0)
-        add('Coat',B,G,W,outer.reshape(-1,3),s<0)
-        idx=np.arange(len(P)).reshape(v.shape)
-        edge=np.r_[idx[:,0],idx[-1,1:],idx[-2::-1,-1]]
-        WW={k:np.tile(val[edge],2) for k,val in W.items()}
-        add('Coat',np.vstack((P[edge],B[edge])),grid(2,len(edge),False),WW,'ef9c45',s<0)
-        tube(P[edge],np.linspace(2.02,1.4,len(edge)),'efb070',{k:val[edge] for k,val in W.items()},'Skin',8)
-        for j in range(220):
-            a=rng.integers(3,19)
-            b=rng.choice([1,2,3,15,16,17,18,19,20,21])
-            p=P[idx[a,b]]
-            t=np.linspace(0,1,4)
-            end=p+[s*np.sign(9-b)*rng.uniform(2,13), rng.uniform(3,14),rng.uniform(-8,-2)]
-            tube(mix(p,end,t[:,None]),mix(.38,.03,t),'ffe9c2',f'Pinna{s}','Silk',4)
-
-    # Pink nose leather and philtrum.
-    t=np.linspace(0,1,14)
-    v,u=np.meshgrid(t,2*pi*np.arange(23)/23,indexing='ij')
-    x=cos(u)*(1+9.1*v**.72)*(1-.19*v**9)
-    y=277.8+9.6*v+.65*gauss((abs(cos(u))-.62)/.28)*v
-    z=-311.9+sin(u)*(4.1+1.3*v)
-    C=grad('a0504b','ffa191',.21+.70*v+.08*sin(4*u))
-    add('Skin',np.stack([x,y,z],axis=-1),grid(len(v),v.shape[1]),'Head',C.reshape(-1,3),True)
-    orb((0,286.7,-312),(8.2,1.20,4.76),'e99283','Head','Skin')
-    # Project the lips onto the actual triangulated muzzle instead of fixing
-    # their depth. Its two closing edges have different jaw weights.
+    # Project fine features on the actual front of the sculpt.
     from scipy.interpolate import LinearNDInterpolator
     V=batches['Coat'][0][0]
-    V=V[(V[:,2]<-290)&(V[:,1]<285)]
-    lip=LinearNDInterpolator(V[:,:2],V[:,2],fill_value=-292.)
-    for s in [-1,1]:
-        orb([5.4*s,283,-315.74],[1.68,.92,.62],'733633','Head','Skin')
-        crest=spline([[s*3.6,282.7,-316.85],[s*4.1,284,-316.44],[s*5.7,284.5,-315.9],[s*7,283.7,-314.9],[s*7.7,282.7,-312.6]],15)
-        tube(crest,.46,'e79182','Head','Skin',7)
-    y=np.linspace(278,260.,24)
-    z=lip(np.zeros_like(y),y)-.54
-    tube(np.stack([np.zeros_like(y),y,z],axis=1),.44,'945448','Head','Skin',7)
-    v,u=np.meshgrid(np.linspace(0,1,16),np.linspace(-1,1,63),indexing='ij')
-    x=18.4*u
-    y=260.6-2.16*sin(abs(u)*pi)+1.27*u*u-.61*v
-    z=lip(x,y)-.93-.54*sin(v*pi)
-    jaw=v*np.maximum(0,1-u*u)**1.37
-    palate=grad('422124','ff9c99',smooth(.43,.84,v.ravel())*gauss(u.ravel()*1.8))
+    V=V[(V[:,2]<-297)&(V[:,1]<289)]
+    skin=LinearNDInterpolator(V[:,:2],V[:,2],fill_value=-301.)
+    for sign in (-1,1):
+        eye(sign)
+        ear(sign)
+        whiskers(sign,skin)
+    nose()
+    mouth(skin)
+
+
+def eye(s):
+    # The upper and lower canthi are asymmetric. The iris sits inside
+    # a receding outer corner and behind a pigmented, fur-lined eyelid.
+    def lens(u,v):
+        x=21.9+10.45*u
+        h=np.maximum(.0,1.-u*u)**.73
+        y=302.6+1.22*u+v*h*(7.19+.57*v-.45*u)
+        z=-312.5+4.9*u+4.37*(u*u+v*v*h*h)
+        return x,y,z
+    lid=f'Lid{s}'
+    v,u=np.meshgrid(np.linspace(-1.,1.,45),np.linspace(-1.,1.,63),indexing='ij')
+    x,y,z=lens(u,v)
+    X,Y=(x-20.37)/8.93,(y-302.65)/8.63
+    a=np.arctan2(Y,X)
+    r=sqrt(X*X+Y*Y)
+    rim=smooth(.82,1.05,r)
+    streaks=.53*sin(77*a+3.1*r+sin(62*a))+.39*sin(24*a+4.33*r)+.37*sin(49*a-2.7*r)
+    C=grad('96b47e','dfd191',.38+.24*Y+.27*streaks)
+    C=mix(C,colour('b59254'),(.8*gauss((r-.55)/.18))[...,None])
+    C=mix(C,colour('30211a'),rim[...,None])
+    pupil=sqrt((X/(.439+.023*sin(a)))**2+(Y/.906)**2)
+    C=mix(C,colour('0f1518'),(1.-smooth(.93,1.05,pupil))[...,None])
+    C=mix(C,colour('1e1713'),smooth(.38,.93,Y)[...,None]*.83)
+    C=mix(C,colour('adc6d0'),(gauss((Y-.33)/.22)*gauss((X+.15*s)/.69)*.34)[...,None])
+    inner=(1-smooth(.39,.99,np.maximum(abs(u),abs(v)))).ravel()
+    add('Cornea',np.stack([s*x,y,z],axis=-1),grid(len(v),v.shape[1],False),
+        {lid:1-inner,f'Pupil{s}':inner},C.reshape(-1,3),s>0)
+    for k in (-1.,1.):
+        w,q=np.meshgrid(np.linspace(0.,1.,12),np.linspace(-1.,1.,57),indexing='ij')
+        px,py,pz=lens(q,k)
+        px=px+w*5.8*q
+        py=py+w*(k*6.1+1.06*q)*(1.-.94*abs(q)**5)
+        pz=pz+1.8*q*w+10.*w*w-.7*sin(pi*w)+3.6*w*abs(q)**4
+        T=w.ravel()
+        W={lid:1-T,'Head':T}
+        hue=grad('87603e','ebca94',smooth(0,.57,T))
+        hue=mix(hue,colour('efad64'),smooth(.52,1.,T)[:,None])
+        add('Lids',np.stack([px*s,py,pz],axis=-1),grid(len(w),w.shape[1],False),W,hue,k*s>0)
+        x,y,z=lens(q[0],k)
+        tube(np.stack([x*s,y,z-.22],axis=-1),(.74+.17*k)*(.81+.23*cos(pi*q[0])),
+             '4e2e22',lid,'Skin',8)
+    for du,dv,r in [(-.29*s,.39,1.17),(-.103*s,.53,.44),(.39*s,-.30,.29)]:
+        x,y,z=lens(du,dv)
+        orb((s*x,y,z-.24),(r,r*.79,r*.55),'fff6df',lid,'Shine',12,8)
+
+
+def ear(s):
+    # Triangular, outward-leaning ears. Each shell curls around the concha,
+    # with a folded outer lip and soft pale tufts along the leading edge.
+    v,u=np.meshgrid(np.linspace(0.,1.,39),np.linspace(-1.,1.,35),indexing='ij')
+    width=(1-v)**.61*(28.7+2.7*sin(v*pi))+.8
+    x=28.7+32.9*v+u*width+1.7*sin(pi*v)
+    y=296+84.*v-8.*u*(1-v)+1.2*v*(1-u*u)
+    z=-246+18.7*v+u*width*.76
+    edge=10.4*abs(u)**3*(1-v)
+    curl=4.4*gauss((u-.71)/.29)*gauss((v-.41)/.22)
+    front=z-edge+5.*(1-u*u)*(1-v)-curl
+    shell=z+3.+19*(1-u*u)*(1-v)
+    P=np.stack([x*s,y,front],axis=-1).reshape(-1,3)
+    B=np.stack([x*s,y,shell],axis=-1).reshape(-1,3)
+    C=grad('9d584c','f5b5a7',v*.71+.14*u+.14+.033*sin(18*u+11*v))
+    C=mix(C,colour('f8d5a5'),smooth(.37,.95,abs(u))[...,None])
+    C=mix(C,colour('d79052'),smooth(.78,1,v)[...,None])
+    G=grid(len(v),v.shape[1],False)
+    outer=grad('bd733b','efbc82',.46+.14*cos(x*.21+v*3)+.14*sin(y*.16))
+    amount=smooth(.06,.38,v).ravel()
+    W={'Head':1-amount,f'Pinna{s}':amount}
+    add('Skin',P,G,W,C.reshape(-1,3),s>0)
+    add('Coat',B,G,W,outer.reshape(-1,3),s<0)
+    idx=np.arange(len(P)).reshape(v.shape)
+    edge=np.r_[idx[:,0],idx[-1,1:],idx[-2::-1,-1]]
+    WW={k:np.tile(val[edge],2) for k,val in W.items()}
+    add('Coat',np.vstack((P[edge],B[edge])),grid(2,len(edge),False),WW,'d89057',s<0)
+    radius=1.53-.6*v.ravel()[edge]
+    tube(P[edge],radius,'eabb87',{k:val[edge] for k,val in W.items()},'Coat',9)
+    for j in range(235):
+        a=rng.integers(7,30)
+        b=rng.choice([1,2,3,4,25,26,27,28,29,30,31,32])
+        p=P[idx[a,b]]
+        end=p+[s*np.sign(16-b)*rng.uniform(1,13),rng.uniform(3,14),rng.uniform(-6,.9)]
+        t=np.linspace(0,1,6)
+        tuft=mix(p,end,t[:,None])
+        tuft[:,2]-=1.2*sin(pi*t)
+        tube(tuft,mix(.32,.021,t),'ffebce',f'Pinna{s}','Silk',4)
+
+
+def whiskers(s,skin):
+    for j in range(13):
+        t=np.linspace(0,1,16)
+        u=j/12.
+        x0=10.6+2.3*(j%4)+rng.uniform(-.48,.48)
+        y0=276.-10.7*u+.28*(x0-14)
+        z0=float(skin(x0*s,y0))
+        root=A([x0*s,y0,z0+.3])
+        tip=A([(81+26*sin(2.7*u)+rng.uniform(-7,6))*s,288-61*u+rng.uniform(-7,7),-301+rng.uniform(-14,12)])
+        p=mix(root,tip,t[:,None])
+        p[:,1]+=rng.uniform(4.,10.)*sin(pi*t)
+        p[:,2]-=rng.uniform(8.,16.)*sin(pi*t)
+        amount=smooth(.0,.35,t)
+        tube(p,mix(.26,.061,t),'fff3d3',{'Head':1-amount,f'Bristle{s}':amount},'Silk',5)
+    for j in range(4):
+        t=np.linspace(0,1,14)
+        p=spline([[s*(19+3*j),321,-294+j*2],[s*(24+5*j),339,-309+3*j],
+                  [s*(31+9*j),361-5*j,-308+6*j]],len(t))
+        tube(p,mix(.24,.025,t),'fbe4b8','Head','Silk',4)
+
+
+def nose():
+    # Leather slopes down towards the white muzzle. The slits curve laterally
+    # into the darker alar fold instead of two circular nostril beads.
+    v,u=np.meshgrid(np.linspace(0,1,25),np.linspace(0,2*pi,41,endpoint=False),indexing='ij')
+    x=cos(u)*(.73+8.64*v**.63)*(1-.13*v**9)
+    y=274.3+8.7*v+.90*gauss((abs(cos(u))-.58)/.24)*v
+    z=-334.6+sin(u)*(4.65+.98*v)-.41*sin(v*pi)
+    C=grad('8d5351','f8a198',.13+.79*v+.06*sin(4*u))
+    add('Skin',np.stack([x,y,z],axis=-1),grid(len(v),v.shape[1]),'Head',C.reshape(-1,3),True)
+    orb((0,282.7,-334.3),(7.7,1.23,5.63),'eb9685','Head','Skin')
+    for s in (-1,1):
+        fold=spline([[s*3.4,278.7,-339.44],[s*3.8,279.7,-339.06],[s*5.25,280.0,-338.96],
+                     [s*6.5,279.6,-338.14],[s*7.7,279.5,-336.22]],18)
+        tube(fold,np.linspace(.84,.24,len(fold)),'673f37','Head','Skin',9)
+        tube(fold+[0,.72,0],.47,'eb9984','Head','Skin',7)
+
+
+def mouth(skin):
+    # Both lips follow the cheeks at rest. The lower edge follows the jaw.
+    y=np.linspace(275.6,261.3,25)
+    z=skin(np.zeros_like(y),y)-.53
+    tube(np.stack([np.zeros_like(y),y,z],axis=1),.35,'976352','Head','Skin',7)
+    v,u=np.meshgrid(np.linspace(0,1,18),np.linspace(-1.,1.,61),indexing='ij')
+    x=16.3*u
+    y=261.2-1.82*sin(abs(u)*pi*.66)-.18*v
+    z=skin(x,y)-.78-.57*sin(v*pi)
+    jaw=v*np.maximum(0,1-u*u)**1.54
+    palate=grad('452024','f59e96',smooth(.48,.84,v.ravel())*gauss(u.ravel()*1.7))
     add('Skin',np.stack([x,y,z],axis=-1),grid(len(v),v.shape[1],False),
         {'Jaw':jaw.ravel(),'Head':1-jaw.ravel()},palate)
     rim=np.stack([x[0],y[0],z[0]],axis=-1)
-    tube(rim,mix(.42,.12,abs(u[0])),'9d644f','Head','Skin',7)
-    orb((0,256,-296),(10,1.6,6),'ce8172','Jaw','Skin')
+    tube(rim,mix(.45,.1,abs(u[0])),'99604c','Head','Skin',7)
+
 
 def tail():
-    # A straight bind pose lets the runtime curve the tail without stretching its fur.
-    t=np.linspace(0,1,120)
-    radius=(15.4+3.1*sin(t*pi)+2*gauss((t-.86)/.11))*(1-smooth(.956,1,t)*.99)
-    P=A([[0,269,179],[0,269,501]])
-    V=mix(P[0],P[1],t[:,None])
-    wave=cos(17.2*pi*t+.29*sin(29*t))
-    C=grad('eeba73','b56334',smooth(-.42,.78,wave))
-    C=mix(C,colour('ffe1b3'),smooth(.91,.967,t)[:,None])
-    W={f'Tip{i}':clip(1-abs(t*14-i),0,1) for i in range(15)}
-    tube(V,radius,C,W,'Coat',24)
+    # The dorsal stripe feathers out toward the tip. Sparse rings fade
+    # along the cream underside rather than wrapping around a cylinder.
+    t=np.linspace(0,1,147)
+    width=(15.4+4.6*gauss(t/.12)-3.5*t+1.2*gauss((t-.87)/.15))
+    width*=sqrt(1-.999*smooth(.963,1.,t))
+    a=2*pi*np.arange(32)/32
+    V=np.stack([width[:,None]*cos(a),270+width[:,None]*sin(a),
+                np.broadcast_to(188.+322*t[:,None],(len(t),len(a)))],axis=-1)
+    n=.46*sin(2*a+42*t[:,None])+.24*sin(5*a+67*t[:,None])+.37*sin(25*t[:,None]+a)
+    streak=cos(14.8*pi*t[:,None]+.75*sin(t[:,None]*18)+n)
+    bars=smooth(-.21,1.08,streak)*(.48+.25*sin(a))
+    base=grad('f4c996','da904d',.5+.34*sin(a)+.11*n)
+    C=mix(base,colour('ad5f2d'),bars[...,None])
+    C=mix(C,colour('fcf0d7'),smooth(.912,.969,t[:,None]+.017*n)[...,None])
+    W={f'Tip{i}':np.repeat(clip(1-abs(t*14-i),0,1),len(a)) for i in range(15)}
+    add('Coat',V,grid(len(t),len(a)),W,C.reshape(-1,3))
 
-def guard_hairs(count=34500):
+def guard_hairs(count=47100):
     # Scattered tapered locks. Follow the actual normals and bone weights at the root.
     V,F,W,C=join('Coat')
     origin,a,b=V[F[:,0]],V[F[:,1]],V[F[:,2]]
@@ -419,18 +447,21 @@ def guard_hairs(count=34500):
     P=sample(V)
     norm=unit(n[ids])
     x,y,z=P.T
-    slow=smooth(-178,-265,z)
-    L=rng.uniform(3.6,9.6,count)*(1-.58*slow)*smooth(8,45,y)
-    L*=1.-smooth(-285,-304,z)*smooth(278,261,y)*smooth(27,18,abs(x))
+    slow=smooth(-217,-292,z)
+    L=rng.uniform(4.5,11.3,count)*(1-.58*slow)*smooth(8,45,y)
+    L*=1.-smooth(-295,-313,z)*smooth(280,261,y)*smooth(27,18,abs(x))
+    # Fine short hairs over the outer ear, a deeper ruff behind the jaw.
+    L*=1.-.72*smooth(317,351,y)
+    L*=1.+.38*gauss((z+214.)/43.)*gauss((y-251.)/31.)
     # A groom radiating away from the muzzle, down the flanks, back over the spine.
     flow=np.stack([slow*x*.017, -.66+1.13*slow*clip((y-280)/35,-1,1), .97+.11*cos(y*.05)],axis=-1)
     flow[y<155]=[0,-1,.18]
     flow[z>202]=[0,-.04,1]
     flow+=rng.normal(0,.19,flow.shape)
     tangent=unit(flow-norm*np.sum(flow*norm,axis=1,keepdims=True))
-    span=unit(np.cross(norm,tangent))*rng.uniform(.18,.69,count)[:,None]
+    span=unit(np.cross(norm,tangent))*rng.uniform(.18,.56,count)[:,None]
     P0=P-.52*norm
-    P1=P+L[:,None]*(tangent*.92+norm*rng.uniform(.25,.55,count)[:,None])
+    P1=P+L[:,None]*(tangent*.92+norm*rng.uniform(.18,.50,count)[:,None])
     V=np.concatenate([P0-span,P0+span,P1],axis=0)
     fibers=np.arange(len(V)).reshape(3,-1).T
     C=sample(C)*rng.uniform(.91,1.12,count)[:,None]
@@ -458,9 +489,21 @@ def rangefinder():
         for zk,k in [(-z,.001),(-z,.94),(-z+.7,1),(z-.7,1),(z,.94),(z,.001)]:
             V.extend(np.c_[uv*k,np.full(len(uv),zk)]+p)
         add(mat,V,grid(6,len(uv)),'Bellows',c)
-    pad([0,199,-230],[69,43,23],5,'331e16','Leather')
-    pad([0,214,-230],[70,10,24],4,'c0904b')
-    pad([0,179,-230],[70,4,24],2,'95622c')
+    pad([0,199,-230],[69,43,23],5,'492b1c','Leather')
+    # Wine-coloured side grip, saddle stitches, rewind dial and lens index.
+    pad([28.1,194,-230],[14,34,25.9],4,'532f20','Leather')
+    pad([-30.7,194,-230],[9,31,24],4,'3e2418','Leather')
+    for s in (-1,1):
+        for y in np.arange(182.,208.,3.2):
+            line=[[s*25.8,y,-243.1],[s*25.8,y+1.6,-243.1]]
+            tube(line,.23,'c69f6d','Bellows','Leather',5)
+        for t in np.arange(26)*2*pi/26:
+            x=s*24+5.1*cos(t)
+            z=-229+5.1*sin(t)
+            tube([[x,219.6,z],[x,222.6,z]],.34,'bc955f','Bellows','Metal',5)
+    orb((16.1,206.7,-245.),(1.4,1.4,.51),'a14023','Bellows','Metal',10,7)
+    pad([0,214,-230],[70,10,24],4,'d4b481')
+    pad([0,179,-230],[70,4,24],2,'ad854f')
     pad([0,217,-231],[23,11,21],2,'292622')
     pad([0,218,-242],[14,6,2.4],1.3,'82683d')
     pad([0,218,-243],[11,4.7,2],1.1,'232837','Cornea')
@@ -483,30 +526,40 @@ def rangefinder():
     orb((-3.9,201,-257.1),(1.6,1.6,.6),'ffedbe','Bellows','Shine')
     for s in [-1,1]:
         t=np.linspace(0,1,109)
-        P=spline([[0,322,-162],[s*36,314,-161],[s*55,289,-166],[s*56,266,-183],
+        P=spline([[0,328,-162],[s*34,311,-161],[s*47,289,-166],[s*48,266,-183],
                   [s*48,239,-209],[s*37,214,-230]],len(t))
         w=smooth(.52,1,t)
-        for i,col in enumerate(('692c19','b54f2d','ef9854')):
-            phase=t*26*pi+2*pi*i/3
+        for i,col in enumerate(('65341d','78432b','b67a49')):
+            phase=t*53*pi+2*pi*i/3
             Q=P+np.stack([cos(phase),.71*sin(phase),.71*sin(phase)],axis=-1)*1.45
-            tube(Q,1.48,col,{'Neck':1-w,'Bellows':w},'Leather',6)
+            tube(Q,1.33,col,{'Neck':1-w,'Bellows':w},'Leather',6)
 
-def refine_profile():
-    def settle(verts):
-        x,y,z=verts.T
-        h=smooth(-169,-240,z)*smooth(204,256,y)
-        d=smooth(-259,-313,z)
-        return np.stack((x,y+h*(17+(y-290)*.058-5*d),z-h*(12+6*d+8.1*smooth(-298,-317,z)*smooth(257,283,y))),axis=-1)
+def set_carriage():
+    # Shorten the facial plane towards the stop, and lift the occiput.
+    # The pendant and strap have their own transforms under the neck.
+    def place(V):
+        x,y,z=V.T
+        h=smooth(-161,-235,z)*smooth(203,257,y)
+        return np.stack((x,y+h*(8.4-.019*(z+260)),z+h*(.095*(-222-z)+4.2*gauss((y-265.)/22.)*smooth(10.,41.,abs(x)))),axis=-1)
+    for name in ['Coat','Tufts','Skin','Lids','Cornea','Silk','Shine']:
+        for V,_,_,_ in batches[name]:
+            V[:]=place(V)
     for parts in batches.values():
-        for V,_,_,_ in parts:
-            V[:]=settle(V)
+        for V,_,W,_ in parts:
+            pendant=W[:,bones.index('Bellows')]
+            V[:]=V+(A(rig['Bellows'])-V)*(.092*pendant[:,None])
     for key,pos in rig.items():
-        rig[key]=settle(A(pos))
+        rig[key]=place(A(pos))
+
 
 def export():
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ctx=bpy.context
+    # Preserve the section drawings alongside editable meshes, vertex groups
+    # and materials in the .blend delivered to the artist.
+    bpy.data.texts.load(str(Path(__file__).with_name('anatomy.py')))
+    bpy.data.texts.load(str(Path(__file__)))
     def new(name,data):
         ob=bpy.data.objects.new(name,data)
         ctx.collection.objects.link(ob)
@@ -564,7 +617,7 @@ def export():
     ctx.scene.render.engine='CYCLES'
     ctx.scene.unit_settings.system='METRIC'
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'build'/'Ginger.blend'),compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'build'/'Ginger-v2.blend'),compress=True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'memory/cat/ginger.glb'),export_format='GLB',
                               export_animations=False,export_all_influences=False,export_vertex_color='ACTIVE',
                               export_skins=True,export_yup=True)
@@ -584,5 +637,5 @@ if __name__=='__main__':
     tail()
     guard_hairs()
     rangefinder()
-    refine_profile()
+    set_carriage()
     export()

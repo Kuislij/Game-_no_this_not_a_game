@@ -47,6 +47,15 @@ func park() -> void:
 	for i in 15:
 		await physics_frame
 	await save_frame("outdoors")
+	await create_timer(.76).timeout
+	var heading:float = game.player.hero.rotation.y
+	game.player.reach = 1.1
+	game.player.pitch = -.084
+	for mark in [["rear",.0],["side",PI*.5],["face",PI]]:
+		game.player.yaw = heading+mark[1]
+		for i in 8:
+			await physics_frame
+		await save_frame("park_"+mark[0])
 	game.queue_free()
 	await process_frame
 	await create_timer(.48).timeout

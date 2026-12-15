@@ -97,7 +97,7 @@ func exercise() -> void:
 				else:
 					locked.erase(id)
 				if frame==fps*4-1:
-					check(local.distance_to(leg.p[3])<.001,"Paw did not settle "+id)
+					check(local.distance_to(leg.neutral)<.001,"Paw did not settle "+id)
 	actor.queue_free()
 	await process_frame
 	print("Cat rig and outdoor audio checks, failures = ",errors)
