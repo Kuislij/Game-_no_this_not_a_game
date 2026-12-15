@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://memory/cat/accessory/camera.gd" id="1_camera"]
+[ext_resource type="PackedScene" path="res://memory/cat/accessory/rangefinder.glb" id="2_range"]
+
+[node name="Camera" type="Node3D"]
+script = ExtResource("1_camera")
+
+[node name="Body" parent="." instance=ExtResource("2_range")]
+
+[node name="Strap" type="MeshInstance3D" parent="."]
+cast_shadow = 0

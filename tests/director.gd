@@ -45,7 +45,7 @@ func run():
 	advance(6.1)
 	await take("02-iron")
 	g.key(KEY_E)
-	for mark in [.85,1.48,1.91,2.4,2.8,3.8,4.52]:
+	for mark in [.85,1.48,1.91,2.4,2.56,2.8,2.93,3.8,4.52]:
 		advance(mark)
 		await take("03-wake-%.2f"%mark)
 	for n in 9:

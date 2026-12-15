@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b67vq2ps1y8qc"
 path.s3tc="res://.godot/imported/velour_velvet_nor_gl_1k.jpg-62f2cf1b65ea2b728c5490e0feb94f0e.s3tc.ctex"
+path.etc2="res://.godot/imported/velour_velvet_nor_gl_1k.jpg-62f2cf1b65ea2b728c5490e0feb94f0e.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://memory/opera/velour_velvet_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/velour_velvet_nor_gl_1k.jpg-62f2cf1b65ea2b728c5490e0feb94f0e.s3tc.ctex"]
+dest_files=["res://.godot/imported/velour_velvet_nor_gl_1k.jpg-62f2cf1b65ea2b728c5490e0feb94f0e.s3tc.ctex", "res://.godot/imported/velour_velvet_nor_gl_1k.jpg-62f2cf1b65ea2b728c5490e0feb94f0e.etc2.ctex"]
 
 [params]
 

@@ -48,7 +48,7 @@ func run():
 	g.key(KEY_E)
 	advance(1.96)
 	await picture("dawn-02-wake")
-	advance(.83)
+	advance(.84)
 	await picture("dawn-03-cat")
 	advance(3.2)
 	await physics_frame

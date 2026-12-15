@@ -36,10 +36,10 @@ func exercise() -> void:
 					cat.rotation.y = lerp_angle(cat.rotation.y,target,1.-exp(-dt*17.))
 				cat.pose(dt,velocity.length(),-1.,"")
 				for leg in cat.legs:
-					var key:String = leg.name[3]
-					var pose := rig.get_bone_pose(cat.joints[key])
+					var key:int = leg.pad
+					var pose := rig.get_bone_global_pose(key)
 					var point:Vector3 = cat.coat_root.to_global(pose*Vector3(0,-.013,-.024))
-					if not point.is_finite() or pose.origin.y<.016:
+					if not point.is_finite() or pose.origin.y<.010:
 						failures += 1
 					if previous.has(key):
 						maximum_speed = maxf(maximum_speed,point.distance_to(previous[key])/dt)

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5jbyy8x3ehrl"
 path.s3tc="res://.godot/imported/white_plaster_02_diff_1k.jpg-7f49c7dd82b7b5cdb72f4058f862718a.s3tc.ctex"
+path.etc2="res://.godot/imported/white_plaster_02_diff_1k.jpg-7f49c7dd82b7b5cdb72f4058f862718a.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://memory/opera/white_plaster_02_diff_1k.jpg"
-dest_files=["res://.godot/imported/white_plaster_02_diff_1k.jpg-7f49c7dd82b7b5cdb72f4058f862718a.s3tc.ctex"]
+dest_files=["res://.godot/imported/white_plaster_02_diff_1k.jpg-7f49c7dd82b7b5cdb72f4058f862718a.s3tc.ctex", "res://.godot/imported/white_plaster_02_diff_1k.jpg-7f49c7dd82b7b5cdb72f4058f862718a.etc2.ctex"]
 
 [params]
 

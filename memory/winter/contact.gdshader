@@ -20,7 +20,7 @@ void fragment() {
 		float stride=2.*z/(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y);
 		float radius=clamp(.065+.011*z,.045,.58);
 		float px=clamp(.64*radius/stride,3.,.022*VIEWPORT_SIZE.y);
-		float a=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))))*.63;
+		float a=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))))*.155;
 		vec2 n=vec2(cos(a),sin(a));
 		for(int j=0;j<10;j++) {
 			float width=px*(.18+.09*float(j));
@@ -35,5 +35,5 @@ void fragment() {
 		}
 	}
 	ALBEDO=vec3(.049,.051,.068);
-	ALPHA=min(.38,.1*gain*obscured)*(1.-smoothstep(27.,88.,z));
+	ALPHA=min(.32,.092*gain*obscured)*(1.-.7*smoothstep(3.,16.,z))*(1.-smoothstep(27.,88.,z));
 }

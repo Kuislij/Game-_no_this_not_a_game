@@ -42,7 +42,8 @@ func build(actor, prop:Node3D):
 	pendant=prop
 	original=prop.position
 	var programs:Dictionary={}
-	for m:MeshInstance3D in actor.rig.find_children("*","MeshInstance3D"):
+	for m:MeshInstance3D in actor.find_children("*","MeshInstance3D",true,false):
+		if m.get_parent()==actor: continue
 		var main := m.material_override
 		var shader_mat := ShaderMaterial.new()
 		var src := STANDARD

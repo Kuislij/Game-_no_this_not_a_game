@@ -90,6 +90,13 @@ func _ready():
 		add_child(route)
 		route.play.call_deferred(self)
 		return
+	if "--review-models" in args or "--review-motion" in args:
+		test_inputs=true
+		set_process_input(false)
+		_cursor()
+		var runner=load("res://review/driver.gd").new()
+		add_child(runner)
+		runner.play.call_deferred(self)
 
 func _exit_tree():
 	if not park.is_inside_tree():
@@ -349,9 +356,10 @@ func _process(dt):
 		"wake":
 			var u:=smoothstep(1.43,3.83,t)
 			var pos:=Vector3(-.32,.002,.32).lerp(Park.START,u)
-			pos.z+=.13*sin(PI*u)
+			pos.z+=.08*sin(PI*u)
+			var tangent:=atan2(-1.02,.05-.08*PI*cos(PI*u))
+			player.hero.rotation.y=lerp_angle(tangent,0.,smoothstep(3.43,4.52,t))
 			_direct(pos,dt)
-			player.hero.rotation.y=lerp_angle(-PI/2,0.,smoothstep(2.87,4.52,t))
 			emerge.step(phase,t,park.lens)
 			if t>5.85:
 				emerge.reset()
