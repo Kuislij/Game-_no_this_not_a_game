@@ -1,4 +1,4 @@
-"""Build the four outdoor effects. Credits and CC0 source pages in docs/CAT.md."""
+"""Build the cat's foley and outdoor loop. Credits and CC0 pages in docs/CAT.md."""
 from pathlib import Path
 import hashlib
 import subprocess
@@ -35,7 +35,11 @@ def sources():
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f'Check original and license of {name} before using a new version')
     subprocess.run(['tar', '-xf', 'qubodup-snow_steps_dry_0.7z',
-                    'qubodup-snow_steps_dry/snow_step_dry-03.flac'], cwd=CACHE, check=True)
+                    *(snow_path(i) for i in range(1, 5))], cwd=CACHE, check=True)
+
+
+def snow_path(take):
+    return f'qubodup-snow_steps_dry/snow_step_dry-{take:02d}.flac'
 
 
 def read(path, start, end, rate=1.0):
@@ -75,16 +79,7 @@ def foley():
     # Keep the natural pitch curve but give the adult cat a slightly lower register.
     mew = fade(filter_band(read('tuberatanka.wav', 0, 1.07, .956), 165, 9200), .009, .155)
     save('meow', mew, .376)
-    # The first soft shush carries the paw, without the heavy heel of a boot.
-    paw = read('qubodup-snow_steps_dry/snow_step_dry-03.flac', .012, .289, 1.44)
-    paw = filter_band(paw, 535, 10500)
-    t = np.arange(len(paw))/SR
-    paw = np.tanh(.51*paw/np.quantile(np.abs(paw), .97))
-    powder = np.random.default_rng(591).normal(size=len(t))
-    powder = filter_band(powder, 2150, 9660)
-    paw *= np.exp(-t*5.3)
-    paw += .087*powder*(np.exp(-((t-.05)/.024)**2)+.55*np.exp(-((t-.11)/.029)**2))
-    save('step', fade(paw, .012, .088), .102)
+    footsteps()
     # A quiet first flick, then a wider stroke sweeping over the lens.
     swish = fade(filter_band(read('rustling.ogg', 2.26, 3.60, .89), 197, 11600), .091, .285)
     stroke = fade(filter_band(read('rustling.ogg', 5.13, 6.09, 1.19), 310, 8680), .09, .187)
@@ -92,6 +87,69 @@ def foley():
     swish = np.tanh(.37*swish/np.quantile(np.abs(swish),.99))
     pan = .71+.21*np.sin(np.linspace(-np.pi/2, np.pi/2, len(swish)))
     save('fabric', np.c_[swish*pan, swish*(1.42-pan)], .248)
+
+
+def shaped(source, lo, hi):
+    wave = filter_band(source, lo, hi)
+    return wave / max(1e-8, rms(wave))
+
+
+def timeline(seconds):
+    return np.arange(round(seconds*SR))/SR
+
+
+def footsteps():
+    # Each step comes from a distinct take. Thin out the boot thump, retain
+    # the tiny dry crackles and let the paw finish with a soft sweep.
+    for name, take, start, end, rate, peak in [
+        ('step', 3, .003, .286, 1.35, .065),
+        ('step2', 1, .0, .296, 1.27, .061),
+        ('step3', 2, .039, .387, 1.48, .069),
+        ('step4', 4, .005, .333, 1.38, .062),
+    ]:
+        src = read(snow_path(take), start, end, rate)
+        t = np.arange(len(src))/SR
+        pad = .63*shaped(src, 184, 707)
+        crust = .38*shaped(src, 720, 2060)
+        powder = .39*shaped(src, 2110, 7100)
+        step = (pad+crust)*np.exp(-t*2.9)+powder*np.exp(-t*1.6)
+        grains = np.random.default_rng(591+take).normal(size=len(t))
+        scatter = .23*shaped(grains, 810, 3470)+.21*shaped(grains, 3630, 7520)
+        step += scatter*np.exp(-((t-.075-.006*take)/.053)**2)
+        save(name, fade(np.tanh(.37*step), .024, .077), peak)
+
+    # The forepaws take weight a moment before the hind paws. Keep it
+    # material-neutral so a landing also works on the ledge and in the theatre.
+    landing = np.zeros_like(timeline(.362))
+    for take, delay, rate, gain in [(1, 0., 1.17, 1.), (4, .085, 1.29, .57)]:
+        src = read(snow_path(take), .01, .345, rate)
+        t = np.arange(len(src))/SR
+        weight = shaped(src, 109, 283)+.50*shaped(src, 304, 756)
+        weight += .28*shaped(src, 825, 2480)
+        start = round(delay*SR)
+        landing[start:start+len(t)] += gain*fade(weight*np.exp(-6.*t), .009, .083)
+    save('landing', np.tanh(landing*.24), .132)
+
+    # A quiet, padded contact, with the fabric sliding after compression.
+    fabric = read('rustling.ogg', 2.393, 2.665, 1.19)
+    t = np.arange(len(fabric))/SR
+    contact = shaped(fabric, 161, 467)*np.exp(-10*t)
+    contact += .50*shaped(fabric, 482, 1260)*np.exp(-9*t)
+    contact += .38*shaped(fabric, 1370, 4440)*np.exp(-6*t)
+    save('seat', fade(np.tanh(contact*.39), .015, .096), .062)
+
+    # Inharmonic brass modes, followed by two faint clicks from the strap eyelet.
+    rng = np.random.default_rng(591)
+    t = timeline(.331)
+    strike = np.zeros_like(t)
+    for delay, gain, detune in [(0., .63, .942), (.043, 1., 1.), (.119, .34, 1.082)]:
+        u = np.maximum(0., t-delay)
+        body = shaped(rng.normal(size=len(t)), 520, 3780)*np.exp(-u*131.)
+        for hz, strength, decay in [(1227, .30, 42), (2125, .25, 30), (3049, .30, 37),
+                                    (3527, .22, 38), (4369, .14, 53), (5770, .11, 61)]:
+            body += strength*np.sin(2*np.pi*hz*detune*u)*np.exp(-u*decay)
+        strike += gain*body*(1.-np.exp(-u*2900.))
+    save('jingle', fade(np.tanh(strike*.63), .002, .092), .052)
 
 
 def wind(seconds=32):

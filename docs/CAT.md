@@ -34,9 +34,14 @@ godot --headless --import
 | Файл | Источник и автор | Обработка |
 | --- | --- | --- |
 | [meow.ogg](../audio/meow.ogg) | [cat meow](https://freesound.org/people/tuberatanka/sounds/110011/), tuberatanka, CC0. WAV из [SlapAlert](https://slapalert.com/sounds/cat-meow) | Чуть понижен регистр, удалены низкочастотные шумы и хвост тишины. 1,12 с. |
-| [step.ogg](../audio/step.ogg) | [4 dry snow steps](https://opengameart.org/content/4-dry-snow-steps), Iwan «qubodup» Gabovitch, Берлин, CC0, запись № 3 | Укорочен и смягчён удар, поднята высота, добавлен синтезированный хруст снежной крошки. 0,19 с. |
+| [step.ogg](../audio/step.ogg), [step2.ogg](../audio/step2.ogg), [step3.ogg](../audio/step3.ogg), [step4.ogg](../audio/step4.ogg) | [4 dry snow steps](https://opengameart.org/content/4-dry-snow-steps), Iwan «qubodup» Gabovitch, Берлин, CC0. Дубли № 3, 1, 2 и 4 соответственно | Смягчён удар, поднята высота, отдельно сведены давление лапы и шорох сухого снега. 0,21–0,24 с. |
+| [landing.ogg](../audio/landing.ogg) | [4 dry snow steps](https://opengameart.org/content/4-dry-snow-steps), Iwan «qubodup» Gabovitch, CC0. Дубли № 1 и 4 | Два приглушённых контакта через 85 мс. Высокие частоты ослаблены для приземления на разных поверхностях. 0,36 с. |
+| [seat.ogg](../audio/seat.ogg) | [Fabric Rustling](https://opengameart.org/content/fabric-rustling), Iochi Glaucus, CC0 | Короткое продавливание обивки и затухающий шорох ткани. 0,23 с. |
+| [jingle.ogg](../audio/jingle.ogg) | Авторский синтез для игры | Три слабых неодинаковых удара о петлю ремешка с коротким металлическим звоном. 0,33 с. |
 | [fabric.ogg](../audio/fabric.ogg) | [Fabric Rustling](https://opengameart.org/content/fabric-rustling), Iochi Glaucus, CC0 | Два взмаха ткани, фильтрация, панорамирование. 1,51 с. |
 | [wind.ogg](../audio/wind.ogg) | Авторский синтез для игры | Стереопетля на 32 с. Спектральный шум со связанными низкими частотами, порывами ветра и свистом в ветках. |
+
+При сведении шагов уровень четырёх дублей по снегу выровнен в пределах 1,1 дБ. Среднеквадратические уровни файлов составляют около −38 дБFS для снега, −39 для обивки, −31 для приземления и −46 для звона. Один файл приземления содержит касание обеих пар лап, проигрывайте его один раз.
 
 Для повторного сведения в Windows нужны Python, интернет и встроенная программа tar с поддержкой 7z. Сценарий скачивает исходники в `build/cat_foley` и проверяет SHA-256 перед обработкой. В экспорт игры исходные записи не включаются.
 
