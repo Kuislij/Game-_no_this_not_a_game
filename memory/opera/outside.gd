@@ -10,8 +10,8 @@ var wide_from := Vector3(16,6.65,29)
 var wide_at := Vector3(4,9.52,-1)
 const SNOW := Color("eaf3ff")
 const GRANITE := Color("745554")
-const CREAM := Color("e7cd9f")
-const CHALK := Color("efe6d9")
+const CREAM := Color("d9caba")
+const CHALK := Color("e9e3dc")
 const ASH := Color("c6cbc5")
 const IRON := Color("344245")
 const TEAL := Color("336056")
@@ -122,16 +122,24 @@ func _poster(p: Vector3,w: float,idx: int,turn := 0.0) -> void:
 	model.size = Vector2(w,w*1.75)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_texture = POSTERS
-	paint.uv1_scale = Vector3(1.0/3.0,1,1)
-	paint.uv1_offset = Vector3(idx/3.0,0,0)
+	paint.uv1_scale = Vector3(1.0/3.0-0.002,0.498,1)
+	paint.uv1_offset = Vector3((idx%3)/3.0+0.001,0.501 if idx>=3 else 0.001,0)
 	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.roughness = 0.79
+	paint.albedo_color = Color(0.94,0.92,0.88)
 	var quad := surface_node(model,paint,_root.origin,_root.basis)
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	frame(Vector3(0,0,-0.015),w,w*1.75,0.021*w,0.04*w,IRON,METAL)
-	script_sign(Vector3(0,0.675,0.017)*w,"Д О Н Б А С С   О П Е Р А",0.037*w,IVORY)
-	script_sign(Vector3(0,-0.495,0.017)*w,["Лебединое озеро","Жар-птица","Маскарад"][idx],0.07*w,IVORY)
-	script_sign(Vector3(0,-0.679,0.017)*w,"З И М Н И Й   С Е З О Н",0.027*w,LIGHT)
+	box(Vector3(0,0,-0.028),Vector3(w+0.022,w*1.75+0.038,0.047),PANEL,PLAIN)
+	for s in [-1,1]:
+		column(Vector3(0,s*0.874*w,-0.008),0.033,w+0.075,IRON,METAL,Basis(Vector3.BACK,PI/2))
+		if w>2.9:
+			# Cable clamps on the back rail of the loggia.
+			var top := Vector3(s*0.467*w,0.872*w,-0.016)
+			line(top,top+Vector3(s*0.11,1.796,0.02),0.012,IRON)
+			line(Vector3(s*0.47*w,-0.863*w,0),Vector3(s*0.58*w,-0.861*w,0.29),0.012,IRON)
+			ball(top,Vector3.ONE*0.087,BRASS,METAL)
+		else:
+			box(Vector3(s*(w*0.5+0.011),0,-0.011),Vector3(0.016,1.75*w,0.032),IRON,METAL)
 	_root = origin
 
 func _capital(p: Vector3,r: float) -> void:
@@ -181,6 +189,7 @@ func _portal() -> void:
 		bulb_at(Vector3(x,13.01,-1.452),Color("ffb860"),1.74,4.7)
 		if abs(i)<=1:
 			_poster(Vector3(x,8.556,-0.79),3.49,i+1)
+			line(Vector3(x-2.16,13.4,-0.79),Vector3(x+2.16,13.4,-0.79),0.038,IRON)
 			_door(Vector3(x,2.391,0.145))
 	for i in 6:
 		var x := (i-2.5)*4.8
@@ -188,12 +197,17 @@ func _portal() -> void:
 		for y in [4.78,4.89,5.02]:
 			column(Vector3(x,y,-0.53),1.38-(y-4.78)*0.57,0.137,IVORY)
 		box(Vector3(x,4.73,-0.52),Vector3(1.47,0.153,1.56),CHALK)
-	for s in [-1,1]:
-		_poster(Vector3(8.13*s,2.576,0.17),1.58,2 if s==1 else 0)
-		_poster(Vector3(10.24*s,2.576,0.17),1.58,1)
+	_poster(Vector3(-8.66,2.576,0.17),1.47,5)
+	_poster(Vector3(-10.52,2.576,0.17),1.469,4)
+	_poster(Vector3(8.10,2.576,0.17),1.46,3)
+	# Smaller notices beneath the ticket office glass.
+	box(Vector3(10.46,2.52,0.14),Vector3(2.38,1.91,0.081),PANEL,PLAIN)
+	frame(Vector3(10.46,2.52,0.144),2.35,1.92,0.079,0.158,IRON,METAL)
+	for j in 3:
+		_poster(Vector3(9.747+0.718*j,2.546,0.225),0.633,[2,5,0][j])
 	# Copper letters on the narrow temporary winter banner.
 	box(Vector3(0,4.69,0.449),Vector3(14.55,0.96,0.085),IRON,METAL)
-	script_sign(Vector3(0,4.7,0.505),"Д О Н Б А С С      О П Е Р А",0.42,IVORY)
+	script_sign(Vector3(0,4.7,0.505),"Д О Н Б А С С      О П Е Р А",0.412,IVORY)
 	for y in [4.26,5.12]:
 		box(Vector3(0,y,0.491),Vector3(14.52,0.027,0.04),BRASS,METAL)
 
@@ -359,7 +373,7 @@ func _fittings() -> void:
 	column(Vector3(0,1.18,0),1.08,2.35,IRON,METAL)
 	for j in 4:
 		var b := Basis(Vector3.UP,j*PI/2)
-		_poster(b.z*0.545+Vector3.UP*1.23,0.976,j%3,j*PI/2)
+		_poster(b.z*0.545+Vector3.UP*1.23,0.976,[3,4,0,5][j],j*PI/2)
 		column(b*Vector3(0.499,1.23,0.499),0.047,2.03,BRASS,METAL)
 	for y in [0.11,0.282,2.175,2.403]:
 		column(Vector3(0,y,0),1.49,0.154,IRON,METAL)
@@ -388,11 +402,20 @@ func _fittings() -> void:
 	for i in [2,3]:
 		var p := steps[i]
 		for s in [-1,1]:
-			var a := p+Vector3(-0.586,-0.15,0.371*s)
+			var a := p+Vector3(-0.626,-0.15,0.371*s)
+			box(a+Vector3(0,-0.274,0),Vector3(0.224,0.771,0.141),IRON,METAL)
+			for y in [-0.543,-0.064]:
+				ball(a+Vector3(0.122,y,0),Vector3(0.035,0.075,0.075),BRASS,METAL)
 			line(a,a+Vector3.DOWN*0.57,0.035,IRON)
-			line(a+Vector3.DOWN*0.56,a+Vector3.RIGHT*1.16,0.03,IRON)
-			line(a,a+Vector3.RIGHT*1.224,0.041,IRON)
+			line(a+Vector3.DOWN*0.56,a+Vector3.RIGHT*1.235,0.032,IRON)
+			line(a,a+Vector3.RIGHT*1.314,0.043,IRON)
+			for k in 6:
+				var start := a + Vector3.RIGHT*(0.206+0.154*k)
+				line(start,start+Vector3.DOWN*(0.465-0.069*k),0.013,IRON)
+			box(p+Vector3(-0.60,-0.863,0.371*s),Vector3(0.19,1.41,0.137),PANEL,PLAIN)
 		box(p+Vector3(0.67,-0.163,0.0),Vector3(0.034,0.132,0.91),TEAL,METAL)
+		box(p+Vector3(-0.606,-0.858,0),Vector3(0.125,1.388,0.741),INK,PLAIN)
+		_poster_side(p)
 		for s in [-1,1]:
 			box(p+Vector3(0,-0.122,0.465*s),Vector3(1.46,0.021,0.032),BRASS,METAL)
 	var base := steps[1]
@@ -501,3 +524,12 @@ func _branch(p: Vector3, direction: Vector3, r: float, count: int) -> void:
 		var shoot := direction.normalized() * 0.73 + Vector3(cos(theta)*lean,rng.randf_range(-0.12,0.34),sin(theta)*lean)
 		shoot.y = maxf(shoot.y,0.05)
 		_branch(tip,shoot.normalized()*direction.length()*rng.randf_range(0.59,0.82),r*(0.66 if i==0 else 0.52),count-1)
+
+func _poster_side(p: Vector3) -> void:
+	# Two small display cases beneath the service canopies.
+	_poster(p+Vector3(-0.499,-0.887,0),0.626,4 if p.y>2.2 else 1,PI*0.5)
+	var height := p.y*0.5-0.14
+	for s in [-1,1]:
+		var anchor := Vector3(22.12,height,p.z+s*0.369)
+		box(anchor,Vector3(0.173,height*2,0.075),IRON,METAL)
+		box(anchor-Vector3.UP*(height-0.139),Vector3(0.266,0.274,0.167),GRANITE,SLAB)

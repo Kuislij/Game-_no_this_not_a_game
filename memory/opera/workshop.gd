@@ -1,7 +1,7 @@
 extends Node3D
 ## Static details share one MultiMesh per mesh / surface class. All dimensions in metres.
 
-enum { STONE, METAL, VELVET, LIT, GLASS, PLAIN, SLAB, ICE }
+enum { STONE, METAL, VELVET, LIT, GLASS, PLAIN, SLAB, ICE, BODY, HEAD, PIT_BODY, PIT_HEAD }
 const IVORY := Color("f5e8ce")
 const BRASS := Color("cc9c52")
 const DARK := Color("2c2930")
@@ -118,7 +118,7 @@ func flush(target: Node3D = self) -> void:
 		node.name = key
 		node.multimesh = batch
 		node.material_override = _surface(group[1])
-		if group[1] == LIT:
+		if group[1] in [LIT,BODY,HEAD,PIT_BODY,PIT_HEAD]:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		target.add_child(node)
 	_batches.clear()
@@ -137,7 +137,7 @@ func solid(p: Vector3, size: Vector3, b := Basis.IDENTITY) -> void:
 
 func script_sign(p: Vector3, text: String, height: float, color: Color, b := Basis.IDENTITY) -> void:
 	var letters := Label3D.new()
-	letters.font = FONT
+	letters.font = preload("res://memory/fonts/CormorantGaramond.ttf")
 	letters.text = text
 	letters.font_size = 100
 	letters.pixel_size = height / 74.0

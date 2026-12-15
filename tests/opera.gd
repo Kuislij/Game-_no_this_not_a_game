@@ -53,6 +53,9 @@ func _exercise() -> void:
 		sky.env.fog_depth_begin = 5
 		sky.env.fog_depth_end = 36
 		await _view("spawn",out.spawn+Vector3(0,0.87,1.3),out.steps[0]+Vector3.UP*0.72,59)
+		await _view("print",Vector3(22.54,1.21,6.76),Vector3(21.3,1.32,4.72),62)
+		await _view("printwall",Vector3(9.32,2.26,4.74),Vector3(9.35,2.43,0),46)
+		await _view("supports",Vector3(25.71,1.19,1.32),Vector3(22.2,1.23,-1.92),46)
 		await _view("bench",out.steps[0]+Vector3(0.35,0.67,1.96),out.steps[1],59)
 		await _view("jump",out.steps[2]+Vector3(0.0,0.76,1.47),out.steps[3],59)
 		await _view("ledge",out.steps[4]+Vector3(0,0.80,1.4),out.window+Vector3.UP*0.19,59)
@@ -69,8 +72,24 @@ func _exercise() -> void:
 		await _view("house",hall.eye,hall.look,54)
 		for i in 231:
 			hall.tick(1.0/60)
+		# The shutter can stay open indefinitely. No prop is allowed to
+		# advance on a zero delta while the player is choosing a frame.
+		var pose: Transform3D = hall._cast[0].actor.transform
+		var hand: Transform3D = hall._baton.transform
+		var bow: Transform3D = hall._bows[0].transform
+		var snow: Transform3D = hall._snow.transform
+		if hall._cast.size()!=5 or pose.origin.y<2.61:
+			printerr("Soloist must be airborne during the photograph")
+			failed = true
+		hall.tick(0.0)
+		if hall._cast[0].actor.transform!=pose or hall._baton.transform!=hand or hall._bows[0].transform!=bow or hall._snow.transform!=snow:
+			printerr("A stage animation advanced during the photograph")
+			failed = true
 		await _view("finale",hall.eye,hall.look,50)
 		await _view("stage",hall.eye,Vector3(0,2.85,-1.7),25)
+		await _view("patrons",Vector3(0,2.3,9.1),Vector3(-0.19,1.52,6.65),41)
+		await _view("orchestra",Vector3(2.4,2.86,5.1),Vector3(0,0.82,1.48),46)
+		await _view("leap",Vector3(0.27,2.24,2.6),Vector3(0,2.55,-1.57),29)
 		await _view("reverse",Vector3(0,2,0),Vector3(0,6,9),67)
 		await _view("balcony",Vector3(0,1.3,-1),Vector3(0,7.1,15),36)
 		hall.free()
