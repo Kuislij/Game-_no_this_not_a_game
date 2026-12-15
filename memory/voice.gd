@@ -73,7 +73,10 @@ func recording(id:String, directory:="") -> AudioStream:
 	if not CUES.has(id): return null
 	# Read only the six named tracks, next to the executable or in the PCK.
 	if directory.is_empty() and not OS.has_feature("editor"):
-		directory=OS.get_executable_path().get_base_dir().path_join("audio/voice/ru")
+		var install:=OS.get_executable_path().get_base_dir()
+		if OS.has_feature("macos") and install.ends_with("/Contents/MacOS"):
+			install=install.get_base_dir().get_base_dir().get_base_dir()
+		directory=install.path_join("audio/voice/ru")
 	if not directory.is_empty():
 		for ext in [".ogg",".wav"]:
 			var file:String=directory.path_join(id+ext)

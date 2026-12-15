@@ -1,0 +1,85 @@
+name: macOS Universal
+on:
+  push:
+    branches: [feature/city-memories]
+    paths:
+      - ".github/workflows/macos.yml"
+      - "export_presets.cfg"
+      - "project.godot"
+      - "docs/MAC.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 22
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install official Godot 4.7.2 Standard and universal template
+        run: |
+          cd "$RUNNER_TEMP"
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          curl -fLsS --retry 3 "$release/Godot_v4.7.2-stable_macos.universal.zip" -o editor.zip
+          curl -fLsS --retry 3 "$release/Godot_v4.7.2-stable_export_templates.tpz" -o templates.tpz
+          shasum -a 256 -c <<'DIGESTS'
+          c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  editor.zip
+          f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz
+          DIGESTS
+          ditto -x -k editor.zip .
+          test -x Godot.app/Contents/MacOS/Godot
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest"
+          unzip -qj templates.tpz templates/macos.zip templates/version.txt -d "$dest"
+          echo "REVISION=${GITHUB_SHA:0:10}" >> "$GITHUB_ENV"
+      - name: Exercise both exposures and restart on macOS
+        timeout-minutes: 5
+        run: |
+          "$GODOT" --headless --import
+          "$GODOT" --headless --script res://tests/voice.gd
+          "$GODOT" --headless --fixed-fps 30 --script res://tests/memory.gd 2>&1 | tee "$RUNNER_TEMP/route.log"
+          grep -q 'Memory OK' "$RUNNER_TEMP/route.log"
+          ! grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/route.log"
+      - name: Export, verify both slices and start the bundled executable
+        timeout-minutes: 6
+        run: |
+          dst="$PWD/build/mac"
+          mkdir -p "$dst/audio/voice/ru"
+          echo "$REVISION" > memory/revision.txt
+          "$GODOT" --headless --export-release macOS "$dst/Murshrut.app"
+          app="$dst/Murshrut.app"
+          bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          test -x "$bin"
+          lipo -archs "$bin"
+          lipo -verify_arch arm64 x86_64 "$bin"
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$bin" --headless --quit-after 12 2>&1 | tee "$RUNNER_TEMP/boot.log"
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/boot.log"; then exit 1; fi
+          cp docs/{MAC.md,VOICE.md,ASSETS.md,CAT.md,OPERA.md,ARENA.md} "$dst/"
+          cp docs/VOICE.md "$dst/audio/voice/ru/README.md"
+          cp assets/OFL.txt "$dst/Nunito-OFL.txt"
+          cp memory/fonts/*-OFL.txt "$dst/"
+          sed 's/Windows x64/macOS Universal/g; s/Murshrut.exe/Murshrut.app/g' docs/PLAY.txt > "$dst/PLAY.txt"
+          echo "$GITHUB_SHA" > "$dst/COMMIT.txt"
+          source_url=https://raw.githubusercontent.com/godotengine/godot/ed1daf0bf001b61586d9930840f2f1394092c079
+          for file in LICENSE.txt COPYRIGHT.txt; do
+            curl -fLsS --retry 3 "$source_url/$file" -o "$dst/Godot-$file"
+          done
+          cd "$dst"
+          zip -qry "../Murshrut-macOS-Universal-$REVISION.zip" .
+          unzip -tq "../Murshrut-macOS-Universal-$REVISION.zip"
+      - name: Downloadable ZIP preserving executable permissions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: build/Murshrut-macOS-Universal-${{ env.REVISION }}.zip
+          archive: false
+          if-no-files-found: error
