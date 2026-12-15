@@ -19,6 +19,8 @@ var rand := RandomNumberGenerator.new()
 var crowd := ShaderMaterial.new()
 var lights := ShaderMaterial.new()
 var people := PackedFloat32Array()
+var flags := PackedFloat32Array()
+var pennants := ShaderMaterial.new()
 var distant_count := 0
 var seat_fraction := 0.
 
@@ -40,6 +42,8 @@ func tick(clock: float, after_goal: float) -> void:
 	crowd.set_shader_parameter("story_time", clock)
 	crowd.set_shader_parameter("cheer", after_goal)
 	lights.set_shader_parameter("cheer", after_goal)
+	pennants.set_shader_parameter("story_time",clock)
+	pennants.set_shader_parameter("cheer",after_goal)
 
 func _grass() -> void:
 	var plane := PlaneMesh.new()
@@ -161,6 +165,16 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 func _viewer(p: Vector3, tangent: Vector3, tint: float, wave: float) -> void:
 	var f := rand.randf()
 	var v := rand.randf()
+	# Флаги остаются по сторонам от линии взгляда на табло.
+	if f > .9984 and absf(p.x)>10.0 and p.z < -17.5:
+		var scale_x := (.739+.531*v)*(1. if tint<.34 else -1.)
+		var b := tangent*scale_x
+		flags.append_array(PackedFloat32Array([
+			b.x,0,-b.z,p.x,
+			0,.88+v*.211,0,p.y,
+			b.z,0,b.x,p.z,
+			1.,1.,1.,1.,v,wave,fposmod(f*4124.,1.),tint
+		]))
 	# Буфер MultiMesh: три строки матрицы 3×4 и четыре параметра шейдера.
 	people.append_array(PackedFloat32Array([
 		tangent.x,0,-tangent.z,p.x,
@@ -190,6 +204,7 @@ func _fill() -> void:
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(item)
 	people.clear()
+	_flag_mesh()
 
 func _roof_point(i: int,t: float) -> Vector3:
 	var d := _rim(i,48.,0.)-C
@@ -284,3 +299,41 @@ func _glare(points: PackedVector3Array) -> void:
 	lights.multimesh = mm
 	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lights)
+func _flag_mesh() -> void:
+	var vertices := PackedVector3Array([
+		Vector3(-.013,1.19,0),Vector3(.013,1.19,0),
+		Vector3(-.013,3.513,0),Vector3(.013,3.513,0)
+	])
+	var uvs := PackedVector2Array([Vector2.LEFT,Vector2.LEFT,Vector2.LEFT,Vector2.LEFT])
+	var triangles := PackedInt32Array([0,2,1,1,2,3])
+	for i in 23:
+		var u := i/22.
+		for j in 9:
+			var v := j/8.
+			vertices.append(Vector3(1.879*u,3.441-1.12*v,0.0))
+			uvs.append(Vector2(u,v))
+			if i<22 and j<8:
+				var k := 4+i*9+j
+				triangles.append_array(PackedInt32Array([k,k+9,k+1,k+1,k+9,k+10]))
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_TEX_UV] = uvs
+	data[Mesh.ARRAY_INDEX] = triangles
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = int(flags.size()/20)
+	mm.buffer = flags
+	var item := MultiMeshInstance3D.new()
+	item.name = "Flags"
+	item.multimesh = mm
+	pennants.shader = preload("res://memory/arena/flags.gdshader")
+	item.material_override = pennants
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(item)
+	flags.clear()

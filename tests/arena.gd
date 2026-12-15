@@ -102,6 +102,9 @@ func _start() -> void:
 		quit(1)
 		return
 	if not render:
+		if not _rehearsal():
+			quit(1)
+			return
 		quit()
 		return
 	camera.near = 0.025
@@ -126,3 +129,27 @@ func _start() -> void:
 		await process_frame
 	print("GPU ", RenderingServer.get_video_adapter_name(), " FRAME_MS ", (Time.get_ticks_msec() - started)/90.0, " DRAWS ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " PRIMS ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	quit()
+# Контроль после свистка. В объятии кисть должна дойти до плеча,
+# при движении не должно быть неопределённых разворотов в суставах.
+func _rehearsal() -> bool:
+	var start := stand.field.ball.position
+	var team := stand.field.roster
+	for frame in 150:
+		stand.tick(.1)
+		for path in team:
+			var actor := path.player
+			for i in actor.arms.size():
+				if not actor.arms[i].transform.is_finite() or not actor.legs[i].transform.is_finite():
+					push_error("Повреждённая поза " + str(actor.name))
+					return false
+		if frame == 56:
+			var shoulder := team[0].player.body.to_global(Vector3(-.129,.494,.069))
+			var palm := team[1].player.arms[5].global_position
+			if shoulder.distance_to(palm)>.068:
+				push_error("Промах руки в сцене у штрафной " + str(shoulder.distance_to(palm)))
+				return false
+	if stand.field.ball.position.distance_to(start)<2.:
+		push_error("Мяч не докатился до вратаря")
+		return false
+	print("ARENA REPLAY OK")
+	return true

@@ -20,7 +20,7 @@ func build(monitor: SubViewport) -> void:
 	cam.fov = 24.7
 	cam.environment = Environment.new()
 	cam.environment.background_mode = Environment.BG_COLOR
-	cam.environment.background_color = Color("67696d")
+	cam.environment.background_color = Color("535b68")
 	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	cam.environment.ambient_light_color = Color("8b6a51")
 	cam.environment.ambient_light_energy = .14
@@ -35,6 +35,13 @@ func build(monitor: SubViewport) -> void:
 	back.light_color = Color("b0cceb")
 	back.light_energy = .74
 	monitor.add_child(back)
+	# Узкий блик на серебряной чаше без фронтальной засветки футболистов.
+	var glint := OmniLight3D.new()
+	glint.position = Vector3(.444,2.52,.671)
+	glint.light_color = Color("fff3db")
+	glint.light_energy = 1.49
+	glint.omni_range = .929
+	monitor.add_child(glint)
 	var wardrobe := {}
 	for i in 9:
 		var actor := Player.new()
@@ -59,16 +66,19 @@ func build(monitor: SubViewport) -> void:
 	for i in 12:
 		var w := Vector3(sin(i*TAU/12),0,cos(i*TAU/12))
 		goblet.rod(w*.078+Vector3.UP*.083,w*.141+Vector3.UP*.482,.008,silver)
-	cup.mesh = goblet.make(.27,.47)
+	cup.mesh = goblet.make(.21,.56)
 	monitor.add_child(cup)
 	tick(-1.)
 
 func tick(elapsed: float) -> void:
 	time = elapsed
-	var acts := [Player.Action.OPEN,Player.Action.ARMS_UP,Player.Action.EMBRACE,Player.Action.FIST,Player.Action.HOLD,Player.Action.OPEN,Player.Action.CLAP,Player.Action.ARMS_UP,Player.Action.FIST]
+	var acts := [Player.Action.OPEN,Player.Action.ARMS_UP,Player.Action.EMBRACE,Player.Action.FIST,Player.Action.HOLD,Player.Action.FIST,Player.Action.CLAP,Player.Action.ARMS_UP,Player.Action.FIST]
 	for i in crew.size():
 		var rising := smoothstep(.50,1.92,elapsed) if i==4 else smoothstep(.12,1.14,elapsed+.61*cos(i*2.52))
 		crew[i].pose(elapsed,0.,0.,acts[i],rising)
+	crew[1].embrace(0,crew[2].body,Vector3(.129,.456,.077),smoothstep(.15,.83,elapsed))
+	crew[2].embrace(0,crew[3].body,Vector3(.034,.433,.09),smoothstep(.26,.87,elapsed))
+	crew[5].embrace(1,crew[4].body,Vector3(-.105,.433,.09),smoothstep(.34,.96,elapsed))
 	var leader := crew[4]
 	cup.position = leader.transform * ((leader.palms[0]+leader.palms[1])*.5+Vector3.UP*.014)
 	cup.rotation.z = .056*sin(elapsed*3.)

@@ -29,11 +29,11 @@ func build() -> void:
 	_shadow_material()
 	# Пара в центре, двое с флангов, подбегающие партнёры и вратарь.
 	_actor(Kit.HOME, 9, Vector2(-4.4,-52), Vector2(-2.0,-48.9),164.,.0,2.1,Action.ARMS_UP)
-	_actor(Kit.HOME, 7, Vector2(.9,-56),Vector2(-1.08,-48.61),116.,.10,3.54,Action.FIST)
-	_actor(Kit.HOME, 8, Vector2(-13.1,-48.3),Vector2(-3.03,-49.39),-121.,.13,4.52,Action.EMBRACE)
-	_actor(Kit.HOME, 3, Vector2(8.2,-59.2),Vector2(-.49,-49.56),95.,.48,5.51,Action.OPEN)
-	_actor(Kit.HOME, 5, Vector2(-4.7,-69.7),Vector2(-2.35,-50.12),-153.,.56,6.53,Action.CLAP)
-	_actor(Kit.HOME, 4, Vector2(-20.1,-63.9),Vector2(-4.2,-50.07),-103.,.33,7.23,Action.WAIVE)
+	_actor(Kit.HOME, 7, Vector2(.9,-56),Vector2(-1.347,-48.776),149.,.10,3.54,Action.FIST)
+	_actor(Kit.HOME, 8, Vector2(-13.1,-48.3),Vector2(-2.616,-49.02),-148.,.13,4.52,Action.EMBRACE)
+	_actor(Kit.HOME, 3, Vector2(8.2,-59.2),Vector2(-.712,-49.214),125.,.48,5.51,Action.OPEN)
+	_actor(Kit.HOME, 5, Vector2(-4.7,-69.7),Vector2(-2.084,-49.582),-163.,.56,6.53,Action.CLAP)
+	_actor(Kit.HOME, 4, Vector2(-20.1,-63.9),Vector2(-3.42,-49.766),-128.,.33,7.23,Action.WAIVE)
 	_actor(Kit.HOME, 11, Vector2(22.9,-59.2),Vector2(4.4,-51.87),116.,.54,8.35,Action.CLAP)
 	_actor(Kit.HOME, 6, Vector2(6.6,-85.35),Vector2(4.47,-65.),154.,1.16,11.15,Action.ARMS_UP)
 	_actor(Kit.HOME, 2, Vector2(-16.52,-89.28),Vector2(-9.24,-64.),-138.,.39,10.8,Action.OPEN)
@@ -161,6 +161,16 @@ func tick(clock:float, elapsed:float) -> void:
 			card.position = Vector3(ankle.x,.015,ankle.z-.051)
 			card.rotation.y = who.legs[3*i+2].rotation.y
 			card.scale = Vector3(.279,.02,.56)*maxf(.04,weight)
+	# После пробежки тройка за плечи. Четвёртый догоняет со стороны поля.
+	var scorer := roster[0].player
+	var right := roster[1].player
+	var left := roster[2].player
+	var back := roster[4].player
+	right.embrace(1,scorer.body,Vector3(-.129,.494,.069),smoothstep(5.58,6.21,elapsed))
+	left.embrace(0,scorer.body,Vector3(-.036,.542,.069),smoothstep(6.39,7.14,elapsed))
+	scorer.embrace(1,left.body,Vector3(.034,.32,.115),smoothstep(6.54,7.18,elapsed))
+	back.embrace(0,right.body,Vector3(.188,.425,.043),smoothstep(9.06,9.71,elapsed))
+	back.embrace(1,left.body,Vector3(-.175,.431,.091),smoothstep(9.06,9.71,elapsed))
 	# Свободный мяч докатывается после остановки игры.
 	var roll := clampf((elapsed-.88)/6.7,0.,1.)
 	var s := 1.-(1.-roll)*(1.-roll)

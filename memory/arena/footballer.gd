@@ -65,11 +65,21 @@ static func _shirt(a: Shape, hue: Color, trim: Color) -> void:
 	a.loft(Vector3.ZERO, [
 		Vector4(-.05,.13,.099,.0),Vector4(-.038,.171,.128,.018),
 		Vector4(.02,.18,.13,.015),Vector4(.049,.17,.12,.016),
-		Vector4(.095,.174,.127,.013),Vector4(.17,.155,.115,.016),
-		Vector4(.25,.171,.124,.006),Vector4(.39,.204,.137,-.006),
+		Vector4(.095,.174,.127,.013),Vector4(.119,.169,.122,.012),
+		Vector4(.133,.171,.123,.009),Vector4(.17,.16,.118,.016),
+		Vector4(.183,.162,.116,.012),Vector4(.25,.171,.124,.006),
+		Vector4(.316,.19,.134,-.002),Vector4(.39,.204,.137,-.006),
 		Vector4(.46,.22,.115,-.012),Vector4(.51,.189,.101,-.008),
 		Vector4(.55,.086,.084,-.011),Vector4(.56,.063,.071,-.011)
-	],hue,.9,Basis.IDENTITY,[shadow,trim,hue,shadow,hue,hue,hue,hue,hue,hue,trim,trim])
+	],hue,.9,Basis.IDENTITY,[shadow,trim,hue,shadow,hue,hue.darkened(.07),hue,hue.darkened(.08),hue,hue,hue,hue,hue,hue,trim,trim])
+	for i in a.xyz.size():
+		var p := a.xyz[i]
+		var intensity := 1.-smoothstep(.15,.43,p.y)
+		var fold := sin(17.*p.x+42.*p.y+13.*p.z)*intensity
+		p.y += .011*fold
+		p.z += .004*fold
+		a.xyz[i] = p
+		a.rgb[i] = a.rgb[i].darkened(.035+.039*fold)
 	a.sides = 7
 	for side: int in [-1,1]:
 		a.rod(Vector3(.104*side,.544,-.005),Vector3(.191*side,.506,-.005),.015,trim)
@@ -93,28 +103,37 @@ static func clothes(style: int, variant: int) -> Array:
 	var hair: Color = HAIR[variant]
 	var parts := []
 	var a := Shape.new()
-	a.sides = 12
+	a.sides = 18
 	_shirt(a,jersey,trim)
 	a.orb(Vector3(0,-.045,.019),Vector3(.168,.098,.126),pants)
 	a.rod(Vector3(0,.521,-.013),Vector3(0,.642,-.023),.06,skin)
 	parts.append(a.make(.73))
 	a = Shape.new()
-	a.sides = 12
+	a.sides = 20
 	a.loft(Vector3.ZERO,[
 		Vector4(.006,.009,.006,-.079),Vector4(.012,.035,.038,-.065),
-		Vector4(.051,.062,.075,-.016),Vector4(.081,.073,.092,-.008),
+		Vector4(.036,.054,.072,-.025),Vector4(.051,.063,.078,-.019),Vector4(.081,.073,.092,-.008),
 		Vector4(.122,.078,.092,-.006),Vector4(.161,.081,.099,.0),
 		Vector4(.211,.068,.071,.003), Vector4(.225,.005,.006,.003)
 	],skin)
-	a.orb(Vector3(0,.184,.009),Vector3(.086,.054+(variant%3)*.008,.105),hair)
+	a.orb(Vector3(0,.182,.009),Vector3(.083,.047+(variant%3)*.009,.102),hair)
 	a.orb(Vector3(0,.142,.048),Vector3(.078,.081,.063),hair)
-	a.orb(Vector3(0,.091,-.100),Vector3(.012,.021,.015),skin)
+	a.orb(Vector3(0,.091,-.099),Vector3(.012,.019,.014),skin)
+	a.orb(Vector3(0,.128,-.095),Vector3(.012,.025,.009),skin)
 	a.sides = 6
 	for sign_x: int in [-1,1]:
 		a.orb(Vector3(.075*sign_x,.09,-.004),Vector3(.012,.023,.014),skin)
 		a.rod(Vector3(.014*sign_x,.12,-.098),Vector3(.049*sign_x,.123,-.079),.006,hair)
-		a.orb(Vector3(.028*sign_x,.11,-.095),Vector3(.009,.004,.006),COAL)
-	a.orb(Vector3(0,.049,-.099),Vector3(.016,.006,.006),skin.darkened(.35))
+		a.orb(Vector3(.028*sign_x,.109,-.093),Vector3(.012,.004,.003),Color("cdb7a1"))
+		a.orb(Vector3(.028*sign_x,.109,-.096),Vector3(.005,.004,.002),COAL)
+		a.rod(Vector3(.069*sign_x,.12,-.037),Vector3(.077*sign_x,.17,-.007),.009,hair)
+	a.orb(Vector3(0,.05,-.095),Vector3(.021,.008,.006),skin.darkened(.42))
+	if style in [Kit.HOME,Kit.HOME_KEEPER]:
+		a.orb(Vector3(0,.054,-.10),Vector3(.016,.003,.003),Color("e0d0bd"))
+	for i in 12:
+		var x := .053*sin(i*1.381)
+		var z := .066*cos(i*1.381)
+		a.orb(Vector3(x,.209+.009*sin(2.99*i),z),Vector3(.026,.013+.006*(variant%2),.036),hair.lightened(.017),4)
 	parts.append(a.make(.8))
 	for upper in [true,false]:
 		a = Shape.new()
@@ -122,10 +141,10 @@ static func clothes(style: int, variant: int) -> Array:
 		if upper:
 			a.loft(Vector3.ZERO, [
 				Vector4(-.18,.016,.018,0),Vector4(-.08,.068,.073,0),
-				Vector4(.1,.085,.081,0),Vector4(.54,.075,.078,0),
+				Vector4(.1,.085,.081,0),Vector4(.448,.074,.078,0),Vector4(.469,.076,.079,0),Vector4(.54,.075,.078,0),
 				Vector4(.6,.077,.075,0),Vector4(.63,.057,.056,0),
 				Vector4(.79,.055,.05,0),Vector4(1.09,.042,.044,0)
-			],jersey,1.,Basis.IDENTITY,[jersey,jersey,jersey,jersey,trim,trim,jersey if keeper else skin,jersey if keeper else skin])
+			],jersey,1.,Basis.IDENTITY,[jersey,jersey,jersey,jersey,trim,jersey,trim,trim,jersey if keeper else skin,jersey if keeper else skin])
 		else:
 			a.loft(Vector3.ZERO,[
 				Vector4(-.11,.042,.043,0),Vector4(.21,.054,.052,0),
@@ -137,19 +156,19 @@ static func clothes(style: int, variant: int) -> Array:
 	a.sides = 10
 	a.loft(Vector3.ZERO,[
 		Vector4(-.09,.080,.088,0),Vector4(.16,.095,.113,0),
-		Vector4(.58,.095,.109,0),Vector4(.652,.093,.106,0),
+		Vector4(.55,.095,.109,0),Vector4(.587,.096,.11,0),Vector4(.652,.093,.106,0),
 		Vector4(.683,.086,.083,0),Vector4(.894,.066,.075,0),
 		Vector4(1.076,.05,.058,0)
-	],skin,.9,Basis.IDENTITY,[pants,pants,pants,trim,skin,skin,skin])
+	],skin,.9,Basis.IDENTITY,[pants,pants,pants,jersey,pants,skin,skin,skin])
 	parts.append(a.make(.74))
 	a = Shape.new()
 	a.sides = 8
 	var sock := jersey if style in [Kit.HOME,Kit.AWAY] else pants
 	a.loft(Vector3.ZERO,[
 		Vector4(-.087,.053,.054,0),Vector4(.104,.055,.066,0),
-		Vector4(.19,.059,.067,0),Vector4(.229,.063,.07,0),
+		Vector4(.19,.059,.067,0),Vector4(.229,.063,.07,0),Vector4(.257,.064,.071,0),
 		Vector4(.38,.063,.078,0),Vector4(.86,.039,.043,0),Vector4(1.,.039,.044,0)
-	],sock,1.,Basis.IDENTITY,[skin,skin,trim,sock,sock,sock,sock])
+	],sock,1.,Basis.IDENTITY,[skin,skin,trim,sock,trim,sock,sock,sock])
 	parts.append(a.make(.8))
 	a = Shape.new()
 	a.sides = 8
@@ -237,9 +256,9 @@ func pose(t:float, travel:float, speed:float, action:int, amount:float) -> void:
 		match action:
 			Action.OPEN: motion = Vector3(s*(.446+sway*.5),.136+sway+.108*s,-.287)
 			Action.ARMS_UP: motion = Vector3(s*(.183+sway),.464+sway*.76,-.157-.095*s)
-			Action.FIST: motion = Vector3(s*.109,.436+sway,-.169) if j==1 else Vector3(-.215,.183+sway,-.297)
+			Action.FIST: motion = Vector3(s*.109,.436+sway,-.169) if j==1 else Vector3(-.248,-.093+sway,-.386)
 			Action.CLAP: motion = Vector3(s*(-.151+.102*(1.+cos(t*13.+phase))),.364,-.333)
-			Action.EMBRACE: motion = Vector3(s*.254,.069+sway*.4,-.438)
+			Action.EMBRACE: motion = Vector3(s*.254,.069+sway*.4,-.438) if j==0 else Vector3(.394,.215+sway,-.153)
 			Action.CALL: motion = Vector3(-.173,.187,-.149) if j==1 else Vector3(-.558,.104,-.158)
 			Action.TIRED: motion = Vector3(s*.063,-.52,.04)
 			Action.WAIVE: motion = Vector3(s*.342,.248+sway,-.362)
@@ -258,3 +277,25 @@ func pose(t:float, travel:float, speed:float, action:int, amount:float) -> void:
 		var right := up_hand.cross(Vector3(s,.05,.171)).normalized()
 		hand.basis = Basis(right,up_hand,right.cross(up_hand))
 		palms[j] = wrist
+# После шага всех участников используем окончательное положение плеча
+# партнёра. Кисть остаётся на форме при движении и подпрыгивании вдвоём.
+func embrace(j: int, partner: Node3D, at: Vector3, weight: float) -> void:
+	if weight<=0.:
+		return
+	var s := j*2.-1.
+	var goal := to_local(partner.to_global(at))
+	var shoulder := arms[j*3].position
+	var hand := arms[j*3+2] as MeshInstance3D
+	var wrist := hand.position.lerp(goal,weight)
+	wrist = shoulder+(wrist-shoulder).limit_length(.603)
+	var outside := Vector3(s*.43,.33,.544)
+	var elbow := arms[j*3+1].position.lerp(_joint(shoulder,wrist,outside,.305),weight)
+	_bone(arms[j*3],shoulder,elbow)
+	_bone(arms[j*3+1],elbow,wrist)
+	hand.mesh = relaxed
+	hand.position = wrist
+	var dir := (wrist-elbow).normalized()
+	var y := (dir+Vector3(0.,-.46,-.23)).normalized()
+	var x := y.cross(Vector3(s,.05,.171)).normalized()
+	hand.basis = Basis(x,y,x.cross(y))
+	palms[j] = wrist
