@@ -102,6 +102,12 @@ func _panel(i: int, r0: float, y0: float, r1: float, y1: float, tint: Color, oth
 func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float) -> void:
 	for i in SECTIONS:
 		var opening := posmod(i+3,6) == 0
+		var section := posmod(i,88)
+		if i>=38 and section in [6,18,45,56,67]:
+			if level==2:
+				_ribbon(i,r-.839,y-.449,.949,"ДОНБАСС  АРЕНА")
+			elif level==0:
+				_ribbon(i,r-2.151,y-.094,.68,"ШАХТЁР   •   ДОНЕЦК")
 		if level > 0:
 			_panel(i,r-.68,y-2.62,r-.68,y-.96,DARK,STEEL)
 			_panel(i,r-.68,y-.96,r-.68,y+.08,RED if i%7 else ORANGE, ORANGE)
@@ -111,7 +117,8 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 			if level == 2:
 				_panel(i,r-.713,y-2.37,r-.713,y-1.49,DARK if i%7 else Color("934628"),Color("677283") if i%7 else Color("df9553"))
 				_panel(i,r-.714,y-1.51,r-.714,y-1.45,STEEL if i%6 else LAMP)
-				geometry.beam(_rim(i,r-.72,y-2.38),_rim(i,r-.72,y-1.41),.14,DARK)
+				geometry.beam(_rim(i,r-.72,y-2.38),_rim(i,r-.72,y-1.41),.086,DARK)
+				_suite(i,r,y)
 			_panel(i,r-.68,y-2.62,r+13.,y-2.62,DARK)
 			if level == 2:
 				_panel(i,r-.54,y-3.39,r-.54,y-2.61,PALE if i%3 else STEEL, DARK)
@@ -138,6 +145,8 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 			if level != 1 or i < 7 or i > 16 or k > 1:
 				_panel(i,d-depth*.5,h,d+depth*.5,h,stair if opening else coat, DARK)
 				_panel(i,d+depth*.5,h,d+depth*.5,h+rise,DARK, stair if opening else coat)
+			if opening and not entry and a.distance_to(Vector3.ZERO)>10.0:
+				_steps(i,d,h,k,depth,rise)
 			if opening and k == rows-7 and a.distance_to(Vector3.ZERO) > 10.:
 				var ra := _rim(i,d-.3,h)
 				var rb := _rim(i+1,d-.3,h)
@@ -145,6 +154,17 @@ func _tier(level: int, r: float, y: float, rows: int, depth: float, rise: float)
 				geometry.beam(ra+UP*2.25, rb+UP*2.25,.075,WHITE)
 				for p in [ra, rb]:
 					geometry.beam(p,p+UP*2.25,.055,STEEL)
+				var mid := (ra+rb)*.5
+				var green := Color("329469")
+				geometry.beam(ra.lerp(rb,.31)+UP*2.21,ra.lerp(rb,.69)+UP*2.21,.171,green)
+				geometry.beam(mid+UP*2.075,mid+UP*2.303,.12,LAMP)
+				for lip: Vector3 in [ra,rb]:
+					var edge := lip.lerp(mid,.142)
+					var tangent := (mid-lip).normalized()
+					var outside := (C-lip).normalized()*.633
+					geometry.beam(edge+UP*.925,edge+outside+UP*.925,.056,WHITE)
+					geometry.beam(edge+outside+UP*.925,edge+outside,.052,STEEL)
+					geometry.beam(edge+tangent*.045+UP*2.41,edge+tangent*.045+UP*2.72,.035,STEEL)
 			if opening:
 				continue
 			var tangent := (b-a).normalized()
@@ -248,6 +268,14 @@ func _roof() -> void:
 				geometry.beam(low,d,.068,STEEL)
 				geometry.beam(low,_roof_point(i+2,j*.1)-UP*web,.069,STEEL)
 				geometry.beam(low,b,.049,STEEL)
+			if j in [1,3,5,7]:
+				var cross := b-UP*web
+				geometry.beam(low,cross,.057,Color("66758d"))
+				geometry.beam(low,b,.049,Color("6d7f9d"))
+				geometry.beam(cross,a,.054,Color("536079"))
+				geometry.beam(low+UP*.453,cross+UP*.453,.041,STEEL)
+			if j==3 and i%14==1:
+				_speakers(low,b-a)
 			if j == 2 and (i+1)%5 != 0:
 				var origin := low-UP*.48
 				var span := b-a
@@ -337,3 +365,69 @@ func _flag_mesh() -> void:
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(item)
 	flags.clear()
+# Бетонный проход разбит на полуступени. Поручни прерываются у портала.
+func _steps(i:int, d:float, y:float, k:int, depth:float, rise:float) -> void:
+	var a := _rim(i,d,y)
+	var b := _rim(i+1,d,y)
+	var c := _rim(i,d+depth*.5,y+rise*.5)
+	var f := _rim(i+1,d+depth*.5,y+rise*.5)
+	var nose := Color("bba995")
+	geometry.quad(a,b,b+UP*rise*.5,a+UP*rise*.5,Color("4a4b54"),Color("73717a"))
+	geometry.quad(a+UP*rise*.5,b+UP*rise*.5,f,c,Color("6c7583"))
+	geometry.beam(a+UP*rise*.5,b+UP*rise*.5,.024,nose)
+	if k%4==0:
+		geometry.beam(a.lerp(b,.072)+UP*.137,a.lerp(b,.219)+UP*.137,.051,PALE)
+		geometry.beam(a.lerp(b,.781)+UP*.137,a.lerp(b,.928)+UP*.137,.051,PALE)
+	for side in [.086,.914]:
+		var root := a.lerp(b,side)
+		var behind := _rim(i,d+depth,y+rise).lerp(_rim(i+1,d+depth,y+rise),side)
+		if k%2==0:
+			geometry.beam(root,root+UP*.96,.029,STEEL)
+		geometry.beam(root+UP*.97,behind+UP*.97,.031,Color("98a2ae"))
+		geometry.beam(root+UP*.49,behind+UP*.49,.023,STEEL)
+
+func _suite(i: int,r:float,y:float) -> void:
+	var left := _rim(i,r-.757,y-2.37)
+	var right := _rim(i+1,r-.757,y-2.37)
+	var window := Color("343749") if i%5 else Color("705148")
+	for k in 3:
+		var a := left.lerp(right,(k+.05)/3.)
+		var b := left.lerp(right,(k+.95)/3.)
+		var warm := posmod(i*43+k*17,13)<3
+		var reflected := Color("d2a775") if warm else Color("586985")
+		geometry.quad(a,b,b+UP*.826,a+UP*.826,window,reflected)
+		geometry.beam(a,a+UP*.834,.031,DARK)
+		if warm:
+			geometry.beam(a.lerp(b,.224)+UP*.725,a.lerp(b,.776)+UP*.725,.04,Color("ffdfaa"))
+	geometry.beam(left+UP*.34,right+UP*.34,.023,STEEL)
+	geometry.beam(left,right,.042,WHITE)
+
+func _speakers(at:Vector3,span:Vector3) -> void:
+	var center := at+span*.43
+	var x := span.normalized()*.568
+	var path := (C-at).normalized()
+	var carrier := center-UP*.849
+	for s in [-1,1]:
+		geometry.beam(center+x*s,carrier+x*s,.039,STEEL)
+	geometry.beam(carrier+x,carrier-x,.081,STEEL)
+	for j in 6:
+		var upper := carrier-UP*.342*j+path*j*j*.018
+		var lower := upper-UP*.307+path*(.06*j)
+		geometry.quad(upper-x,upper+x,lower+x,lower-x,Color("1f2631"),Color("131622"))
+		geometry.beam(lower+x,lower-x,.019,STEEL)
+		geometry.beam(lower,lower+UP*.061+path*.05,.039,PALE)
+
+func _ribbon(i:int,r:float,y:float,height:float,line:String) -> void:
+	var anchor := _rim(i,r,y)
+	var tangent := (_rim(i+1,r,y)-_rim(i-1,r,y)).normalized()
+	var label := Label3D.new()
+	label.text=line
+	label.font=preload("res://assets/nunito.ttf")
+	label.font_size=92
+	label.pixel_size=height/92.
+	label.outline_size=0
+	label.modulate=Color("d4c2b4")
+	label.position=anchor
+	label.rotation.y=atan2(-tangent.z,tangent.x)+PI
+	label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(label)
