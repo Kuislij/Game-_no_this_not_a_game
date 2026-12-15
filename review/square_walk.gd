@@ -16,6 +16,12 @@ func play(game):
 		game.add_child(inspect)
 		inspect.play(game)
 		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--take="):
+			var playback=load("res://review/sequence.gd").new()
+			game.add_child(playback)
+			playback.play_take(game,arg.trim_prefix("--take="))
+			return
 	g=game
 	reparent(get_tree().root)
 	var args:=OS.get_cmdline_user_args()
