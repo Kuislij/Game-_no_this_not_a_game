@@ -517,7 +517,12 @@ func _joint(piece: MeshInstance3D, pivot: Vector3, is_face := false, tint := Col
 	return skin
 
 func _company() -> void:
-	for i in 5:
+	var solo := preload("res://memory/opera/prima/lead.gd").new()
+	solo.name = "Soloist"
+	add_child(solo)
+	solo.build()
+	_cast.append({"actor":solo})
+	for i in range(1,5):
 		var actor := group_node("Soloist" if i==0 else "Corps",Vector3.ZERO)
 		var tint := [Color("fff0d6"),Color("c4d5ff"),Color("e2d4ff"),Color("acbee9"),Color("b1c9e6")][i] as Color
 		var torso := _model(actor,"Bodice",Vector3.ZERO,tint)
@@ -538,6 +543,9 @@ func _company() -> void:
 		_cast.append({"actor":actor,"torso":torso,"neck":neck,"tutu":tutu,"limbs":limbs,"joints":joints})
 
 func _dance(actor: Dictionary, i: int) -> void:
+	if i==0:
+		actor.actor.pose(age)
+		return
 	var lead := i==0
 	var side := 1.0 if i%2 else -1.0
 	var free_side := 1.0 if lead else side

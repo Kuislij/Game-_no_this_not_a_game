@@ -138,7 +138,7 @@ func _exercise() -> void:
 		for i in 231:
 			hall.tick(1.0/60)
 			if hall.age<3.52:
-				var toe: Vector3 = hall._cast[0].limbs[3].global_transform*Vector3(0,-.563,.066)
+				var toe: Vector3 = hall._cast[0].actor.pointe()
 				if not toe.is_equal_approx(Vector3(-1.155,.984,-1.47)):
 					printerr("Soloist lost support at ",hall.age)
 					failed = true

@@ -11,6 +11,11 @@ var previous:=0
 var start:=0
 
 func play(game):
+	if "--casting" in OS.get_cmdline_user_args():
+		var casting=load("res://review/casting.gd").new()
+		game.add_child(casting)
+		casting.play(game)
+		return
 	if "--plates" in OS.get_cmdline_user_args():
 		var inspect=load("res://review/plates.gd").new()
 		game.add_child(inspect)

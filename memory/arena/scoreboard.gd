@@ -3,6 +3,7 @@ extends Node2D
 ## используют тот же раздельный риг, что и игроки на поле.
 const FACE := preload("res://assets/nunito.ttf")
 const Player := preload("res://memory/arena/footballer.gd")
+const Holder := preload("res://memory/arena/first/captain.gd")
 const Shape := preload("res://memory/arena/shape.gd")
 const INK := Color("0d131b")
 const WHITE := Color("eee9d9")
@@ -44,10 +45,12 @@ func build(monitor: SubViewport) -> void:
 	monitor.add_child(glint)
 	var wardrobe := {}
 	for i in 9:
-		var actor := Player.new()
+		var actor:Player = Holder.new() if i==4 else Player.new()
 		monitor.add_child(actor)
 		actor.dress(Player.Kit.HOME if i!=7 else Player.Kit.HOME_KEEPER,i+1,wardrobe)
 		actor.position = Vector3((i-4.)*.601,.028*sin(i*3.1),-.051*absf(i-4.)+.086*sin(i*11.))
+		if i==4:
+			actor.position.y=.0
 		actor.rotation.y = PI+.146*(i-4.)
 		crew.append(actor)
 	var goblet := Shape.new()
@@ -79,9 +82,8 @@ func tick(elapsed: float) -> void:
 	crew[1].embrace(0,crew[2].body,Vector3(.129,.456,.077),smoothstep(.15,.83,elapsed))
 	crew[2].embrace(0,crew[3].body,Vector3(.034,.433,.09),smoothstep(.26,.87,elapsed))
 	crew[5].embrace(1,crew[4].body,Vector3(-.105,.433,.09),smoothstep(.34,.96,elapsed))
-	var leader := crew[4]
-	cup.position = leader.transform * ((leader.palms[0]+leader.palms[1])*.5+Vector3.UP*.014)
-	cup.rotation.z = .056*sin(elapsed*3.)
+	var leader:=crew[4] as Holder
+	cup.transform=leader.transform*Transform3D(Holder.FLIP,Vector3.ZERO)*leader.cup_pose
 	queue_redraw()
 
 func _text(line:String, x:float, y:float, width:float, size:int, color:Color) -> void:

@@ -2,6 +2,7 @@
 
 Фотографии из [задания](CODEX.md) используются как справочный материал. Они не входят в игру.
 
+- [Игрок с кубком и солистка](CAST.md) используют геометрию, риг, веса и морфы MPFB и системные материалы MakeHuman Community, Data Collection AB, Joel Palmius и Jonas Hauquier, [CC0](https://github.com/makehumancommunity/mpfb2/blob/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.ASSETS.md). [Раскрой формы и бутс](../art/football/README.md), [пуанты, двойной волан, карты атласа и хореография](PRIMA.md). Атлас [Crepe Satin](https://polyhaven.com/a/crepe_satin) от colormass и Rico Cilliers, [CC0](https://polyhaven.com/license). Референсы движения и отклонённые модели перечислены в CAST.md. В дистрибутив они не включены.
 - На площади у восьми ближайших прохожих свои зимние костюмы, обувь, головные уборы и скелеты. Для дальних групп предусмотрены шесть общих вариантов. Основа лиц и причёсок взята из HM08, MPFB и системного комплекта MakeHuman, CC0. [Источники и авторы](../art/patrons/README.md) также перечислены в PATRONS.md в сборке. Зонты, букеты и рельеф следов созданы для игры.
 - [Материалы одежды у Оперы](../art/patrons/textile/README.md) и [ближнего ряда на Арене](FANS.md) включают сканы Poly Haven под CC0. Авторы и обработка перечислены в TEXTILE.md и FANS.md.
 - [Звуки площади](SQUARE_SOUND.md) включают записи Joseph Sardin из BigSoundBank и сэмплы VSCO 2 CE. Источники CC0, ссылки и обработка указаны по каждому файлу.
