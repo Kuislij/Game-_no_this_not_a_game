@@ -100,6 +100,7 @@ func build(player:CharacterBody3D):
 				col.position=actor.to_local(actor.sole(side))+Vector3.UP*.195
 				col.shape=shape
 				body.add_child(col)
+				if actor.guest==47:actor.register_boot(col)
 		if actor.prop!="":
 			v.prop=preload("res://memory/opera/keepsake.gd").new()
 			add_child(v.prop)
@@ -251,6 +252,7 @@ func advance(dt:float,game,gust:float):
 			amount*=smoothstep(.0,.48,absf(speaking))
 		elif pose=="wave":
 			amount*=smoothstep(.66,.93,cos((time-9.)*.72))
+		actor.wind=wind
 		actor.tick(elapsed,v.speed,cat,pose,amount)
 		if v.prop:v.prop.update(time,wind)
 		if v.from.y<.01 and actor.position.distance_squared_to(eye)<256.:

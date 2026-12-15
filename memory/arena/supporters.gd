@@ -13,6 +13,14 @@ class Fan:
 	var phase := 0.
 	var activity := 0
 
+	var variant: int = -1
+	var starts_seated := false
+	var stall := 0
+	var row := 0
+	var pants: ShaderMaterial
+	var anim: ShaderMaterial
+
+var actors := preload("res://memory/arena/bleachers/actors.gd").new()
 var crowd: Array[Fan] = []
 var wardrobes := []
 var cloth: ShaderMaterial
@@ -48,6 +56,10 @@ func _fan(at: Vector3, pose: int, role: int) -> void:
 	var id := rng.randi_range(0,Wardrobe.COUNT-1) if role < 0 else role
 	if at.z< -2.0 and absf(absf(at.x)-1.8)<.001:
 		id=2 if at.x<0. else 4
+	var nearby:=actors.cast(at,id,pose)
+	if nearby.x>=0:
+		id=nearby.x
+		pose=nearby.y
 	var outfit: Array = wardrobes[id]
 	f.pivot = Node3D.new()
 	f.pivot.position = at
@@ -59,15 +71,17 @@ func _fan(at: Vector3, pose: int, role: int) -> void:
 	add_child(f.pivot)
 	f.activity = pose
 	f.phase = rng.randf()*TAU
-	_piece(f.pivot,outfit[0])
+	var legs:=_piece(f.pivot,outfit[0])
 	f.torso = _piece(f.pivot,outfit[1])
 	f.head = _piece(f.pivot,outfit[2])
 	for i in 2:
 		f.arms.append(_piece(f.pivot,outfit[3]))
 		f.arms.append(_piece(f.pivot,outfit[4]))
-		f.arms.append(_piece(f.pivot,outfit[7 if pose==1 else 5]))
+		f.arms.append(_piece(f.pivot,outfit[7 if pose==1 or (nearby.x>=0 and pose==3) else 5]))
 	if pose == 1:
 		f.scarf = _piece(f.pivot,outfit[6])
+	if nearby.x>=0:
+		actors.dress(f,id,cloth,legs)
 	crowd.append(f)
 
 func _bone(node: Node3D, a: Vector3, b: Vector3) -> void:
@@ -98,6 +112,8 @@ func _arm(f: Fan, j: int, palm: Vector3) -> void:
 
 func tick(clock: float, after_goal: float) -> void:
 	cloth.set_shader_parameter("story_time",clock)
+	for item in actors.individual:
+		item.set_shader_parameter("story_time",clock)
 	for knit in fabric:
 		knit.set_shader_parameter("story_time",clock)
 	var active := get_viewport().get_camera_3d()
@@ -107,6 +123,9 @@ func tick(clock: float, after_goal: float) -> void:
 		# При свободном вращении камеры ближайший зритель не загораживает кота.
 		f.pivot.visible = absf(camera_at.x-pos.x)>.48 or absf(camera_at.z-pos.z)>.51
 		if not f.pivot.visible:
+			continue
+		if f.variant>=0:
+			actors.act(f,clock,after_goal)
 			continue
 		var t := clock * (3.4+f.phase*.23) + f.phase
 		var wave := after_goal - 7.3 - absf(pos.x)*.084 - f.phase*.063

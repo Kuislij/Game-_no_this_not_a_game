@@ -49,6 +49,7 @@ jobs:
           godot --headless --script res://tests/voice.gd
           godot --headless --audio-driver Dummy --script res://tests/cat_rig.gd
           godot --headless --audio-driver Dummy --script res://tests/tabby.gd
+          godot --headless --audio-driver Dummy --script res://tests/footwear.gd
           godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tests/footfalls.gd
           godot --headless --fixed-fps 30 --script res://tests/memory.gd
           godot --headless --fixed-fps 30 --script res://tests/forecourt.gd
@@ -61,8 +62,9 @@ jobs:
           godot --headless --export-release "Windows Desktop" build/windows/Murshrut.exe
           test -s build/windows/Murshrut.exe
           cp assets/OFL.txt build/windows/Nunito-OFL.txt
-          cp memory/fonts/*-OFL.txt docs/{PLAY.txt,ASSETS.md,VOICE.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,THAW.md,OPERA_FINISHES.md,OPERA_INTERIOR.md,ARENA_FINISHES.md,SQUARE_SOUND.md} build/windows/
+          cp memory/fonts/*-OFL.txt docs/{PLAY.txt,ASSETS.md,VOICE.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,THAW.md,OPERA_FINISHES.md,OPERA_INTERIOR.md,ARENA_FINISHES.md,SQUARE_SOUND.md,FANS.md} build/windows/
           cp art/patrons/README.md build/windows/PATRONS.md
+          cp art/patrons/textile/README.md build/windows/TEXTILE.md
           echo "$GITHUB_SHA" > build/windows/COMMIT.txt
           mkdir -p build/windows/audio/voice/ru
           cp docs/VOICE.md build/windows/audio/voice/ru/README.md

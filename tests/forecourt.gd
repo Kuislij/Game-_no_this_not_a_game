@@ -43,13 +43,35 @@ func _passage(dx:float):
 	g.player.spawn(at,0.)
 	g.controls=Vector2.UP
 	var drift:=0.
+	var subject=g.place.crowd.people[47].actor
+	var still=g.place.crowd.people[44].actor
+	var start_idle:Vector3=still.global_position
+	var watch=g.place.crowd.people[69].actor
+	var last:=[subject.sole(-1),subject.sole(1)]
+	var height:=[.0,.0]
+	var glide:=.0
+	var crossing:=false
 	var start:float=g.place.crowd.time
 	for frame in 400:
 		await process_frame
 		if frame==34 and dx==0.:await _pause()
+		if dx==.0:
+			crossing=crossing or watch.global_position.x<g.player.global_position.x
+			for i in 2:
+				var p:Vector3=subject.sole(2*i-1)
+				height[i]=maxf(height[i],p.y)
+				if p.y<.0005 and last[i].y<.0005:
+					glide=maxf(glide,last[i].distance_to(p))
+				last[i]=p
 		drift=maxf(drift,absf(g.player.position.x-at.x))
 		if g.jump_ok:break
 	g.controls=Vector2.ZERO
+	if dx==.0:
+		_check(still.global_position.is_equal_approx(start_idle),"stationary patron drift")
+		_check(crossing,"missing pedestrian across the aisle")
+		_check(height.min()>.025 and subject.position.x>23.44,"missing step aside")
+		_check(glide<.001,"planted heel drift during sidestep")
+		print("Stationary + crossing + yield OK, supported drift ",glide*1000.," mm, lift ",height)
 	print("Offset ",dx," reached ",g.player.position," after ",g.place.crowd.time-start,
 		" s, max lateral drift ",drift,", jump_ok=",g.jump_ok)
 	_check(drift<.04,"straight path deflected at x offset "+str(dx))
@@ -121,6 +143,11 @@ func _run():
 		await process_frame
 		if g.phase=="climb":break
 	_check(g.phase=="climb" and g.place.crowd.steps>0,"opening failed or no walking crowd")
+	var featured:={}
+	for visit in g.place.crowd.people:
+		if visit.actor.close:
+			featured[visit.actor.actor.mesh.get_rid()]=true
+	_check(g.place.crowd.people.size()==76 and featured.size()==8,"wrong cast")
 	for dx in [0.,-.20,.20]:await _passage(dx)
 	g._enter("climb")
 	await _boots()

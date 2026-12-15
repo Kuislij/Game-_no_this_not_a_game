@@ -19,6 +19,8 @@ func make(person,index:int):
 	seed_id=index
 	if canopy:
 		_umbrella()
+	elif person.close:
+		preload("res://memory/opera/patrons/front/bouquet.gd").new().make(self,index)
 	else:
 		_roses()
 	scale=Vector3.ONE*holder.stature
@@ -105,4 +107,5 @@ func update(time:float,wind:float):
 	var n:=sin(time*2.1+seed_id)
 	position=holder.grip()
 	var pose:=Basis.from_euler(Vector3(-.059+.026*n,0.,.21-.11*wind+.026*n)) if canopy else Basis.from_euler(Vector3(-.43+.06*n,0.,-.29))
+	if holder.close:pose=holder.handle_basis()
 	basis=holder.basis*pose.scaled(Vector3.ONE*holder.stature)

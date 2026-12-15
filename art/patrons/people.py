@@ -14,7 +14,8 @@ from mathutils import Quaternion, Vector
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"stands"))
 from mh_mesh import BASE, PACK, ROOT, CACHE, asset, sculpt
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
+if __name__=='__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 MATERIAL=bpy.data.materials.new('Dyed cloth and skin')
 MATERIAL.use_nodes=True
 tree=MATERIAL.node_tree
@@ -81,7 +82,7 @@ FEMALE=[True,False,True,False,False,True]
 WIDTH=[.86,1.055,.905,.99,1.064,.934]
 HAIRCUT=['braid01','short04','bob02','short01','short04','ponytail01']
 HAIR_TONE=['49312b','3c2a22','b8865d','221f22','716961','60331e']
-def head(i,v):
+def head(i,v,hat=None):
     female=FEMALE[i]
     age='middleage' if i in (1,4) else 'young'
     skin=skin_colors(age+'_caucasian_'+('female' if female else 'male')).copy()
@@ -153,11 +154,14 @@ def head(i,v):
         hair[:,1]+=.062*fringe
         hair[:,0]*=1.+.22*fringe
     append(hair,source.f,pigment,HAIR)
-    if i in (0,1,3,5):
-        winter_hat(i)
-    if i==0:
-        braid(i)
-    if i==2:beret(i)
+    if hat:
+        hat()
+    else:
+        if i in (0,1,3,5):
+            winter_hat(i)
+        if i==0:
+            braid(i)
+        if i==2:beret(i)
     if i==4:
         for sign in (-1,1):
             path=[(sign*.034+.025*cos(t),.155+.016*sin(t),.12-.007*sign*cos(t)) for t in np.linspace(0,TAU,33)]
@@ -498,12 +502,14 @@ def arm(i,s):
 def smooth(lo,hi,t):
     v=np.clip((t-lo)/(hi-lo),0.,1.)
     return v*v*(3.-2.*v)
-def export_person(index):
+def export_person(index,look=None):
     bones={'Hips':((0,.93,0),None),'Chest':((0,1.046,0),'Hips'),'Head':((0,1.46,0),'Chest'),'Bag':((.227,.9,.03),'Chest')}
     for s,k in ((1,'L'),(-1,'R')):
         bones.update({'Thigh'+k:((s*.098,.904,0),'Hips'),'Calf'+k:((s*.098,.483,.019),'Thigh'+k),
             'Foot'+k:((s*.098,.09,0),'Calf'+k),'Upper'+k:((s*.205,1.399,0),'Chest'),
             'Lower'+k:((s*.255,1.1,.041),'Upper'+k),'Palm'+k:((s*.27,.817,.079),'Lower'+k)})
+    if look:
+        bones.update({'Scarf':((0,1.396,.146),'Chest'),'Skirt':((0,.932,0),'Hips')})
     order=list(bones)
     allv=A(V)
     attr=A(M)
@@ -516,21 +522,39 @@ def export_person(index):
         weights[:,order.index(bone)]+=weight*(mask==zone)
     influence('Head',1,'Head')
     influence('Bag',1,'Bag')
+    if look:
+        influence('Scarf',1,'Scarf')
     shoulder=smooth(.888,1.208,y)
     influence('Chest',shoulder,'Coat')
     lower=smooth(.953,.674,y)
     lower=lower*(1.-shoulder)*(.93 if index in (0,2,4) else .32)
-    influence('Hips',1.-shoulder-lower,'Coat')
+    if look:
+        # Keep the seam at the waist, let a tailored hem lag the thighs.
+        lower=smooth(.944,.652,y)*(1.-shoulder)*look.carry
+        fly=smooth(.822,.405,y)*(1.-lower)*.84
+        influence('Skirt',fly,'Coat')
+        influence('Hips',1.-shoulder-lower-fly,'Coat')
+    else:
+        influence('Hips',1.-shoulder-lower,'Coat')
     for s,k in ((1,'L'),(-1,'R')):
         influence('Thigh'+k,lower*smooth(-.077,.077,s*x),'Coat')
         high=[.224,.145,.328,.156,.147,.206][index]
         boot=smooth(.103,max(high,.154),y)*(.966 if index in (0,2,5) else .133)
+        if look:
+            if look.tucked:
+                boot = smooth(.102,min(.212,look.boot),y)*.95
+            else:
+                boot = smooth(.094,max(.130,min(.16,look.boot)),y)*.9
         influence('Foot'+k,1.-boot,'Foot'+k)
         influence('Calf'+k,boot,'Foot'+k)
         influence('Palm'+k,1.,'Palm'+k)
         bend=smooth(.404,.576,y)
         waist=smooth(.788,.947,y)
         ankles=smooth(.216,.092,y)*(.4 if index in (0,2,5) else 1.)
+        if look:
+            ankles=smooth(.214,.083,y)*.4 if look.tucked else 1.-smooth(.096,max(.134,min(.163,look.boot)),y)*.97
+            if not look.tucked:
+                ankles*=1.-smooth(.17,.24,y)
         influence('Thigh'+k,bend-waist,'Leg'+k)
         influence('Calf'+k,1.-bend-ankles,'Leg'+k)
         influence('Foot'+k,ankles,'Leg'+k)
@@ -544,6 +568,7 @@ def export_person(index):
         influence('Palm'+k,cuff,'Arm'+k)
     assert np.abs(weights.sum(1)-1.).max()<.0001
     def coords(v):return (-v[0],v[2],v[1])
+    if look:index=look.guest
     rig=bpy.data.armatures.new('Pedestrian'+str(index))
     arm=bpy.data.objects.new('Winter'+str(index),rig)
     bpy.context.scene.collection.objects.link(arm)
@@ -569,6 +594,9 @@ def export_person(index):
     # Secondary coordinate holds the local eyelid weight in the face.
     blink=np.where(face & (attr==SKIN),np.clip(1.-np.hypot((abs(x)-.03)/.027,(y-1.615)/.019)**2,0.,1.)*smooth(.042,.077,z),0.)
     blink=np.where(blink!=0.,.5+.5*blink*np.clip((1.615-y)*84.,-1.,1.),.5)
+    if look:
+        # UV and UV2 together encode the full rest position of a garment.
+        blink=np.where(np.isin(attr,[WOOL,COAT,DENIM,SHOE,8]),.5+z,blink)
     uvs=np.c_[attr[ids]/8.,1.-blink[ids]].astype(np.float32)
     uv.data.foreach_set('uv',uvs.ravel())
     yarn=mesh.uv_layers.new(name='ClothCoordinates')
@@ -588,26 +616,27 @@ def export_person(index):
             if k:group.add(np.flatnonzero(unique==k).tolist(),k/255.,'REPLACE')
     print(obj.name,len(mesh.vertices),'vertices',len(mesh.polygons),'faces')
     V.clear(); F.clear(); C.clear(); M.clear(); W.clear()
-for i in range(6):
-    human=sculpt(**{
-        'caucasian-female-young':[.93,0.,.87,0.,0.,.97][i],
-        'caucasian-male-young':[0,.59,0,.92,.16,0][i],
-        'caucasian-male-old':[0,.38,0,.021,.78,0][i],
-        'mouth-open':[.058,.01,.025,.048,.014,.026][i],
-        'mouth-corner-puller':.294+.156*cos(i),
-        'mouth-upward-retraction':.145,
-        'eyebrows-left-up':.104,'eyebrows-right-up':.085,
-        'eye-left-slit':.108,'eye-right-slit':.098,
-        'eye-left-closure':.04,'eye-right-closure':.04
-    })
-    zone='Head';head(i,human)
-    coat(i)
-    for s in (-1,1):
-        trousers(i,s);shoe(i,s);arm(i,s)
-    export_person(i)
-out=ROOT/'build/patrons'
-out.mkdir(parents=True,exist_ok=True)
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'people.blend'),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(ROOT/'memory/opera/patrons/people.glb'),export_format='GLB',export_animations=False,
-    export_vertex_color='ACTIVE',export_skins=True,export_yup=True)
+if __name__=='__main__':
+    for i in range(6):
+        human=sculpt(**{
+            'caucasian-female-young':[.93,0.,.87,0.,0.,.97][i],
+            'caucasian-male-young':[0,.59,0,.92,.16,0][i],
+            'caucasian-male-old':[0,.38,0,.021,.78,0][i],
+            'mouth-open':[.058,.01,.025,.048,.014,.026][i],
+            'mouth-corner-puller':.294+.156*cos(i),
+            'mouth-upward-retraction':.145,
+            'eyebrows-left-up':.104,'eyebrows-right-up':.085,
+            'eye-left-slit':.108,'eye-right-slit':.098,
+            'eye-left-closure':.04,'eye-right-closure':.04
+        })
+        zone='Head';head(i,human)
+        coat(i)
+        for s in (-1,1):
+            trousers(i,s);shoe(i,s);arm(i,s)
+        export_person(i)
+    out=ROOT/'build/patrons'
+    out.mkdir(parents=True,exist_ok=True)
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'people.blend'),compress=True)
+    bpy.ops.export_scene.gltf(filepath=str(ROOT/'memory/opera/patrons/people.glb'),export_format='GLB',export_animations=False,
+        export_vertex_color='ACTIVE',export_skins=True,export_yup=True)

@@ -21,7 +21,9 @@ void fragment(){
 	float loop = 6.28318*(p.y+.72*abs(fract(p.x)-.5));
 	float stitch = .81 + edge*(.163*cos(loop)+.086*cos(6.28318*p.x));
 	float fibres = .96+.04*cos(3.14159*(p.x*1.5+p.y*1.6));
-	vec3 shade = texture(pattern,UV).rgb*stitch*fibres;
+	// The opposite knitted face has its own correctly oriented lettering.
+	vec2 face_uv = vec2(FRONT_FACING ? UV.x : 1.-UV.x,UV.y);
+	vec3 shade = texture(pattern,face_uv).rgb*stitch*fibres;
 	if(UV.x<.0005 || UV.x>.9995) shade *= .50+.47*step(.48,fract(UV.y*8.));
 	if(!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = shade;

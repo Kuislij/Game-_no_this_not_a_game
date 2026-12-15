@@ -39,10 +39,11 @@ func _pattern(number:int) -> ImageTexture:
 		var b := 0 if i==0 else WIDTH-158
 		for x in 158:
 			var d := x if i==0 else 157-x
-			var band := d%48
-			if band<31:
+			var band:int = d%([48,52,43][number%3])
+			var stripe:=31 if number<2 else 21
+			if band<stripe:
 				image.fill_rect(Rect2i(b+x,0,1,HEIGHT),accent)
-			if band<4 or band>27 and band<31:
+			if band<4 or band>stripe-4 and band<stripe:
 				image.fill_rect(Rect2i(b+x,0,1,HEIGHT),ECRU)
 		for j in 9:
 			var dy := 9-absi(j-4)*2
@@ -63,14 +64,14 @@ func _point(x:float, v:float, style:float) -> Vector3:
 	var clamp_folds := exp(-230.*(d-GRIP)*(d-GRIP))
 	var tail := smoothstep(.0,.176,outside)
 	var phi := 1.15*tail
-	var w := .093*(1.-.695*clamp_folds)*v
+	var w := .093*(1.-.76*clamp_folds)*v
 	var b := minf(d,GRIP)+.104*(1.-exp(-outside*6.66))+.085*outside
 	var curve := (1.-pow(minf(d,GRIP)/GRIP,2.0))*(-.067+.01*style)
 	var height := curve-outside*.88+.004*sin(23.*x+style)
 	var fold := .012*sin(v*7.7+6.*x)+.0032*cos(28.*v+3.*x)
 	var wave := .012*sin(x*22.+v+style)+.006*sin(x*44.+2.*v)
 	var twist := tail*(.023*sin(32.*outside+style)+.38*v*.093)
-	var depth := fold*(.38+.96*clamp_folds+.62*tail)+wave*(1.-clamp_folds)+twist+outside*.132
+	var depth := fold*(.433+.245*clamp_folds+.62*tail)+wave*(1.-clamp_folds)+twist+outside*.132
 	return Vector3(side*(b+w*sin(phi)),height+w*cos(phi),depth)
 
 func make(number:int, cloth:ShaderMaterial) -> ArrayMesh:

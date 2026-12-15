@@ -4,9 +4,32 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // Группа материала передаётся при экспорте из Blender через UV.x.
 varying vec3 local;
 uniform float story_time;
+uniform float seated = .0;
+uniform float style = -1.;
+uniform sampler2D canvas_dr : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D canvas_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 void vertex(){
 	int group = int(UV.x*8.+.5);
+	// The front hem slides onto the thigh as the pelvis turns.
+	if (seated>.0) {
+		float low = max(.0,1.082-VERTEX.y);
+		float lap = smoothstep(-.022,.101,-VERTEX.z);
+		VERTEX.z -= seated*max(.0,.954-VERTEX.y)*(.147+.477*lap);
+		VERTEX.y += seated*low*(.347+.441*lap);
+		VERTEX.x *= 1.+seated*low*.041;
+	}
 	float phase = dot(MODEL_MATRIX[3].xz, vec2(3.43,8.925));
+	if (group==2 && VERTEX.y>.9 && style>=0.) {
+		// Lower knitted ends drape over the chest, clear of the pocket zips.
+		float tails = 1.-smoothstep(1.356,1.417,VERTEX.y);
+		float forward = max(.0,.178+.018*smoothstep(1.09,1.237,VERTEX.y)+VERTEX.z);
+		float tip = tails*(1.-smoothstep(1.032,1.314,VERTEX.y));
+		float motion = sin(3.21*story_time+phase+VERTEX.y*8.+sign(VERTEX.x));
+		VERTEX.z -= tails*(.005+forward*.911)+tip*(.012+.011*motion);
+		VERTEX.x += .011*tip*motion;
+		VERTEX.y += .003*tip*cos(phase+2.68*story_time);
+		VERTEX.y -= .009*(1.-tails);
+	}
 	if (group==1 && COLOR.r>.265 && VERTEX.z<-.064) {
 		// Развести пряди каре у глаз.
 		float front=1.-smoothstep(-.123,-.071,VERTEX.z);
@@ -73,11 +96,49 @@ void fragment(){
 		rough=.661;
 	}else if(cut==2){
 		tint*=rib(grain);
+		if(style>=0. && p.y>.9) {
+			float threads=1.-smoothstep(.0,.0026,abs(fract((p.y+.069*p.x)*14.)-.5)*.0714);
+			float density=1.-smoothstep(.002,.007,fwidth(p.y));
+			if(style<1.5 || style>3.5 && style<4.5) {
+				tint=mix(tint,vec3(.86,.738,.592),threads*density*.747);
+			}
+			tint*=.944+.061*cos(88.*p.x+69.*p.z+12.*p.y);
+		}
+		if(style>=0. && p.y<.24) {
+			if(style<.5) tint*=vec3(1.48,.93,.821);
+			else if(style<1.5) tint*=vec3(.692,.744,.864);
+			else if(style<2.5) tint*=vec3(1.614,1.43,1.269);
+			else if(style<3.5) tint*=vec3(.526,.596,.765);
+			else if(style<4.5) tint*=vec3(.893,.766,.675);
+			else tint*=vec3(.576,.602,.693);
+			rim=.146;
+		}
 		rough=.956;
 	}else if(cut==3){
 		float fold = .025*sin(p.y*89.+12.*p.x)+.024*cos(26.*p.y+21.*p.z+33.*p.x);
 		tint *= fibre(grain,231.)*(.98+fold);
-		rough=.687;
+		rough=.743;
+		if(style>=0.) {
+			vec2 uv=grain*3.77;
+			vec2 scan=texture(canvas_dr,uv).rg-.5;
+			vec2 nap=texture(canvas_n,uv).rg-.5;
+			vec3 fibre=mat3(VIEW_MATRIX)*MODEL_NORMAL_MATRIX*vec3(nap.x,nap.y,nap.x*.512+nap.y*.136);
+			NORMAL=normalize(NORMAL+.194*(fibre-dot(NORMAL,fibre)*NORMAL));
+			tint *= 1.+.342*scan.r;
+			rough -= .142*scan.g;
+			// Quilting follows the front seam and tapers below the shoulder.
+			float crown = smoothstep(.76,1.08,p.y)*(1.-smoothstep(1.33,1.448,p.y));
+			float perimeter = smoothstep(.091,.142,length(p.xz));
+			float seam = sin(6.28318*(p.y+.031*abs(p.x*4.)+.008*cos(p.x*24.))*9.1);
+			float stitch = pow(max(.0,seam),12.);
+			float puff = .048-.197*stitch;
+			if(style<.5 || style>2.5 && style<4.5){
+				tint *= 1.+puff*crown*perimeter;
+				rough -= .049*crown*perimeter;
+			}
+			if(style>3.5 && style<4.5) tint *= vec3(.748,.94,.851);
+			if(style>1.5 && style<2.5) tint *= vec3(1.384,.776,.816);
+		}
 	}else if(cut==4){
 		float crease = sin(99.*p.y+13.*p.x+sin(54.*p.x+p.z*31.));
 		float folds = (1.-smoothstep(.0,.125,abs(p.y-.406))) + .7*(1.-smoothstep(.0,.087,abs(p.y-.194)));
