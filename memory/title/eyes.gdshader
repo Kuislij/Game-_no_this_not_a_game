@@ -1,74 +1,59 @@
 shader_type spatial;
-// Close portrait of the fitted tabby. UV2 is the local eye plane in mm.
-uniform sampler2D pattern: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D satin: filter_linear_mipmap_anisotropic, repeat_disable;
-uniform mat3 head_axes = mat3(1.);
-uniform vec2 gaze;
-uniform vec2 blink;
-uniform float pupil=.95;
-uniform float alertness=.92;
-const float slope=1.26;
-const float convergence=1.39;
-const float size=1.036;
-float glow(vec2 p,float width){
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+// Coordinates refer to the unposed portrait. Sample fur above and below each lid.
+uniform sampler2D tabby : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform mat4 nod;
+uniform mat4 ear;
+uniform float breath;
+uniform float blink;
+uniform float clock;
+const vec2 size=vec2(1024.,1536.);
+void vertex(){
+	vec2 p=UV*size;
+	float head=1.-smoothstep(508.,697.,p.y);
+	float tip=smoothstep(613.,718.,p.x)*(1.-smoothstep(145.,250.,p.y));
+	vec4 position=vec4(VERTEX,1.);
+	position=mix(position,ear*position,tip);
+	position=mix(position,nod*position,head);
+	float rib=1.-smoothstep(875.,1260.,p.y);
+	position.xyz+=rib*breath*vec3(-.00016,.00145,.00105);
+	VERTEX=position.xyz;
+}
+float spot(vec2 p,float width){
 	return exp(-dot(p,p)/(width*width));
 }
+vec3 eyelids(vec2 p,vec3 color){
+	float side=p.x<530.?-1.:1.;
+	vec2 center=side<0.?vec2(432.,323.):vec2(639.,306.);
+	vec2 q=(p-center)*vec2(side,1.);
+	float x=q.x/46.;
+	float y=q.y+.101*q.x;
+	float arch=sqrt(max(0.,1.-x*x));
+	float line=.7+12.*arch;
+	float mask=1.-smoothstep(1.01,1.29,length(vec2(x,y/38.)));
+	vec3 upper=texture(tabby,vec2(p.x,center.y-63.+q.y*.63)/size).rgb;
+	vec3 lower=texture(tabby,vec2(p.x,center.y+44.+q.y*.30)/size).rgb;
+	lower=mix(lower,vec3(.98,.77,.53),.49);
+	float top=mix(-42.*arch-7.,line,blink);
+	float low=mix(43.*arch+6.,line,blink);
+	vec3 lid=mix(upper*vec3(.98,.90,.86),lower,smoothstep(top-1.,top+1.,y));
+	float dist=min(y-top,low-y);
+	lid=mix(lid,vec3(.044,.018,.014),.98*exp(-abs(dist)*.26));
+	return mix(color,lid,(1.-smoothstep(.0,2.4,dist))*mask*smoothstep(0.,.22,blink));
+}
 void fragment(){
-	vec3 coat=texture(pattern,UV).rgb;
-	vec3 fur=texture(satin,UV).rgb;
-	ALBEDO=coat;
-	NORMAL_MAP=vec3(fur.rg,1.);
-	NORMAL_MAP_DEPTH=.40;
-	ROUGHNESS=fur.b;
-	SPECULAR=.12;
-	vec2 face=vec2(128.*UV2.x-64.,96.*UV2.y-47.);
-	float side=sign(face.x);
-	vec2 mm=vec2(abs(face.x)-22.3,face.y+.7)/size;
-	float d=length(mm*vec2(.093,.109));
-	float aa=clamp(.65*fwidth(mm.x),.16,1.3);
-	if(d<1.38){
-		float x=clamp(mm.x/10.25,-1.,1.);
-		float close=side>0.?blink.x:blink.y;
-		float arc=pow(max(.00001,1.-x*x),.57);
-		float y=mm.y-slope*x+.74*x*x;
-		float top=(mix(4.5,8.35,alertness)*(1.-close)-1.45*close-.63*x*(1.-close))*arc;
-		float low=-mix(7.5,1.45,close)*arc;
-		float edge=min(min(top-y,y-low),10.25-abs(mm.x));
-		float opening=smoothstep(-aa,aa,edge)*(1.-smoothstep(.955,1.,close));
-		// Dark narrow waterline, then the cream fur of the lower lid.
-		float line=exp(-pow(abs(edge+.25)/1.16,2.));
-		vec3 lid=mix(vec3(.81,.567,.335),coat,smoothstep(.57,1.18,d));
-		float hair=.89+.09*sin(mm.x*2.7+mm.y*1.8)+.055*cos(mm.x*3.97-mm.y*.82);
-		vec3 closed_lid=mix(vec3(.81,.573,.343),vec3(.56,.288,.137),smoothstep(-2.,4.,mm.y));
-		lid=mix(lid,closed_lid*hair,close*(1.-smoothstep(.87,1.28,d)));
-		lid=mix(lid,vec3(.205,.105,.059),line*.92);
-		ALBEDO=mix(coat,lid,1.-smoothstep(.91,1.23+.14*close,d));
-		NORMAL_MAP_DEPTH*=smoothstep(.92,1.22+.14*close,d);
-		vec3 eye_view=transpose(head_axes)*(mat3(INV_VIEW_MATRIX)*VIEW);
-		vec2 p=mm+vec2(eye_view.x*side,eye_view.y)*1.25-vec2(gaze.x*side-convergence,gaze.y);
-		float r=length(p);
-		float a=atan(p.y,p.x+.0001);
-		float fibre=.063*sin(51.*a+sin(2.4*r))+.035*sin(86.*a-.5*r)+.051*cos(29.*a-1.6*r);
-		vec3 iris=mix(vec3(.90,.782,.315),vec3(.601,.753,.44),smoothstep(3.2,7.3,r));
-		iris*=.99+fibre;
-		iris=mix(iris,vec3(.148,.134,.061),smoothstep(7.17,8.7,r));
-		iris=mix(iris,vec3(.225,.151,.078),smoothstep(8.82,10.4,r));
-		float u=length(vec2(p.x*1.18,p.y));
-		iris=mix(vec3(.027,.043,.039),iris,smoothstep(5.43*pupil-aa,5.43*pupil+aa,u));
-		iris*=1.-.56*exp(-max(0.,top-y)*.34);
-		vec3 n=vec3(side*(mm.x+1.6),mm.y-1.,-1.);
-		n.z=-sqrt(max(8.,212.-dot(n.xy,n.xy)));
-		vec3 normal=normalize(mat3(VIEW_MATRIX)*head_axes*n);
-		NORMAL=normalize(mix(NORMAL,normal,opening));
-		ALBEDO=mix(ALBEDO,iris*.88,opening);
-		ROUGHNESS=mix(max(ROUGHNESS,.67),.36,opening);
-		SPECULAR=mix(.14,.08,opening);
-		// Paired window reflections above a soft blue sky reflection.
-		vec2 light=vec2(p.x*side,p.y)+eye_view.xy*2.;
-		vec3 wet=vec3(.69,.85,.98)*smoothstep(.21,.98,reflect(-VIEW,normal).y)*.21;
-		wet+=vec3(.93,.983,1.)*glow((light-vec2(2.02,2.81))*vec2(.92,.8),1.16);
-		wet+=vec3(.97,.824,.61)*glow(light-vec2(.12,3.35),.47);
-		wet+=vec3(.68,.85,.97)*glow(light-vec2(-3.29,-2.46),.56)*.49;
-		EMISSION=opening*(wet+iris*.24);
-	}
+	vec4 ink=texture(tabby,UV,-.61);
+	vec2 p=UV*size;
+	if(ink.a<.01) discard;
+	vec3 fur=ink.rgb;
+	float eye=spot((p-vec2(433.,323.))*vec2(.87,1.),31.)+spot(p-vec2(640.,307.),32.);
+	fur.g+=eye*fur.g*.26;
+	fur.b+=eye*.016;
+	if(blink>0.) fur=eyelids(p,fur);
+	float bounce=smoothstep(818.,1486.,p.y);
+	fur*=mix(vec3(.924,.975,1.08),vec3(.81,.878,.999),bounce);
+	vec2 lens=p-vec2(543.,818.);
+	fur+=vec3(.29,.446,.66)*spot(lens+vec2(9.+sin(clock*.76)*6.,13.),5.)*.46;
+	ALBEDO=fur;
+	ALPHA=smoothstep(.018,.977,ink.a);
 }

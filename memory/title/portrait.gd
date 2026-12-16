@@ -1,29 +1,29 @@
 extends Node3D
-## A short-lived portrait in the existing alley, with its own lights and lens.
+## A short-lived portrait in the existing alley, with its own lens.
 ## It never moves the photographer, or writes to the park's environment.
 const SPOT := Vector3(-1.78,-.0006,2.4)
 const TURN := .163
 const PAN := .212
 const DISTANCE := .926
-var sitting:=preload("res://memory/title/sitting.gd").new()
 const Avenue := preload("res://memory/winter/boulevard/avenue.gd")
-var model = preload("res://memory/cat/tabby/hero.tscn").instantiate()
+var model := preload("res://memory/title/sitting.gd").new()
 
 func mount(cam:Camera3D):
-	model.position=SPOT
-	model.rotation.y=PI+TURN-atan(PAN/DISTANCE)
+	var axis:=Basis(Vector3.UP,TURN)
+	var origin:=SPOT+axis*Vector3(-PAN,.19,DISTANCE)
+	model.transform=Transform3D(axis*Basis(Vector3.RIGHT,-atan(.01/(DISTANCE-.044))),origin)
 	add_child(model)
-	# Legacy --cat-animation previews have a different skeleton.
-	if model.preview and model.preview.rig.find_bone("Hip")>=0:
-		sitting.fit(model)
-	else:
-		sitting=null
-	for part:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
-		part.layers=2
-	_light(Vector3(-.145,.455,.481),"fff0dd",.34)
-	_light(Vector3(.218,.467,-.257),"ffbd7e",.5)
-	_light(Vector3(.18,.301,.453),"deebff",.17)
-	_light(Vector3(-.045,.106,.347),"ffedd9",.064)
+	var patch:=MeshInstance3D.new()
+	patch.mesh=PlaneMesh.new()
+	patch.mesh.size=Vector2(.44,.37)
+	patch.position=SPOT+axis*Vector3(-.025,.0025,.024)
+	patch.rotation.y=TURN
+	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shadow:=ShaderMaterial.new()
+	shadow.shader=preload("res://memory/title/paw_shadow.gdshader")
+	shadow.render_priority=-99
+	patch.material_override=shadow
+	add_child(patch)
 	var screen:=MeshInstance3D.new()
 	screen.mesh=QuadMesh.new()
 	screen.mesh.size=Vector2.ONE*2.
@@ -36,15 +36,6 @@ func mount(cam:Camera3D):
 	screen.material_override=lens
 	add_child(screen)
 	_garlands()
-
-func _light(offset:Vector3,tint:String,energy:float):
-	var lamp:=OmniLight3D.new()
-	lamp.light_energy=energy
-	lamp.light_cull_mask=2
-	lamp.light_color=Color(tint)
-	lamp.position=SPOT+offset
-	lamp.omni_range=.617
-	add_child(lamp)
 
 func _garlands():
 	var lamps:=MultiMeshInstance3D.new()
@@ -80,11 +71,10 @@ func _garlands():
 	lamps.extra_cull_margin=2.
 	add_child(lamps)
 
-func frame(g,dt:float):
+func frame(g,_dt:float):
 	var mouse:Vector2=g.hud.cursor.limit_length()
 	var pan:=.005*sin(g.t*.31)+.002*mouse.x
 	var eye:=Vector3(-PAN+pan,.19+.002*mouse.y,DISTANCE+.016*exp(-g.t*1.3))
 	var target:=Vector3(-PAN,.18,.044)
-	if sitting:sitting.animate(g.t)
-	else:model.pose(dt,0.,-1.,"")
+	model.animate(g.t,mouse)
 	g._look(SPOT+eye.rotated(Vector3.UP,TURN),SPOT+target.rotated(Vector3.UP,TURN),29.5)
