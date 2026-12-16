@@ -10,10 +10,10 @@ void vertex() {
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float z = planes.x * planes.y / mix(planes.x, planes.y, textureLod(depth, uv, 0.).x);
-	float far_field = smoothstep(.60, 1.65, z);
+	float far_field = smoothstep(1.19, 2.47, z);
 	vec3 rgb = vec3(0.);
 	if (far_field > .001) {
-		vec2 radius = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.) * .013 * far_field;
+		vec2 radius = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.) * .016 * far_field;
 		// Rotated disk taps keep the park soft even on GL backends without mipmaps.
 		float angle = 6.283185 * fract(52.982 * fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
 		vec2 p = vec2(cos(angle),sin(angle));

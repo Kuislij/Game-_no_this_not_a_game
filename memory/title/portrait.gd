@@ -1,18 +1,29 @@
 extends Node3D
 ## A short-lived portrait in the existing alley, with its own lights and lens.
 ## It never moves the photographer, or writes to the park's environment.
-const SPOT := Vector3(-1.78,.005,2.4)
-const TURN := .082
+const SPOT := Vector3(-1.78,-.0006,2.4)
+const TURN := .163
+const PAN := .212
+const DISTANCE := .926
+var sitting:=preload("res://memory/title/sitting.gd").new()
 const Avenue := preload("res://memory/winter/boulevard/avenue.gd")
 var model = preload("res://memory/cat/tabby/hero.tscn").instantiate()
 
 func mount(cam:Camera3D):
 	model.position=SPOT
-	model.rotation.y=2.36+TURN
+	model.rotation.y=PI+TURN-atan(PAN/DISTANCE)
 	add_child(model)
-	_light(Vector3(-.44,.456,.416),"ffdaaa",.31)
-	_light(Vector3(.067,.489,-.07),"ffb359",1.24)
-	_light(Vector3(.03,.144,.423),"d6e8ff",.145)
+	# Legacy --cat-animation previews have a different skeleton.
+	if model.preview and model.preview.rig.find_bone("Hip")>=0:
+		sitting.fit(model)
+	else:
+		sitting=null
+	for part:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+		part.layers=2
+	_light(Vector3(-.145,.455,.481),"fff0dd",.34)
+	_light(Vector3(.218,.467,-.257),"ffbd7e",.5)
+	_light(Vector3(.18,.301,.453),"deebff",.17)
+	_light(Vector3(-.045,.106,.347),"ffedd9",.064)
 	var screen:=MeshInstance3D.new()
 	screen.mesh=QuadMesh.new()
 	screen.mesh.size=Vector2.ONE*2.
@@ -29,9 +40,10 @@ func mount(cam:Camera3D):
 func _light(offset:Vector3,tint:String,energy:float):
 	var lamp:=OmniLight3D.new()
 	lamp.light_energy=energy
+	lamp.light_cull_mask=2
 	lamp.light_color=Color(tint)
 	lamp.position=SPOT+offset
-	lamp.omni_range=.94
+	lamp.omni_range=.617
 	add_child(lamp)
 
 func _garlands():
@@ -50,7 +62,7 @@ func _garlands():
 		for z in [-4,-12]:
 			coords.append(Vector3(side*2.42,2.293,z+.24))
 	var lanterns:=coords.size()
-	for z in Avenue.ARBORS.slice(0,3):
+	for z in Avenue.ARBORS.slice(0,2):
 		for n in 26:
 			var a:=PI*n/25.
 			coords.append(Vector3(1.88*cos(a),1.423+1.88*sin(a),z+.22))
@@ -69,10 +81,10 @@ func _garlands():
 	add_child(lamps)
 
 func frame(g,dt:float):
-	model.pose(dt,0.,-1.,"")
-	var cursor:Vector2=g.hud.cursor.limit_length()
-	var pan:=sin(g.t*.28)*.016+cursor.x*.011
-	var tilt:=cos(g.t*.33)*.004+cursor.y*.007
-	var start:=.036*exp(-g.t*1.1)
-	g._look(SPOT+Vector3(-.266+pan,.186+tilt,.556+start).rotated(Vector3.UP,TURN),
-		SPOT+Vector3(-.266,.253,.17).rotated(Vector3.UP,TURN),36.)
+	var mouse:Vector2=g.hud.cursor.limit_length()
+	var pan:=.005*sin(g.t*.31)+.002*mouse.x
+	var eye:=Vector3(-PAN+pan,.19+.002*mouse.y,DISTANCE+.016*exp(-g.t*1.3))
+	var target:=Vector3(-PAN,.18,.044)
+	if sitting:sitting.animate(g.t)
+	else:model.pose(dt,0.,-1.,"")
+	g._look(SPOT+eye.rotated(Vector3.UP,TURN),SPOT+target.rotated(Vector3.UP,TURN),29.5)
