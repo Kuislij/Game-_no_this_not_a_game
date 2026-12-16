@@ -48,14 +48,14 @@ func update(g):
 			if g.phase=="dawn":
 				light=1.5*exp(-absf(t-5.3)*1.6)
 				soft=1.2*(1.-smoothstep(6.,10.,t))
-		"curtain": curtain=smoothstep(.57,1.8,t)
+		"curtain": curtain=smoothstep(g.WindowEntry.FADE,g.WindowEntry.LENGTH,t)
 		"show": curtain=1.-smoothstep(0.,.75,t)
 		"flash","paper":
 			flash=maxf(smoothstep(g.LENGTH[g.phase]-1.12,g.LENGTH[g.phase],t),1.-smoothstep(0.,.83,t))
 		"eyes":
 			blink=smoothstep(3.48,4.24,t)
 			soft=blink*2.9
-		"row": blink=1.-smoothstep(0.,1.24,t)
+		"arena_wake": blink=1.-smoothstep(0.,.77,t)
 		"pan":
 			vignette=.28
 			soft=1.69 if t>4.25 and t<9.8 else .0

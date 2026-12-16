@@ -209,8 +209,11 @@ func _install_stonework() -> void:
 		if key in ["Glaze","Warm"] or item.name=="Gutter_Powder":
 			item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+var _wing:CollisionShape3D
+
 func _front() -> void:
 	solid(Vector3(0,9,-30),Vector3(44,18,60))
+	_wing=_body.get_child(-1)
 	preload("res://memory/opera/architecture/facade.gd").mount(self,_surface(SLAB),_surface(LIT))
 
 func _walkway() -> void:
@@ -231,7 +234,6 @@ const GLASS_BLUE := Color("3c4655")
 const INK := Color("251a21")
 var banners:Array[ShaderMaterial]=[]
 var _clock := 0.0
-var _touch := 0.0
 var _fabric: Array[ShaderMaterial] = []
 var _reflection: Node3D
 var _rays: OmniLight3D
@@ -239,11 +241,11 @@ var _rays: OmniLight3D
 func tick(dt: float) -> void:
 	_clock += dt
 	for i in banners.size(): banners[i].set_shader_parameter("mark",_clock+i*.8)
-	if get_parent().get("phase")=="curtain":
-		_touch += dt
+	var episode:=get_parent()
+	var touch:float=episode.t if episode.get("phase")=="curtain" else .0
 	for mat in _fabric:
 		mat.set_shader_parameter("show_time",_clock)
-		mat.set_shader_parameter("touch",_touch)
+		mat.set_shader_parameter("touch",touch)
 	if _reflection:
 		var progress := fmod(_clock+5.0,12.0)/12.0
 		_reflection.position.z = lerpf(16.0,-0.6,smoothstep(0.0,1.0,progress))
@@ -335,14 +337,78 @@ func _side_windows() -> void:
 	_open_window()
 	_root = Transform3D.IDENTITY
 
-func _open_window() -> void:
-	var p := Vector3(9.59,4.956,0.14)
-	# Walnut frame, mullions and an opening just above the snowy ledge.
+# Keep the climb collision exactly as before until the player commits to
+# the crossing. Then replace only the 1.6 m behind the side window and
+# support the four paws on the same height as the inner sill.
+func open_casement() -> void:
+	_wing.shape.size.x=42.4
+	_wing.position.x=-.8
+	for side in [-1,1]:
+		var z:float=-9.6+side*.712
+		var end:=.0 if side>0 else -60.
+		solid(Vector3(21.2,9.,(z+end)*.5),Vector3(1.6,18.,absf(end-z)))
+	solid(Vector3(21.2,1.759,-9.6),Vector3(1.6,3.518,1.424))
+	solid(Vector3(21.2,12.2,-9.6),Vector3(1.6,11.6,1.424))
+	solid(Vector3(22.196,3.478,-9.6),Vector3(.392,.08,1.424))
+
+# Recess the rehearsal backdrop beyond the landing, with a returned
+# timber lining and a flush, brass-edged sill over the outer moulding.
+func _reveal() -> void:
+	var centre:=Vector3(9.59,4.956,-.22)
+	box(Vector3(9.59,3.468,-.612),Vector3(2.1,.08,2.008),PANEL,WALNUT)
+	for i in 12:
+		box(Vector3(9.59,3.509,-1.522+i*.166),Vector3(2.1 if i<6 else 1.454,.018,.166),PANEL,WALNUT)
+	line(Vector3(8.863,3.51,.391),Vector3(10.317,3.51,.391),.008,BRASS,GILT)
+	box(centre+Vector3.UP*1.478,Vector3(1.56,.078,1.29),PANEL,WALNUT)
+	for side in [-1,1]:
+		var jamb:Vector3=centre+Vector3.RIGHT*side*.755
+		box(jamb,Vector3(.086,2.94,1.29),PANEL,WALNUT)
+		for h in [-1.4,-1.274,.235,1.39]:
+			box(jamb+Vector3(-side*.047,h,0),Vector3(.022,.058,1.29),PANEL,WALNUT)
+			box(jamb+Vector3(-side*.060,h+.009,0),Vector3(.008,.009,1.29),BRASS,GILT)
+		for depth in [.49,.12,-.25,-.61]:
+			box(jamb+Vector3(-side*.046,-.52,depth),Vector3(.02,1.45,.048),PANEL,WALNUT)
+		box(Vector3(9.59+side*1.03,4.956,-1.23),Vector3(.048,2.95,.916),WINE,VELVET)
+		var end:Vector3=jamb-Vector3.BACK*.635
+		box(end,Vector3(.192,2.91,.121),PANEL,WALNUT)
+		for h in [-1.25,-1.23,-.83,-.79,.24,.31]:
+			box(end+Vector3.UP*h,Vector3(.206,.012,.135),BRASS,GILT)
+	# A gallery beyond the two deep reveals. The brass rail and lit
+	# sconces pick up real parallax as we cross the sill with Ember.
+	var rail:=Vector3(9.59,3.52,-1.589)
+	for h in [.021,.392,.518]:
+		box(rail+Vector3.UP*h,Vector3(2.16,.031,.048),PANEL,WALNUT)
+		line(rail+Vector3(-1.08,h+.016,0),rail+Vector3(1.08,h+.016,0),.009,BRASS,GILT)
+	for i in range(-6,7):
+		var foot:=rail+Vector3.RIGHT*i*.168
+		column(foot+Vector3.UP*.266,.023,.518,IRON,PATINA)
+		for h in [.051,.308,.453]:
+			ball(foot+Vector3.UP*h,Vector3(.038,.062,.038),BRASS,GILT)
+		if i<6:
+			arch(foot+Vector3(.084,.276,0),.084,.008,.013,BRASS,GILT,10)
+			for s in [.004,.164]:
+				column(foot+Vector3(s,.148,0),.009,.255,BRASS,GILT)
+		if absi(i)==3:
+			column(foot+Vector3.UP*.562,.056,.091,BRASS,GILT)
+			ball(foot+Vector3.UP*.671,Vector3(.141,.176,.141),LIGHT,LIT)
+			var flare:=ShaderMaterial.new()
+			flare.shader=preload("res://memory/winter/halo.gdshader")
+			flare.set_shader_parameter("tint",Color("ffb854"))
+			var haze:=QuadMesh.new()
+			haze.size=Vector2(.556,.556)
+			surface_node(haze,flare,_root*(foot+Vector3(.0,.671,.075))).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bulb_at(foot+Vector3.UP*.653,Color("ffb96a"),.29,1.18).light_specular=.22
 	var room := ShaderMaterial.new()
 	room.shader = preload("res://memory/opera/rehearsal.gdshader")
 	var pane := QuadMesh.new()
-	pane.size=Vector2(1.693,3.114)
-	surface_node(pane,room,_root*(p+Vector3.BACK*.056),_root.basis)
+	pane.size=Vector2(4.85,4.38)
+	surface_node(pane,room,_root*(centre+Vector3.FORWARD*2.85),_root.basis)
+	bulb_at(centre+Vector3(0,-.51,-.42),Color("ffd098"),.99,2.36).light_specular=.32
+
+func _open_window() -> void:
+	var p := Vector3(9.59,4.956,0.14)
+	# Walnut frame, mullions and an opening just above the snowy ledge.
+	_reveal()
 	for s in [-1,1]:
 		var sill := Finish.sill_mesh(s,rng)
 		surface_node(sill,_surface(Finish.DRIFT),_root*(p-Vector3.UP*1.4525),_root.basis)

@@ -382,7 +382,7 @@ func has_support(except)->bool:
 		if leg!=except and leg.fixed:return true
 	return false
 
-func pose(dt:float,target:float,jump:float,action:String):
+func pose(dt:float,target:float,jump:float,action:String,posture:=Callable()):
 	if dt<=0. or global_position.distance_to(previous)>maxf(.38,dt*7.):
 		_reset()
 		dt=0.
@@ -429,6 +429,6 @@ func pose(dt:float,target:float,jump:float,action:String):
 		paw.solve(self,chest*paw.rest[0],pad,chest.basis,airborne)
 	tail(dt,jump)
 	if preview:
-		preview.apply_pose(self)
-	pendant.update(self,dt)
+		preview.apply_pose(self,posture)
+	pendant.update(self,dt,posture.is_valid() and jump<0.)
 	flush()

@@ -3,7 +3,7 @@ extends RefCounted
 ## let the tip yield to the toes, then follow the light back to the strings.
 const TIP := Vector3(-.483,1.261,.45) # Serenade.glb, Bow mesh space
 const PAD := Vector3(.0069,.0002,-.03288) # leading edge in fingerbase_l space
-const MEET := Vector3(-.294,.109,.333)
+const MEET := Vector3(-.291,.099,.337)
 const MARK := Vector3(-.227,.002,.710)
 const NOTE := 2.11
 
@@ -23,10 +23,10 @@ static func play(g, dt:float):
 	else:
 		_pose(cat,t,dt)
 	var point:=base+MEET
-	if t>=1.94 and t<2.86:
+	if t>=1.99 and t<2.86:
 		# A local landmark on Freeuxx's toe follows all the wrist rotation,
 		# not just the end effector of the old control skeleton.
-		var contact:=smoothstep(1.94,NOTE,t)*(1.-smoothstep(2.57,2.86,t))
+		var contact:=smoothstep(1.99,NOTE,t)*(1.-smoothstep(2.57,2.86,t))
 		if cat.preview and cat.preview.rig.find_bone("fingerbase_l")>=0:
 			var coat:MeshInstance3D=cat.rig.get_node("Coat")
 			var rig:Skeleton3D=cat.preview.rig
@@ -63,9 +63,10 @@ static func _pose(cat,t:float,dt:float):
 	# A single stationary gesture on the existing controls. The other three
 	# pads stay planted in world space while the shoulders carry the load.
 	var shift:=smoothstep(1.53,1.85,t)*(1.-smoothstep(2.81,3.39,t))
-	var lift:=smoothstep(1.67,1.99,t)*(1.-smoothstep(2.76,3.25,t))
+	var lift:=smoothstep(1.67,1.96,t)*(1.-smoothstep(2.76,3.25,t))
 	var reach:=smoothstep(1.79,NOTE,t)*(1.-smoothstep(2.65,3.05,t))
 	var press:=smoothstep(NOTE,2.27,t)*(1.-smoothstep(2.45,2.72,t))
+	var fitted:bool=cat.preview and cat.preview.rig.find_bone("fingerbase_l")>=0
 	var lean:=Vector3(.010*shift,-.012*shift-.005*press,-.019*reach)
 	cat.locomotion(dt,0.,-1.,"")
 	cat.core(-1.)
@@ -78,23 +79,57 @@ static func _pose(cat,t:float,dt:float):
 	_watch(cat,t,press)
 	for leg in cat.legs:
 		var aim:Vector3=leg.update(cat,dt,-1.,"")
-		if leg.front and leg.side<0.:
-			# Fold the wrist before extending, settle the toes onto the
-			# tip, ease off before retracting, lower the paw vertically.
+		var reaching:bool=leg.front and leg.side<0.
+		if reaching and not fitted:
+			# Optional control-rig previews have no fitted foreleg.
 			aim.x=lerpf(aim.x,-.068,lift)
-			aim.y+=.098*lift-.007*press+.008*sin(PI*reach)*lift
+			aim.y+=.088*lift-.007*press+.008*sin(PI*reach)*lift
 			aim.z=lerpf(aim.z,-.347,reach)
-			leg.lift+=.098*lift-.007*press
-			leg.pitch-=lift*(.45-.38*reach+.04*press)
+			leg.lift+=.088*lift-.007*press
+			leg.pitch+=lift*(.2+.22*reach)
 			leg.loaded=1.-lift
 		var body:Transform3D=cat.torso if leg.front else cat.haunch
 		leg.solve(cat,body*leg.rest[0],aim,body.basis,0.)
+		if reaching and fitted and lift>0.:
+			leg.lift+=.09*lift
+			leg.shadow(cat,aim,0.)
 	cat.tail(dt,-1.)
 	if cat.preview:
 		cat.preview.advance(dt,.0,true)
 		cat.preview.apply_pose(cat)
+		if fitted and lift>0.:
+			_extend(cat.preview,lift,reach,press)
 	cat.pendant.update(cat,dt)
 	cat.flush()
+
+# Rotate the fitted chain around its own joints. A positional target at
+# the toes would let the elbow drop below the wrist as the cat reaches.
+const FORELEG := ["clavicle_l","shoulder_l","elbow_l","wrist_l","hand_l","fingerbase_l"]
+
+static func _extend(preview,lift:float,reach:float,press:float):
+	var rig:Skeleton3D=preview.rig
+	var arc:=sin(PI*reach)
+	# Lift the radius first, let the toes trail, then soften into the bow.
+	var pitch:=[
+		.16+.24*reach,
+		.12+1.14*reach,
+		1.03+.23*arc+.035*reach-.035*press,
+		.36+.28*reach+.18*arc-.04*press,
+		-.11+.35*reach+.14*arc,
+		-.19+.23*reach+.09*arc]
+	var aim:=Basis(Vector3.UP,.085*reach)
+	var axes:Basis=preview.FORWARD
+	var root:=rig.get_bone_parent(rig.find_bone(FORELEG[0]))
+	var parent:=axes*rig.get_bone_global_pose(root).basis
+	for k in FORELEG.size():
+		var i:=rig.find_bone(FORELEG[k])
+		var target:=rig.get_bone_rest(i)
+		var orientation:=Basis(Vector3.RIGHT,pitch[k])*axes*rig.get_bone_global_rest(i).basis
+		if k>=2:orientation=aim*orientation
+		if k==0:target.origin+=parent.inverse()*Vector3(-.023,.005,0.)
+		target.basis=parent.inverse()*orientation
+		rig.set_bone_pose(i,rig.get_bone_pose(i).interpolate_with(target,lift))
+		parent=orientation
 
 static func _watch(cat,t:float,press:float):
 	var attention:=smoothstep(1.53,1.89,t)

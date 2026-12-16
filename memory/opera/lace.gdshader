@@ -18,11 +18,13 @@ void vertex() {
 	float air = sin(a);
 	float reach = y*y;
 	float flutter = sin(touch*9.5+u*2.9-y*4.);
-	float lift = smoothstep(.16,.59,touch)*(1.-smoothstep(.62,1.67,touch));
+	// The folds gather outwards under the draft. Hold the gap until the tail clears.
+	float lift = smoothstep(.76,1.65,touch)*(1.-smoothstep(3.21,4.21,touch));
 	float gust = .142+.056*air+.04*sin(5.1*u+edge*.43);
 	float pinch = smoothstep(.60,1.,y)*exp(-6.*abs(u-.62));
 	float fold = VERTEX.z;
-	VERTEX.x += .048*reach*(air+edge)+lift*reach*(.136+.027*flutter);
+	float gather = clamp(.5-edge*VERTEX.x/.725,0.,1.);
+	VERTEX.x += .048*reach*(air+edge)+edge*lift*smoothstep(.35,.99,y)*gather*(.48+.034*flutter);
 	VERTEX.y += reach*(.017*air+.028*lift)+pinch*.031*lift;
 	VERTEX.z += reach*(gust+lift*(.073+.045*flutter))+.009*reach*cos(a*3.+4.*u);
 	NORMAL.y += (.19+.031*air)*reach*NORMAL.z;

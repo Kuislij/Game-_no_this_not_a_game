@@ -6,10 +6,13 @@ const Winter := preload("res://memory/winter/day.gd")
 const Outside := preload("res://memory/opera/outside.gd")
 const Hall := preload("res://memory/opera/hall.gd")
 const Arena := preload("res://memory/arena/stand.gd")
+const WindowEntry := preload("res://memory/opera/window_entry.gd")
+const Waking := preload("res://memory/cat/tabby/wake.gd")
 const ROAM := ["park","climb","back","row"]
 const PHOTO := ["still","victory"]
-const CUTS := {"bow":"wide","curtain":"show","flash":"back","eyes":"row","paper":"dawn"}
-const LENGTH := {"bow":6.2,"curtain":1.8,"flash":1.45,"eyes":4.3,"paper":5.5}
+const CUTS := {"bow":"wide","curtain":"show","flash":"back","eyes":"arena_wake","arena_wake":"row","wide":"climb","paper":"dawn"}
+const LENGTH := {"bow":6.2,"curtain":WindowEntry.LENGTH,"flash":1.45,"eyes":4.3,"paper":5.5,
+	"wide":Waking.STREET+Waking.DURATION,"arena_wake":Waking.SEAT+Waking.DURATION}
 
 var park := Park.new()
 var emerge := preload("res://memory/winter/reveal.gd").new()
@@ -25,6 +28,7 @@ var optics := preload("res://memory/lens.gd").new()
 var hud := preload("res://memory/hud.gd").new()
 const Portrait := preload("res://memory/title/portrait.gd")
 var portrait:Portrait
+var waking:Waking
 var phase := ""
 var overlay := ""
 var t := 0.0
@@ -195,6 +199,9 @@ func _enter(next: String):
 		remove_child(portrait)
 		portrait.queue_free()
 		portrait=null
+	if waking and waking.blend>0. and next in ROAM:
+		player.pose(0.)
+	waking=null
 	phase = next
 	t = 0
 	finder = false
@@ -232,11 +239,13 @@ func _enter(next: String):
 			player.visible=true
 			_mount(Outside.new())
 			player.spawn(place.spawn,0)
+			waking=Waking.new(player.hero)
+			waking.play(self,0.)
 		"climb":
 			step = 0
 		"curtain":
-			player.gesture("touch",1.3)
-			sound.cue("fabric")
+			action_from=player.position
+			WindowEntry.start(self)
 		"show":
 			_mount(Hall.new())
 			player.visible = false
@@ -255,15 +264,21 @@ func _enter(next: String):
 			action_from=player.position
 			contact=Park.CUP+Vector3(0,.14,.245)
 			sound.ambience = "arena"
-		"row":
-			_mount(Arena.new())
-			flashes=preload('res://memory/bleachers.gd').new()
-			place.add_child(flashes)
-			flashes.build(place.bowl)
-			flashes.visible=not plain
-			player.spawn(place.spawn,-PI/2)
-			player.reach = 1.18
-			player.pitch = -0.29
+		"arena_wake","row":
+			if not place is Arena:
+				_mount(Arena.new())
+				flashes=preload("res://memory/bleachers.gd").new()
+				place.add_child(flashes)
+				flashes.build(place.bowl)
+				flashes.visible=not plain
+				player.show()
+				player.reach = 1.18
+				player.spawn(place.spawn,-PI/2)
+				player.pitch = -0.29
+				player.orbit(1.)
+			if phase=="arena_wake":
+				waking=Waking.new(player.hero)
+				waking.play(self,0.)
 		"pan":
 			player.visible = false
 			place.celebrate()
@@ -362,7 +377,11 @@ func _process(dt):
 		flashes.frame(place.clock,place.after_goal,player.shake)
 	elif phase=="show" or (place is Outside and place.has_method("tick")):
 		place.tick(dt)
-	if player.visible and phase not in ROAM+["wake","dawn","bow","eyes"]:
+	if waking:
+		waking.play(self,dt)
+	elif phase=="curtain":
+		WindowEntry.play(self,dt)
+	elif player.visible and phase not in ROAM+["wake","dawn","bow","eyes"]:
 		player.pose(dt)
 	match phase:
 		"iron":
@@ -399,10 +418,6 @@ func _process(dt):
 		"park":
 			if before<7 and t>=7:
 				sound.cue("string")
-		"wide":
-			if t>7.5:
-				_enter("climb")
-				return
 		"climb":
 			if t>21 and not hinted and step<4:
 				sound.say("window")
@@ -479,15 +494,9 @@ func _frame(dt):
 			var to:=high+Vector3(.36,.03,-.112)
 			_look(from.lerp(to,u),low.lerp(high,u),lerpf(47.,39.,u),smoothstep(0,1.79,t))
 		"curtain":
-			var p:Vector3=player.position
-			player.face(goal,1.-exp(-dt*7.))
-			var target:=p.lerp(goal,.55)+Vector3.UP*.39
-			_look(target+Vector3(.89,.01,.51),target,49.,smoothstep(0,1.16,t))
-		"wide":
-			var u := smoothstep(1.85,7.5,t)
-			var front := Transform3D(Basis.looking_at(place.wide_at-place.wide_from),place.wide_from)
-			cine.global_transform = front.interpolate_with(player.view.global_transform,u)
-			cine.fov = lerpf(55,58,u)
+			WindowEntry.camera(self,dt)
+		"wide","arena_wake":
+			waking.camera(self)
 		"show","still","pan","victory":
 			var target: Vector3 = place.look
 			var fov := 50.0 if place is Hall else 49.0

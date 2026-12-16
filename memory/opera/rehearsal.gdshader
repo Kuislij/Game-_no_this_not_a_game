@@ -8,7 +8,7 @@ void fragment() {
 	float shift = v.z/max(.41,v.x);
 	float x = UV.x+shift*.33;
 	float y = UV.y;
-	vec3 wall = mix(vec3(.44,.19,.076),vec3(.97,.63,.299),smoothstep(.15,.83,y));
+	vec3 wall = mix(vec3(.36,.095,.023),vec3(.90,.445,.13),smoothstep(.15,.83,y));
 	float pilaster = abs(fract(x*.93)-.5);
 	wall *= .71+.29*smoothstep(.058,.093,pilaster);
 	wall *= 1.-.33*smoothstep(.66,.8,y);
@@ -21,6 +21,11 @@ void fragment() {
 		wall += glow*vec3(.763,.664,.36);
 		wall += (1.-smoothstep(.013,.029,length(delta)))*vec3(.52,.56,.45);
 	}
+	// The box rail is now modelled in front of this distant row of curtains.
+	float fold = sin(116.*x+7.*y)+.53*cos(213.*x-2.*y);
+	float pleat = smoothstep(.60,.71,y);
+	vec3 velvet = vec3(.32,.021,.014)*(.66+.26*fold);
+	wall = mix(wall,velvet,pleat);
 	float rail = abs(fract((UV.x+.124*shift)*9.)-.5);
 	wall *= 1.-.29*smoothstep(.801,.839,y)*(1.-smoothstep(.039,.23,rail));
 	wall *= 1.-.32*(1.-smoothstep(.004,.037,abs(y-.802)));

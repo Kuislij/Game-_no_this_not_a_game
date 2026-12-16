@@ -3,9 +3,10 @@ extends "res://review/square_walk.gd"
 ## Segment choice is a scene entry. Movement, orbit, jump and shutter are physical input.
 const VIEW:=Vector2i(1920,1080)
 const STILLS:={
-	"wide":[.4,1.58,3.8,4.7,5.67,6.6,7.4],
+	"wide":[.4,1.58,3.8,4.7,5.67,6.6,7.4,8.12,8.86,9.44,10.48],
+	"arena_wake":[.81,1.56,2.24,2.95,3.64,4.14,5.46],
 	"climb":[.38,1.98,3.87,5.93,6.6,7.07,8.17,9.4,10.05,10.64,11.38,12.6,13.7,14.75,15.4,16.3,18.55,20.87,21.5,23.9],
-	"curtain":[.19,.87,1.27,1.57],
+	"curtain":[.19,.87,1.27,1.57,1.84,2.14,2.52,3.04,3.47,3.82],
 	"show":[.1,.42,.8,1.28,1.83,2.05,2.44,2.79,3.07,3.26,3.52,3.67,3.8,3.89],
 	"still":[.28,1.12,2.15,3.11],
 	"row":[.19,.77,1.15,1.85,2.47,3.08,3.5],
@@ -43,6 +44,7 @@ const SAMPLES:={
 var detail:=false
 var movie:=false
 var finale_movie:=false
+var gestures:=false
 var highlights:=false
 var highlight_index:=0
 var running:=false
@@ -70,6 +72,7 @@ func play_take(game,which:String):
 	captures=not "--skip-frames" in args
 	movie=captures and "--motion" in args
 	finale_movie=captures and "--finale-motion" in args
+	gestures=captures and "--gestures" in args
 	highlights=captures and which=="winter" and "--highlights" in args
 	var folder:=output+"highlights/" if highlights else output
 	if DirAccess.make_dir_recursive_absolute(folder)!=OK:
@@ -210,6 +213,8 @@ func _process(dt):
 func _drawn():
 	if not running:return
 	var film:bool=movie or (finale_movie and g.phase=="dawn")
+	if gestures and (g.phase in ["bow","wide","curtain","arena_wake"] or (g.phase=="show" and g.t<1.6)):
+		film=true
 	# Record at --fixed-fps 30. Give the selected cuts a gapless sequence of their own.
 	var highlight:bool=highlights and (g.phase in ["menu","bow"]
 		or (g.phase=="dawn" and g.t+.0001>=4.6)
@@ -262,7 +267,7 @@ func orbit_to(y:float,p:float,seconds:float):
 
 func exterior(profile:bool,direct:=true):
 	if direct:g._enter("wide")
-	await until("climb",.37,9.)
+	await until("climb",.37,g.LENGTH.wide+2.)
 	if profile:
 		press(KEY_W,true)
 		await pause_for(.96)
@@ -304,7 +309,7 @@ func exterior(profile:bool,direct:=true):
 	if not g.near:failures+=1
 
 func shutter(which:String):
-	await until(which,1.63,8.)
+	await until(which,1.63,g.LENGTH.curtain+6.5)
 	click(MOUSE_BUTTON_RIGHT)
 	if detail:
 		# Ordinary finder controls. The camera, FOV limits and lighting are the
@@ -378,4 +383,4 @@ func second_walk():
 		push_error("Cup out of reach "+str(g.player.position))
 		return
 	tap(KEY_E)
-	await until("row",.03,6.)
+	await until("row",.03,g.LENGTH.eyes+g.LENGTH.arena_wake+1.5)

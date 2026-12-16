@@ -69,7 +69,7 @@ func _damped(dt:float,origin:Vector3,axes:Basis)->Vector3:
 	var v:=axes.transposed()*swing
 	return Vector3(.0042*tanh(v.x/.011),.0025*tanh(v.y/.013),-.004*tanh(maxf(0.,-v.z)/.01))
 
-func update(cat,dt:float):
+func update(cat,dt:float,resting:=false):
 	var base:Basis=cat.correction*cat.torso.basis
 	var center:Vector3=cat.correction*(cat.torso*cat.home.Finder)
 	# The GLB lowers the chin towards the chest during the walk and trot.
@@ -103,6 +103,13 @@ func update(cat,dt:float):
 	var offset:=clampf(settling+motion.z,-.009,.002)
 	center+=frame.z*offset
 	gap=nearest-BACK-offset
+	if resting:
+		# As the cat folds up, the case comes to rest sideways on the ground.
+		var low:float=cat.surface_level+.023
+		var rest:=1.-smoothstep(low,low+.031,center.y)
+		center+=base.x*.014*rest
+		center.y=maxf(center.y,low)
+		frame=frame*Basis(Vector3.BACK,-.24*rest)
 	plate=Transform3D(frame,center)
 	body.transform=Transform3D(frame.scaled(Vector3.ONE*SIZE),center)
 	cat.bone("Finder",cat.correction.transposed()*center,cat.correction.transposed()*frame*Basis(Vector3.RIGHT,-REST))

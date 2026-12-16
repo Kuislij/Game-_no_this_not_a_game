@@ -139,7 +139,7 @@ func _run():
 	current_scene=g
 	g.set_process_input(false)
 	g._enter("wide")
-	for frame in 260:
+	for frame in ceili(30.*(g.LENGTH.wide+1.)):
 		await process_frame
 		if g.phase=="climb":break
 	_check(g.phase=="climb" and g.place.crowd.steps>0,"opening failed or no walking crowd")

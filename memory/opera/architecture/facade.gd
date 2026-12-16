@@ -51,6 +51,8 @@ static func mount(parent: Node3D, granite: Material, bulbs: Material) -> void:
 	}
 	var surfaces := {}
 	for part: MeshInstance3D in facade.find_children("*","MeshInstance3D"):
+		if part.name in [&"Gallery_Joint",&"House_Lime"]:
+			_cut_reveal(part)
 		var group := String(part.name).get_slice("_",0)
 		var wing := group in ["Gallery","Annexe"]
 		var base: StandardMaterial3D = part.mesh.surface_get_material(0)
@@ -65,3 +67,44 @@ static func mount(parent: Node3D, granite: Material, bulbs: Material) -> void:
 		part.lod_bias = 1.94 if group in ["Gallery","Title","Letter","Capital"] else 1.32
 		if key in GLAZING or key in ["Opal","Inner"]:
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# The gallery and the main house each have a flat backing behind the
+# masonry. Turn the two triangles of each backing into a ring around the
+# open casement. Keep the existing edges, normals and baked vertex colours.
+static func _cut_reveal(part: MeshInstance3D) -> void:
+	var arrays := part.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var corners := {}
+	var triangles := PackedInt32Array()
+	for i in range(0,indices.size(),3):
+		var a := indices[i]
+		var b := indices[i+1]
+		var c := indices[i+2]
+		var bounds := AABB(verts[a],Vector3.ZERO).expand(verts[b]).expand(verts[c])
+		if bounds.position.x<21. or bounds.size.x>.01 or bounds.position.y>3.47 or bounds.end.y<6.45 \
+				or bounds.position.z>-10.35 or bounds.end.z<-8.85:
+			triangles.append_array([a,b,c])
+			continue
+		for edge in [[a,b],[b,c],[c,a]]:
+			var u:int=edge[0]
+			var v:int=edge[1]
+			var delta := (verts[u]-verts[v]).abs()
+			if minf(delta.y,delta.z)>.02:continue # internal diagonal
+			for j:int in edge:
+				if j in corners:continue
+				corners[j]=verts.size()
+				var p:=verts[j]
+				verts.append(Vector3(p.x,3.47 if p.y<4.96 else 6.45,-10.35 if p.z< -9.60 else -8.85))
+				arrays[Mesh.ARRAY_NORMAL].append(arrays[Mesh.ARRAY_NORMAL][j])
+				arrays[Mesh.ARRAY_COLOR].append(arrays[Mesh.ARRAY_COLOR][j])
+				for k in 4:
+					arrays[Mesh.ARRAY_TANGENT].append(arrays[Mesh.ARRAY_TANGENT][4*j+k])
+			triangles.append_array([u,v,corners[v],u,corners[v],corners[u]])
+	if corners.is_empty():return
+	arrays[Mesh.ARRAY_VERTEX]=verts
+	arrays[Mesh.ARRAY_INDEX]=triangles
+	var shell:=ArrayMesh.new()
+	shell.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	shell.surface_set_material(0,part.mesh.surface_get_material(0))
+	part.mesh=shell

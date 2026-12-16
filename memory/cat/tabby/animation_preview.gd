@@ -229,7 +229,7 @@ func advance(dt: float, speed: float, ground: bool):
 			pose = _from[i].interpolate_with(pose, smoothstep(0.0, 1.0, _fade))
 		_sample[i] = pose
 
-func apply_pose(cat):
+func apply_pose(cat, posture := Callable()):
 	if _ember:
 		for i in _controls.size():
 			var j := _controls[i]
@@ -255,6 +255,9 @@ func apply_pose(cat):
 				pose = _output[parent].affine_inverse() * pose
 			rig.set_bone_pose(i, pose)
 		_written = true
+	# The collar, the eye shader and the camera case must see the final pose.
+	if posture.is_valid():
+		posture.call()
 	_accessories(cat,frame)
 
 func _joint(frame: Transform3D, key: String) -> Transform3D:

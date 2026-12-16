@@ -57,9 +57,29 @@ func sample(fps:int):
 	var pressure:=0.
 	var initial_y:=0.
 	var peak:=0.
+	var rig:Skeleton3D=g.player.hero.preview.rig
+	var shoulder:=rig.find_bone("shoulder_l")
+	var elbow:=rig.find_bone("elbow_l")
+	var wrist:=rig.find_bone("wrist_l")
+	var hand:=rig.find_bone("hand_l")
+	var bend:=0.
+	var extension:=PI
+	var touch_bend:=0.
 	for frame in range(1,6*fps):
 		g._process(1./fps)
+		# Measure the visible skeleton after retargeting. The previous broken
+		# wrist passed the contact and leg length tests at every frame rate.
+		if g.t<1.67 or g.t>3.25:continue
+		var joint:=rig.get_bone_global_pose(elbow).origin
+		var carpus:=rig.get_bone_global_pose(wrist).origin
+		var forearm:=carpus-joint
+		var palm:=rig.get_bone_global_pose(hand).origin-carpus
+		var angle:=forearm.angle_to(palm)
+		bend=maxf(bend,angle)
 		if g.t>=Violin.NOTE and g.t<=2.57:
+			var upper:=rig.get_bone_global_pose(shoulder).origin-joint
+			extension=minf(extension,upper.angle_to(forearm))
+			touch_bend=maxf(touch_bend,angle)
 			worst=maxf(worst,gap(bow))
 			var at:=bow.to_global(Violin.TIP)
 			if count==0:initial_y=at.y
@@ -71,9 +91,11 @@ func sample(fps:int):
 	check(worst<.002 and count>fps*.40,"Lost contact with bow tip")
 	check(pressure>.004,"Missing bow yield")
 	check(peak<.001,"Overextended foreleg")
+	check(bend<deg_to_rad(35.),"Bent wrist during lift or release")
+	check(touch_bend<deg_to_rad(20.) and extension>deg_to_rad(110.),"Folded foreleg on contact")
 	check(bow.transform.is_equal_approx(Transform3D.IDENTITY),"Bow failed to settle")
-	print("Violin %d fps, %d contact frames, worst vertex gap %.2f mm, yield %.2f mm, overload %.3f mm"%
-		[fps,count,worst*1000.,pressure*1000.,peak*1000.])
+	print("Violin %d fps, %d contact frames, worst vertex gap %.2f mm, yield %.2f mm, overload %.3f mm, wrist %.1f° (contact %.1f°)"%
+		[fps,count,worst*1000.,pressure*1000.,peak*1000.,rad_to_deg(bend),rad_to_deg(touch_bend)])
 
 func gap(bow:MeshInstance3D)->float:
 	var to_bow:Transform3D=bow.global_transform.affine_inverse()*surface.coat.global_transform
