@@ -42,7 +42,7 @@ jobs:
           expected='a9ec7e1cfa5ab4a5c28102ec2cadc5c7e275b1c2'
           for p in sorted(base.glob('*.zip')):
            print(p.name,p.stat().st_size)
-           with zipfile.ZipFile(p) as z:
+           with zipfile.ZipFile(p,metadata_encoding='utf-8') as z:
             paths=z.namelist()
             assert z.testzip()==None
             assert all(not n.startswith('/') and '..' not in n.split('/') and not n.lower().startswith('private/') for n in paths)
@@ -63,6 +63,7 @@ jobs:
             else:
              app='Murshrut.app/Contents/'
              exe=app+'MacOS/'+plistlib.loads(z.read(app+'Info.plist'))['CFBundleExecutable']
+             print('Mac executable',exe, [n for n in paths if '/Contents/MacOS/' in n])
              assert (z.getinfo(exe).external_attr>>16)&0o111 and app+'_CodeSignature/CodeResources' in paths
              with z.open(exe) as f: data=f.read(96)
              assert struct.unpack_from('>II',data)==(0xcafebabe,2)
