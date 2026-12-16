@@ -24,11 +24,11 @@
 
 ## Запуск
 
-- **Windows x64.** [Скачать ZIP с игрой · dfa19e8b05](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49532288303/artifacts/16875821031). Распакуйте весь архив и запустите `Murshrut.exe`. [Все сборки Windows](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/workflows/windows.yml).
-- **macOS Universal.** [Скачать промежуточную сборку dfa19e8b05](https://github.com/Kuislij/Game-_no_this_not_a_game/actions/runs/49532289391/artifacts/16875796369). Распакуйте ZIP через Finder и откройте `Murshrut.app`. В исполняемом файле проверены обе архитектуры, Intel и Apple Silicon. Запуск без графического окна проверен на Intel. Подпись ad hoc, нотариального заверения Apple нет. [Инструкция для Mac](docs/MAC.md).
-- **Из исходников.** Откройте [рабочую ветку](https://github.com/Kuislij/Game-_no_this_not_a_game/tree/feature/city-memories), скачайте **Code → Download ZIP** или клонируйте репозиторий. Импортируйте `project.godot` в [Godot 4.7.2 Standard](https://godotengine.org/download/archive/4.7.2-stable/), дождитесь импорта и нажмите **F5**. Готовые модели включены в проект.
+- **[Скачать для Windows x64](https://github.com/Kuislij/Game-_no_this_not_a_game/releases/download/build-a9ec7e1cfa/Murshrut-Windows-x64-a9ec7e1cfa.zip)**. Распакуйте весь архив и запустите `Murshrut.exe`.
+- **[Скачать для macOS Universal](https://github.com/Kuislij/Game-_no_this_not_a_game/releases/download/build-a9ec7e1cfa/Murshrut-macOS-Universal-a9ec7e1cfa.zip)**. Распакуйте ZIP через Finder и откройте `Murshrut.app`. Сборка содержит версии для Intel и Apple Silicon. Запуск без графического окна проверен на Intel Mac. Подпись ad hoc, нотариального заверения Apple нет. [Инструкция для Mac](docs/MAC.md).
+- **Из исходников.** Скачайте [исходники этой сборки](https://github.com/Kuislij/Game-_no_this_not_a_game/archive/refs/tags/build-a9ec7e1cfa.zip) или клонируйте репозиторий. Импортируйте `project.godot` в [Godot 4.7.2 Standard](https://godotengine.org/download/archive/4.7.2-stable/), дождитесь импорта и нажмите **F5**. Готовые модели включены в проект.
 
-Для скачивания артефактов GitHub Actions нужно войти в GitHub. Архивы хранятся ограниченное время. [Как собрать игру локально](docs/build.md). Готовая игра работает без интернета и редактора.
+[Страница релиза и 12 кадров из игры](https://github.com/Kuislij/Game-_no_this_not_a_game/releases/tag/build-a9ec7e1cfa) · [Как собрать игру локально](docs/build.md). Готовая игра работает без интернета и редактора.
 
 ## Как играть
 
