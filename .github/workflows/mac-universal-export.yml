@@ -1,0 +1,125 @@
+name: macOS Universal export
+on:
+  push:
+    branches: [codex/mac-universal-a9ec7e1cfa]
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    env:
+      GAME_SHA: a9ec7e1cfa5ab4a5c28102ec2cadc5c7e275b1c2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.GAME_SHA }}
+
+      - name: Install Godot 4.7.2 and macOS template
+        run: |
+          cd "$RUNNER_TEMP"
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          curl -fLsS --retry 3 "$release/Godot_v4.7.2-stable_linux.x86_64.zip" -o editor.zip
+          curl -fLsS --retry 3 "$release/Godot_v4.7.2-stable_export_templates.tpz" -o templates.tpz
+          # Digests published with the official godot-builds release assets.
+          sha256sum --check <<'DIGESTS'
+          cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  editor.zip
+          f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz
+          DIGESTS
+          unzip -q editor.zip
+          install -D -m 755 Godot_v4.7.2-stable_linux.x86_64 "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          dest="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable"
+          mkdir -p "$(dirname "$dest")"
+          unzip -q templates.tpz -d "$RUNNER_TEMP/godot-export"
+          mv "$RUNNER_TEMP/godot-export/templates" "$dest"
+          test -s "$dest/macos.zip"
+
+      - name: Verify the published revision and play through both photos
+        run: |
+          test "$(git rev-parse HEAD)" = "$GAME_SHA"
+          godot --headless --audio-driver Dummy --import
+          godot --headless --audio-driver Dummy --fixed-fps 60 --script res://tests/turning.gd
+          godot --headless --audio-driver Dummy --fixed-fps 30 --script res://tests/memory.gd 2>&1 | tee "$RUNNER_TEMP/route.log"
+          grep -q 'Memory OK' "$RUNNER_TEMP/route.log"
+          ! grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/route.log"
+      - name: Export, inspect both Mach-O architectures and preserve file permissions
+        run: |
+          dst="$PWD/build/mac"
+          mkdir -p "$dst/audio/voice/ru"
+          REVISION="${GAME_SHA:0:10}"
+          echo "REVISION=$REVISION" >> "$GITHUB_ENV"
+          printf '%s' "$REVISION" > memory/revision.txt
+          godot --headless --audio-driver Dummy --export-release macOS build/export.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile, struct, plistlib
+          dst = Path("build/mac/Murshrut.app")
+          with zipfile.ZipFile("build/export.zip") as app:
+              for item in app.infolist():
+                  if item.is_dir():
+                      continue
+                  sub = Path(item.filename.split("/", 1)[1])
+                  assert not sub.is_absolute() and ".." not in sub.parts
+                  out = dst / sub
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  out.write_bytes(app.read(item))
+                  out.chmod(item.external_attr >> 16 & 0o777)
+          root = dst / "Contents"
+          meta = plistlib.loads((root / "Info.plist").read_bytes())
+          exe = root / "MacOS" / meta["CFBundleExecutable"]
+          assert exe.stat().st_mode & 0o111 and (root / "_CodeSignature/CodeResources").is_file()
+          assert any(p.stat().st_size > 100000000 for p in (root / "Resources").glob("*.pck"))
+          data = exe.read_bytes()
+          assert struct.unpack_from(">II", data) == (0xcafebabe, 2)
+          arches = set()
+          for i in range(2):
+              cpu, _, pos, size, _ = struct.unpack_from(">IIIII", data, 8 + 20*i)
+              arches.add(cpu)
+              assert pos + size <= len(data)
+              magic, arch, _, _, count = struct.unpack_from("<5I", data, pos)
+              assert magic == 0xfeedfacf and arch == cpu
+              ptr = pos + 32
+              for _ in range(count):
+                  cmd, step = struct.unpack_from("<II", data, ptr)
+                  if cmd == 0x1d:
+                      offset, length = struct.unpack_from("<II", data, ptr+8)
+                      assert offset + length <= size
+                      assert struct.unpack_from(">I",data,pos+offset)[0] == 0xfade0cc0
+                      break
+                  ptr += step
+              else:
+                  raise RuntimeError("Missing embedded signature")
+          assert arches == {0x1000007, 0x100000c}
+          print("x86_64, arm64 and embedded signatures present")
+          PY
+          cp docs/{MAC.md,VOICE.md,ASSETS.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,THAW.md,OPERA_FINISHES.md,OPERA_INTERIOR.md,ARENA_FINISHES.md,SQUARE_SOUND.md,FANS.md,TAKES.md,CAST.md,PRIMA.md} "$dst/"
+          cp art/patrons/README.md "$dst/PATRONS.md"
+          cp art/patrons/textile/README.md "$dst/TEXTILE.md"
+          cp art/grove/README.md "$dst/GROVE.md"
+          cp art/soloist/README.md "$dst/SCULPTURES.md"
+          cp docs/VOICE.md "$dst/audio/voice/ru/README.md"
+          cp assets/OFL.txt "$dst/Nunito-OFL.txt"
+          cp memory/fonts/*-OFL.txt "$dst/"
+          sed 's/Windows x64/macOS Universal/g; s/Murshrut.exe/Murshrut.app/g' docs/PLAY.txt > "$dst/PLAY.txt"
+          echo "$GAME_SHA" > "$dst/COMMIT.txt"
+          source_url=https://raw.githubusercontent.com/godotengine/godot/ed1daf0bf001b61586d9930840f2f1394092c079
+          for file in LICENSE.txt COPYRIGHT.txt; do
+            curl -fLsS --retry 3 "$source_url/$file" -o "$dst/Godot-$file"
+          done
+          cd "$dst"
+          zip -qry "../Murshrut-macOS-Universal-$REVISION.zip" .
+          unzip -tq "../Murshrut-macOS-Universal-$REVISION.zip"
+          sha256sum "../Murshrut-macOS-Universal-$REVISION.zip"
+      - name: Downloadable ZIP preserving executable permissions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: build/Murshrut-macOS-Universal-${{ env.REVISION }}.zip
+          archive: false
+          if-no-files-found: error
