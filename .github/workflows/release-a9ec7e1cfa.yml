@@ -1,0 +1,81 @@
+name: Attach verified builds to the a9ec7e1cfa release draft
+on:
+  push:
+    branches: [codex/release-a9ec7e1cfa]
+    paths: [.github/workflows/release-a9ec7e1cfa.yml]
+
+permissions: {}
+
+jobs:
+  transfer:
+    if: github.repository == 'Kuislij/Game-_no_this_not_a_game' && github.actor == 'Kuislij'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GAME_SHA: a9ec7e1cfa5ab4a5c28102ec2cadc5c7e275b1c2
+      RELEASE_ID: '485059195'
+      TAG: build-a9ec7e1cfa
+    steps:
+      - name: Check both archives against the originals from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          for entry in "17016971724 Murshrut-Windows-x64-a9ec7e1cfa.zip" "17018286643 Murshrut-macOS-Universal-a9ec7e1cfa.zip"; do
+            read -r artifact file <<< "$entry"
+            meta=$(gh api "$api/actions/artifacts/$artifact")
+            jq -e --arg sha "$GAME_SHA" '.workflow_run.head_sha == $sha and .workflow_run.head_branch == "main" and .expired == false' <<< "$meta"
+            gh api "$api/actions/artifacts/$artifact/zip" > "$file"
+            echo "$(jq -r '.digest | sub("^sha256:";"")' <<< "$meta")  $file" | sha256sum --check
+            unzip -tq "$file"
+            test "$(unzip -p "$file" COMMIT.txt)" = "$GAME_SHA"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile,struct,hashlib,plistlib
+          base=Path('.')
+          expected='a9ec7e1cfa5ab4a5c28102ec2cadc5c7e275b1c2'
+          for p in sorted(base.glob('*.zip')):
+           print(p.name,p.stat().st_size)
+           with zipfile.ZipFile(p) as z:
+            paths=z.namelist()
+            assert z.testzip()==None
+            assert all(not n.startswith('/') and '..' not in n.split('/') and not n.lower().startswith('private/') for n in paths)
+            if 'Screens' in p.name:
+             imgs=[n for n in paths if n.endswith('.png')]
+             assert imgs and all(z.read(n).startswith(b'\x89PNG') for n in imgs)
+             print(len(imgs),'Screenshots',imgs)
+             continue
+            assert z.read('COMMIT.txt').decode().strip()==expected
+            assert {'PLAY.txt','Godot-LICENSE.txt','Godot-COPYRIGHT.txt','ASSETS.md'}.issubset(paths)
+            if 'Windows' in p.name:
+             with z.open('Murshrut.exe') as exe:
+              data=exe.read(2048)
+              assert data[:2]==b'MZ'
+              offset=struct.unpack_from('<I',data,60)[0]
+              assert data[offset:offset+6]==b'PE\x00\x00\x64\x86'
+              print('PE x64 / revision',expected)
+            else:
+             app='Murshrut.app/Contents/'
+             exe=app+'MacOS/'+plistlib.loads(z.read(app+'Info.plist'))['CFBundleExecutable']
+             assert (z.getinfo(exe).external_attr>>16)&0o111 and app+'_CodeSignature/CodeResources' in paths
+             with z.open(exe) as f: data=f.read(96)
+             assert struct.unpack_from('>II',data)==(0xcafebabe,2)
+             assert {struct.unpack_from('>I',data,i)[0] for i in [8,28]}=={0x1000007,0x100000c}
+             print('arm64 + x86_64 / revision',expected)
+          print('All checks passed')
+          PY
+      - name: Attach the unchanged ZIPs without publishing the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" |
+            jq -e --arg tag "$TAG" --arg sha "$GAME_SHA" '.draft and .tag_name == $tag and .target_commitish == $sha'
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" Murshrut-Windows-x64-a9ec7e1cfa.zip Murshrut-macOS-Universal-a9ec7e1cfa.zip
