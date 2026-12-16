@@ -12,11 +12,12 @@ const ROAM := ["park","climb","back","row"]
 const PHOTO := ["still","victory"]
 const CUTS := {"bow":"wide","curtain":"show","flash":"back","eyes":"arena_wake","arena_wake":"row","wide":"climb","paper":"dawn"}
 const LENGTH := {"bow":6.2,"curtain":WindowEntry.LENGTH,"flash":1.45,"eyes":4.3,"paper":5.5,
-	"wide":Waking.STREET+Waking.DURATION,"arena_wake":Waking.SEAT+Waking.DURATION}
+	"wide":Waking.STREET+Waking.DURATION,"arena_wake":Waking.AISLE+Waking.DURATION}
 
 var park := Park.new()
 var emerge := preload("res://memory/winter/reveal.gd").new()
 var action_from:=Vector3.ZERO
+var window_path:Curve3D
 var contact:=Vector3.ZERO
 var place
 var flashes
@@ -202,6 +203,7 @@ func _enter(next: String):
 	if waking and waking.blend>0. and next in ROAM:
 		player.pose(0.)
 	waking=null
+	window_path=null
 	phase = next
 	t = 0
 	finder = false
@@ -315,9 +317,7 @@ func _step(at: Vector3,heading: float):
 func _land(at: Vector3):
 	if sky: sky.scatter(at,true)
 	sound.cue("seat" if place is Arena else "landing",-4)
-	if phase=="row":
-		_enter("pan")
-	elif phase=="climb" and step<place.steps.size() and at.distance_to(place.steps[step])<0.12:
+	if phase=="climb" and step<place.steps.size() and at.distance_to(place.steps[step])<0.12:
 		step+=1
 		player.pitch = -0.12 if step<place.steps.size() else -0.24
 
@@ -333,8 +333,8 @@ func _objective():
 				jump_ok = player.can_land(goal)
 				return
 		"row":
-			goal = place.seat
-			jump_ok = player.can_land(goal)
+			goal = place.viewpoint
+			near = player.position.distance_to(goal) < .84
 			return
 		_: return
 	near = player.position.distance_to(goal) < (0.82 if phase=="climb" else 1.38)
@@ -648,7 +648,7 @@ func key(k: int):
 		if phase=="iron":
 			_enter("wake")
 		elif near and player.jump<0:
-			_enter({"park":"bow","back":"eyes","climb":"curtain"}[phase])
+			_enter({"park":"bow","back":"eyes","climb":"curtain","row":"pan"}[phase])
 
 func _input(e):
 	if saving:

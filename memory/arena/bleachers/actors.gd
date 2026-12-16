@@ -1,6 +1,7 @@
 extends RefCounted
 ## Отдельная постановка болельщиков, которых кот видит вблизи.
 ## Угол сгиба голени, поворот корпуса и точки рук привязаны к часам матча.
+const Terrace := preload("res://memory/arena/terrace.gd")
 const Loom := preload("res://memory/arena/knit.gd")
 const CAST := preload("res://memory/arena/bleachers/tailor.glb")
 const WHISTLE := 2.35
@@ -8,6 +9,8 @@ const JERSEY := [2,4,0,3,5,1,2,4,0,1,3,5,2,3,1,0,3]
 const RESPONSE := [0,2,1,3,0,2,1,2,0,3,1,2,3,0,1,3,0]
 const HEIGHT := [.991,1.036,.947,1.077,.978,1.005]
 const BUILD := [.892,1.046,.878,.991,1.044,1.]
+const FRONT := [1,3,5,0,2,1,4,0,3,5,2,4,1,4,5,0,1]
+const GESTURE := [3,0,2,0,3,2,2,0,3,0,2,3,2,0,2,1,3]
 var library := {}
 var individual: Array[ShaderMaterial] = []
 var sleeves := {}
@@ -30,10 +33,12 @@ func _init() -> void:
 
 func cast(at:Vector3,id:int,pose:int) -> Vector2i:
 	var seat := roundi(at.x/.6)
-	if at.y>.4 and seat>=-12 and seat<=4:
-		return Vector2i(JERSEY[seat+12],RESPONSE[seat+12])
-	if at.y==0 and seat>=1 and seat<=4:
-		return Vector2i([4,5,0,1][seat-1],[0,2,1,3][seat-1])
+	if seat>=Terrace.FIRST_DETAIL and seat<=Terrace.LAST_DETAIL:
+		var index := seat-Terrace.FIRST_DETAIL
+		if at.y>.4:
+			return Vector2i(JERSEY[index],RESPONSE[index])
+		if at.y==0:
+			return Vector2i(FRONT[index],GESTURE[index])
 	if at.y< -1. and absi(seat)<=4:
 		return Vector2i(3 if seat==-4 else id,pose if absi(seat)!=3 else (3 if seat>0 else 2))
 	return Vector2i(-1,-1)
@@ -73,12 +78,12 @@ func dress(f,id:int,clothes:ShaderMaterial,legs:MeshInstance3D) -> void:
 		return
 	f.pivot.position.x=seat*.6+.016*sin(f.phase)
 	if f.row>0:
-		# The tread starts at z=.634. Leave >35 mm even for splayed shoes.
-		f.pivot.position.z=.974+.012*sin(f.phase*.711)
+		# Allow toes to overhang the chair while keeping both feet on the tread.
+		f.pivot.position.z=Terrace.ROW_Z+.974+.012*sin(f.phase*.711)
 		f.pivot.rotation.y=.122*sin(f.phase)
 	else:
-		f.pivot.position.z=-.367 if f.starts_seated else -.391
-		f.pivot.rotation.y=.037*sin(f.phase)
+		f.pivot.position.z=Terrace.ROW_Z-(.367 if f.starts_seated else .391)
+		f.pivot.rotation.y=.081*sin(f.phase)
 	f.pivot.scale=Vector3(1.,1.,1.)*(.974+.028*sin(f.phase*4.))
 	f.pivot.scale.y=1. if f.starts_seated else HEIGHT[id]+.018*cos(f.phase)
 	f.pants=lower.duplicate() if f.starts_seated else lower
@@ -201,14 +206,14 @@ func _hands(f,t:float,cheer:float,pulse:float,seated:float,offset:Vector3,lean:f
 		_bend(f,j,target,wrist)
 
 func _greeting(f,clock:float,look:float) -> void:
-	# A brief glance along the aisle as the camera passes the two empty seats.
+	# A brief glance down the aisle as the cat approaches.
 	f.head.rotation=f.head.rotation.lerp(Vector3(-.413,1.18,.042*cos(clock*2.7)),look)
 	var glove:Node3D=f.arms[2]
 	var base:=glove.basis
 	base.x*=-1.
 	var hand:=glove.position+base*Vector3(0,.082,.022)
 	var turn:=Basis(Vector3.UP,1.18)*Basis(Vector3.RIGHT,-.55+.41*sin(11.*clock))
-	var salute:=Vector3(-.475,1.039+.046*sin(8.7*clock),.209+.072*cos(11.*clock))
+	var salute:=Vector3(-.226,1.064+.046*sin(8.7*clock),-.163+.05*cos(11.*clock))
 	_bend(f,0,hand.lerp(salute,look),base.slerp(turn,look))
 
 func embrace(clock:float,after:float) -> void:
@@ -257,7 +262,8 @@ func act(f,clock:float,after:float,aisle_x:float=-10.) -> void:
 	var seated:=0.
 	var lean:=0.
 	if f.starts_seated:
-		var rise:=smoothstep(.032 if f.stall==1 else .243,.617 if f.stall==1 else .812,beat)
+		var delay:=.098+.091*sin(phase)+.029*absi(f.stall)
+		var rise:=smoothstep(delay,delay+.614+.073*cos(phase),beat)
 		seated=1.-rise
 		lean=.222*seated+.36*sin(PI*rise)
 		cheer*=rise

@@ -6,6 +6,7 @@ const AnimationPreview=preload("res://memory/cat/tabby/animation_preview.gd")
 @onready var coat_root:Node3D=$Ember
 @onready var rig:Skeleton3D=$Ember/EmberRig/Skeleton3D
 var preview:AnimationPreview
+var corner:=preload("res://memory/cat/tabby/cornering.gd").new()
 var pendant=preload("res://memory/cat/tabby/suspension.gd").new()
 var coat:ShaderMaterial
 var index:Dictionary={}
@@ -391,10 +392,12 @@ func pose(dt:float,target:float,jump:float,action:String,posture:=Callable()):
 	expression(dt,jump)
 	if preview:
 		var was_playing := preview.weight == 1.0
-		preview.advance(dt,speed,jump < 0.0 and action.is_empty() and after_landing > 0.115)
+		var ground:=jump<0. and action.is_empty() and after_landing>.115
+		var clip_speed:=corner.advance(self,dt,ground)
+		preview.advance(dt,clip_speed,ground)
 		if preview.weight == 1.0:
 			# Keep the entire cycle on one support plane despite character
-			# collision margin changes. Never adjust individual animated feet.
+			# collision margin changes, before applying horizontal paw anchors.
 			surface_level = legs[0].support(global_position).y - global_position.y
 			body_shadow.position = Vector3(0.,surface_level+.0016,0.)
 			preview.apply_pose(self)

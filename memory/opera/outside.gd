@@ -210,10 +210,17 @@ func _install_stonework() -> void:
 			item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 var _wing:CollisionShape3D
+var _lip:CollisionShape3D
 
 func _front() -> void:
 	solid(Vector3(0,9,-30),Vector3(44,18,60))
 	_wing=_body.get_child(-1)
+	# Taper the approach to the projecting moulding. Guide the walking
+	# capsule clear of the brass trim, including room for the front toes.
+	for side in [-1,1]:
+		solid(Vector3(22.43,3.449,-9.6+.835*side),Vector3(.291,.138,.320),Basis(Vector3.UP,-side*.284))
+	solid(Vector3(22.307,3.449,-9.6),Vector3(.614,.138,1.46))
+	_lip=_body.get_child(-1)
 	preload("res://memory/opera/architecture/facade.gd").mount(self,_surface(SLAB),_surface(LIT))
 
 func _walkway() -> void:
@@ -337,9 +344,7 @@ func _side_windows() -> void:
 	_open_window()
 	_root = Transform3D.IDENTITY
 
-# Keep the climb collision exactly as before until the player commits to
-# the crossing. Then replace only the 1.6 m behind the side window and
-# support the four paws on the same height as the inner sill.
+# Open the recess and use the exact landing surface for the crossing.
 func open_casement() -> void:
 	_wing.shape.size.x=42.4
 	_wing.position.x=-.8
@@ -349,7 +354,8 @@ func open_casement() -> void:
 		solid(Vector3(21.2,9.,(z+end)*.5),Vector3(1.6,18.,absf(end-z)))
 	solid(Vector3(21.2,1.759,-9.6),Vector3(1.6,3.518,1.424))
 	solid(Vector3(21.2,12.2,-9.6),Vector3(1.6,11.6,1.424))
-	solid(Vector3(22.196,3.478,-9.6),Vector3(.392,.08,1.424))
+	_lip.shape.size=Vector3(.392,.08,1.424)
+	_lip.position=Vector3(22.196,3.478,-9.6)
 
 # Recess the rehearsal backdrop beyond the landing, with a returned
 # timber lining and a flush, brass-edged sill over the outer moulding.

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // Linear data. Red carries sRGB luminance, green inverse roughness, blue occlusion.
+uniform float row_z;
 uniform sampler2D cast_cra : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D cast_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 p;
@@ -40,7 +41,7 @@ void fragment() {
 	float tangent = .34;
 	float offset = (fract((p.x+.60)/2.4+.5)-.5)*2.4;
 	float lens = max(.0,abs(offset)-.071);
-	vec3 delta = vec3(lens,p.y-.17,p.z-.59);
+	vec3 delta = vec3(lens,p.y-.17,p.z-row_z-.59);
 	float light = .212/(1.+29.*dot(delta,delta));
 	light *= 1.-smoothstep(.07,.20,delta.y);
 	light *= smoothstep(-.037,.12,dot(n,-delta)+.084);
@@ -68,13 +69,12 @@ void fragment() {
 		color = mix(color,vec3(.915,.681,.263)*(.77+.49*raw.r),stripe);
 		rough = mix(rough,.615,stripe);
 		tangent *= 1.-stripe*.4;
-		float riser = p.y < .1 ? .634 : 1.448;
+		float riser = row_z+(p.y < .1 ? .634 : 1.448);
 		shade *= .68+.32*smoothstep(.0,.14,abs(p.z-riser));
 		float x = abs(fract(p.x/.6+.5)-.5)*.6;
-		float foot = segment_distance(vec2(x-.185,p.z-(p.y>.1 ? 1.19 : .0)),.031,.217);
+		float foot = segment_distance(vec2(x-.185,p.z-row_z-(p.y>.1 ? 1.19 : .0)),.031,.217);
 		float rail = length(vec2((fract(p.x/1.35)-.5)*1.35,p.z+.724));
-		bool seat = p.x>-.305 || abs(p.x+5.4)<.305 || p.x< -7.51 || p.y>.1;
-		float proximity = seat ? min(foot,rail) : rail;
+		float proximity = min(foot,rail);
 		shade *= .66+.34*smoothstep(.016,.109,proximity);
 	} else {
 		shade *= .56+.262*smoothstep(.001,.08,p.y);

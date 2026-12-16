@@ -53,12 +53,22 @@ func run():
 	var clearance:=INF
 	var worst:=0.
 	var inside:=false
+	var last:Vector3=p.position
+	var yaw:float=p.hero.rotation.y
+	var still:=.0
+	var travel:=.0
 	var rig:Skeleton3D=p.hero.preview.rig
 	for frame in 300:
 		g._process(1./60.)
 		if g.phase!="curtain":break
-		if g.t<Entry.LEAP:continue
-		if g.t<Entry.LAND:
+		if g.t<Entry.LEAP:
+			var move:=last.distance_to(p.position)
+			var angle:=absf(angle_difference(yaw,p.hero.rotation.y))
+			if move<.001:still+=angle
+			yaw=p.hero.rotation.y
+			last=p.position
+			if yaw>deg_to_rad(15.) and yaw<deg_to_rad(75.):travel+=move
+		elif g.t<Entry.LAND:
 			for side in ["_l","_r"]:
 				var elbow:=rig.get_bone_global_pose(rig.find_bone("elbow"+side)).origin
 				var wrist:=rig.get_bone_global_pose(rig.find_bone("wrist"+side)).origin
@@ -71,10 +81,14 @@ func run():
 			back=maxf(back,v.x)
 			if v.x<22.395:
 				clearance=minf(clearance,v.y-3.518)
+			elif v.x<22.477:
+				clearance=minf(clearance,v.y-3.431)
 		if g.t<Entry.FADE and back<21.52:inside=true
 	check(g.phase=="show" and inside,"Fade began before the tail crossed the wall")
+	check(still<deg_to_rad(5.) and travel>.11,"Cat pivots in place before jumping")
 	check(clearance>-.002,"A foot clips the inner sill")
 	check(worst<deg_to_rad(52.),"A foreleg folds back on itself in the air")
+	print("Opera turn · %.1f cm between 15 and 75 degrees, %.1f degrees stationary"%[travel*100.,rad_to_deg(still)])
 	print("Opera crossing · clearance %.1f mm, peak wrist bend %.1f deg, tail inside %s"%[clearance*1000.,rad_to_deg(worst),inside])
 	g.queue_free()
 	await process_frame

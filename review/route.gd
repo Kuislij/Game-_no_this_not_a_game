@@ -91,6 +91,8 @@ func begin(episode, export_path:=""):
 				if t>1.92: snap("03-reveal")
 				if t>2.42:
 					snap("03-wake")
+			"arena_wake":
+				if t>.84:snap("04-arena-wake")
 			"park","climb","back","row":
 				if t>0.9:
 					snap("04-"+game.phase)
@@ -98,8 +100,12 @@ func begin(episode, export_path:=""):
 				if game.phase=="back" and (game.shots.size()!=1 or game.shots[0]!=first or game.park.prints.get_child_count()<10):
 					fail("Lost tracks or first print")
 					break
-				if game.phase=="row" and t>1.0 and realtime:
-					frame_times.append(Time.get_ticks_usec()-last_frame)
+				if game.phase=="row":
+					if game.jump_ok or p.jump>=0. or absf(p.position.y)>.01:
+						fail("Unexpected jump or raised support in the aisle")
+						break
+					if t>1.0 and realtime:
+						frame_times.append(Time.get_ticks_usec()-last_frame)
 				last_frame = Time.get_ticks_usec()
 				if p.jump>=0:
 					if p.jump>0.54:
@@ -117,6 +123,9 @@ func begin(episode, export_path:=""):
 				if t<hold or t<(6.6 if realtime else 1.2):
 					continue
 				if game.near:
+					if game.phase=="climb" and game.step!=game.place.steps.size():
+						fail("Skipped a landing on the way to the window")
+						break
 					snap("07-"+game.phase)
 					game.key(KEY_E)
 				elif game.jump_ok:
@@ -209,7 +218,7 @@ func begin(episode, export_path:=""):
 	await get_tree().process_frame
 	await get_tree().create_timer(0.35).timeout
 	if not failed:
-		print("Two exposures complete." if demo else "Memory OK: two returns, six landings, two exposures, pause, notes, album, restart.")
+		print("Two exposures complete." if demo else "Memory OK: two returns, five landings, two exposures, pause, notes, album, restart.")
 	get_tree().quit(1 if failed else 0)
 
 func click(button):

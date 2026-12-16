@@ -2,7 +2,7 @@ extends RefCounted
 ## The two arrivals share the same curl. The spine unwinds against planted
 ## haunches, then the forepaws take weight and the hindquarters follow.
 const STREET := 5.55
-const SEAT := .47
+const AISLE := .47
 const DURATION := 5.05
 const TURN := Basis(Vector3.FORWARD,Vector3.UP,Vector3.RIGHT)
 var cat
@@ -18,7 +18,7 @@ func _init(actor):
 
 func play(g,dt:float):
 	stadium=g.phase=="arena_wake"
-	t=g.t-(SEAT if stadium else STREET)
+	t=g.t-(AISLE if stadium else STREET)
 	blend=1.-smoothstep(3.50,4.24,t)
 	floor_y=g.place.spawn.y-g.player.position.y+.00042
 	cat.pose(dt,0.,-1.,"",_pose if blend>0. else Callable())
@@ -143,13 +143,9 @@ func _fore(s:float,chest:Vector3,rot:Basis,turn:float,stretch:float,push:float):
 	var step:=smoothstep(1.22+s*.19,2.18+s*.19,t)
 	var forward:=Basis(Vector3.UP,1.48*(1.-turn))
 	var flat:=Basis(Vector3.UP,1.48*(1.-turn)+(.59+.22*s)*(1.-step))
-	var at:=shoulder+forward*Vector3(-s*.010,0.,-.037-(.023 if stadium else .041)*stretch)
+	var at:=shoulder+forward*Vector3(-s*.010,0.,-.037-.041*stretch)
 	at.y=lerpf(.030,.039,push)+.013*sin(PI*step)
 	at=at.lerp(Vector3(s*.046,.039,-.126+s*.011),smoothstep(2.32+s*.10,3.09+s*.10,t))
-	if stadium:
-		# Stop on the gently raised front edge of the moulded seat.
-		at.z=maxf(-.161,at.z)
-		at.y+=.027*pow(maxf(.0,.051-at.z)/.257,4.)
 	_pair(arm,"elbow"+side,wrist,shoulder,at,rot,Vector3(s*.21,0.,1.))
 	var pad:=forward.slerp(flat,.52)*Basis(Vector3.RIGHT,.61*(1.-push))
 	_place(wrist,at,pad)

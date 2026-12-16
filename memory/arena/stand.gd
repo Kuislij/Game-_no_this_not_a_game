@@ -1,8 +1,8 @@
 extends Node3D
 ## Локальный ноль — площадка у выхода на трибуну. Ось Z идёт вдоль поля.
 
-var spawn := Vector3(-5.4, 0.46, 0.0)
-var seat := Vector3(0.0, 0.46, 0.0)
+var spawn := Vector3(-5.4, 0.0, 0.0)
+var viewpoint := Vector3(0.0, 0.0, -0.34)
 var eye := Vector3(0.0, 0.82, -0.22)
 var look := Vector3(0.0, -4.5, -87.5)
 var bowl := preload("res://memory/arena/bowl.gd").new()
@@ -81,16 +81,16 @@ func _aisle() -> void:
 	_solid(Vector3(-2.7, -0.16, 0), Vector3(7.5, 0.32, 1.8))
 	for sign_x in [-1, 1]:
 		_solid(Vector3(-2.7 + 3.55 * sign_x, 0.38, 0.0), Vector3(0.1, 1.3, 1.8), 2)
-		_solid(Vector3(-2.7, 0.38, 0.74 * sign_x), Vector3(7.5, 1.3, 0.1), 2)
+	# Лапы останавливаются перед обувью. Камере оставляем место до края
+	# сиденья, иначе при повороте к полю она прижимается к спине кота.
+	_solid(Vector3(-2.7, .38, -.73), Vector3(7.5, 1.3, .1), 2)
+	_solid(Vector3(-2.7, .38, .34), Vector3(7.5, 1.3, .1), 2)
+	_solid(Vector3(-2.7, .35, .725), Vector3(7.5, .92, .1))
+	# При крутом взгляде сверху в кадр не должны попадать поднятые руки.
+	_solid(Vector3(-2.7, 1.36, .51), Vector3(7.5, 1.14, .1))
 	var terrace := preload("res://memory/arena/terrace.gd").new()
 	add_child(terrace)
 	terrace.build()
-	for at in [spawn, seat]:
-		var p := Vector3(at.x, 0.41, 0.0)
-		var size := Vector3(0.57, 0.10, 0.53)
-		_solid(p, size)
-		_solid(Vector3(at.x,0.17,0), Vector3(.50,.34,.49), 2)
-		_solid(p + Vector3(0.0, 0.21, 0.305), Vector3(0.57, 0.47, 0.075))
 
 func _scenery() -> void:
 	add_child(bowl)

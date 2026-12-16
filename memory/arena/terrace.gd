@@ -2,6 +2,10 @@ extends Node3D
 ## Литой пластик, нумерация на овальных вставках, металл каркаса и барьера.
 const HARDWARE := preload("res://memory/arena/structure/Terrace.glb")
 const DARK := Color("222434")
+# Отступ первого ряда от оси прохода и места, видимые вблизи.
+const ROW_Z := 1.08
+const FIRST_DETAIL := -12
+const LAST_DETAIL := 4
 var floor_material := ShaderMaterial.new()
 
 func _seating(layout: PackedVector3Array, seat: Mesh, surface: Material, shadows := true) -> void:
@@ -35,12 +39,26 @@ func _label_at(p: Vector3, caption: String) -> void:
 	signpost.font_size = 60
 	signpost.outline_size = 0
 	signpost.modulate = DARK
-	signpost.position = p+Vector3(0,.839,.236)
-	signpost.rotation_degrees = Vector3(-6.28,180.,0.)
+	signpost.position = p+Vector3(0,.834,.239)
+	signpost.rotation_degrees = Vector3(0.,180.,0.)
 	add_child(signpost)
+
+# Удлиняем только плоскую часть плиты. Скругление переднего края остаётся
+# у ограждения, подступенки и крепления смещаются вместе с креслами.
+func _tread(cast: Mesh) -> Mesh:
+	var arrays := cast.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		if points[i].z < -.6:
+			points[i].z -= ROW_Z
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var tread := ArrayMesh.new()
+	tread.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return tread
 
 func build() -> void:
 	floor_material.shader = preload("res://memory/arena/stone.gdshader")
+	floor_material.set_shader_parameter("row_z",ROW_Z)
 	floor_material.set_shader_parameter("cast_cra",preload("res://memory/arena/terrace/cast_cra.jpg"))
 	floor_material.set_shader_parameter("cast_n",preload("res://memory/arena/terrace/cast_n.jpg"))
 	var kit := HARDWARE.instantiate()
@@ -54,7 +72,6 @@ func build() -> void:
 	var rear := PackedVector3Array()
 	var outer := PackedVector3Array()
 	var distant := PackedVector3Array()
-	var landing := PackedVector3Array()
 	var cast := PackedVector3Array()
 	var posts := PackedVector3Array()
 	var guides := PackedVector3Array()
@@ -65,34 +82,29 @@ func build() -> void:
 	surface.set_shader_parameter("steel_cra",preload("res://memory/arena/terrace/steel_cra.jpg"))
 	surface.set_shader_parameter("steel_n",preload("res://memory/arena/terrace/steel_n.jpg"))
 	for i in range(-19,20):
-		var p := Vector3(i*.60,.0,.0)
-		if i in [-9,0]:
-			landing.append(p)
-			_label_at(p,"%02d" % (i+18))
-		elif i>0 and i<=5:
-			front.append(p)
-		elif i>5 or i < -12:
-			outer.append(p)
+		var p := Vector3(i*.60,.0,ROW_Z)
 		var behind := p+Vector3(0,.47,1.19)
-		if i>=-11 and i<=4:
+		if i >= FIRST_DETAIL and i <= LAST_DETAIL:
+			front.append(p)
 			rear.append(behind)
+			_label_at(p,"%02d" % (i+20))
 		else:
+			outer.append(p)
 			distant.append(behind)
 	for i in range(-10,10):
-		var section := Vector3((i+.5)*1.2,0,0)
+		var section := Vector3((i+.5)*1.2,0,ROW_Z)
 		cast.append(section)
 		if i % 2:
 			guides.append(section)
 	for i in range(-8,8):
 		posts.append(Vector3((i+.5)*1.35,0,-.724))
-	_seating(landing,parts["Perch"],surface)
 	_seating(front,parts["RowSeat"],surface)
 	_seating(rear,parts["RaisedSeat"],surface)
 	# За ближайшими зрителями видны только контуры. Тени скрытых каркасов
 	# не попадают в каскады направленного света поверх основных кресел.
 	_seating(outer,parts["Outer"],surface,false)
 	_seating(distant,parts["Far"],surface,false)
-	_seating(cast,parts["Cast"],floor_material)
+	_seating(cast,_tread(parts["Cast"]),floor_material)
 	_seating(cast,parts["Nosings"],surface)
 	_seating(guides,parts["Marker"],surface)
 	_seating(posts,parts["Barrier"],surface)

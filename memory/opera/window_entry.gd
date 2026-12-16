@@ -1,9 +1,10 @@
 extends RefCounted
 ## A low bound onto the walnut sill, followed by a walk into the lit passage.
 ## Positions are relative to the interaction marker on the snow.
-const LIP := Vector3(.111,.002,0.)
+const LIP := Vector3(.076,.002,0.)
 const LANDING := Vector3(-.69,.139,0.)
 const INSIDE := Vector3(-1.865,.139,-.14)
+const STOP := 1.28
 const LEAP := 1.59
 const LAND := 2.12
 const WALK := 2.36
@@ -12,30 +13,75 @@ const LENGTH := 4.26
 
 static func start(g):
 	g.place.open_casement()
+	g.window_path=_approach(g.action_from-g.place.window,-g.player.hero.global_basis.z)
 	g.player.velocity=Vector3.ZERO
 	g.player.action_left=0.
 	g.player.goal=g.place.window+LANDING
 
+# Meet the sill along a tangent, making the turn during the last two
+# steps on the snow. Mirror the arc for an approach from the other end.
+static func _approach(origin:Vector3,facing:Vector3)->Curve3D:
+	var path:=Curve3D.new()
+	path.bake_interval=.005
+	var side:=signf(origin.z)
+	if absf(origin.z)<.035:side=-1. if facing.z>.0 else 1.
+	var launch:=LIP
+	launch.z=side*minf(.0,absf(origin.z)-.285)
+	# If already lined up, take the remaining step straight onto the mark.
+	if absf(origin.z)<.22 and facing.x<-.75:
+		launch.z=origin.z
+		launch.x=minf(origin.x,launch.x)
+		path.add_point(origin)
+		path.add_point(launch)
+		return path
+	var axis:=(LANDING-launch).slide(Vector3.UP).normalized()
+	var back:=Vector3(axis.z,0.,-axis.x)*side
+	var radius:=clampf(.35*absf(origin.z-launch.z),.105,.164)
+	var corner:=launch+(back-axis)*radius
+	var approach:=corner-origin
+	var handle:=minf(approach.length()*.29,absf(approach.z)*.37)
+	var course:=approach.slide(Vector3.UP).normalized()
+	var heading:=course.rotated(Vector3.UP,clampf(course.signed_angle_to(facing,Vector3.UP),-.27,.27))
+	path.add_point(origin,Vector3.ZERO,heading*handle)
+	# Quarter circle with matching entry and exit tangents.
+	path.add_point(corner,back*handle,-back*radius*.552285)
+	path.add_point(launch,-axis*radius*.552285)
+	return path
+
+static func _tangent(path:Curve3D,d:float,leap_yaw:float)->float:
+	var length:=path.get_baked_length()
+	if length<.099:return leap_yaw
+	var ahead:=path.sample_baked(minf(length,d+.067),true)
+	var behind:=path.sample_baked(maxf(.0,d-.043),true)
+	var yaw:=atan2(behind.x-ahead.x,behind.z-ahead.z)
+	return lerp_angle(yaw,leap_yaw,smoothstep(maxf(.0,length-.065),length,d))
+
 static func play(g,dt:float):
 	var p=g.player
 	var t:float=g.t
-	var launch:Vector3=g.place.window+LIP
+	var path:Curve3D=g.window_path
+	var launch:Vector3=g.place.window+path.get_point_position(path.point_count-1)
 	var to:Vector3=g.place.window+LANDING
+	var leap_yaw:=atan2(launch.x-to.x,launch.z-to.z)
 	if t<LEAP:
-		# Finish the last steps on the snow, then turn the shoulders
-		# and transfer weight onto the hind paws before springing.
-		var approach:Vector3=launch-g.action_from
-		var yaw:=atan2(-approach.x,-approach.z) if approach.length()>.05 else PI*.5
-		var turn:=smoothstep(.72,1.34,t)
-		p.hero.rotation.y=lerp_angle(p.hero.rotation.y,lerp_angle(yaw,PI*.5,turn),maxf(turn,1.-exp(-dt*12.)))
+		# Keep the approach velocity continuous when E is pressed mid-stride.
+		# Ease to rest by arc length. Camera frame rate never sets the speed.
+		var length:=path.get_baked_length()
+		var u:=minf(t/STOP,1.)
+		var d:=length*smoothstep(.0,1.,u)+minf(p.speed*STOP,1.25*length)*u*(1.-u)*(1.-u)
+		var yaw:=_tangent(path,d,leap_yaw)
+		var rate:=5.2*smoothstep(.0,.13,t)
+		p.hero.rotation.y=rotate_toward(p.hero.rotation.y,yaw,dt*rate)
+		var future:=_tangent(path,minf(length,d+.105),leap_yaw)
+		p.hero.corner.look=angle_difference(p.hero.rotation.y,future)
 		if t>=LEAP-.145:p.gesture("crouch",.20)
-		g._direct(g.action_from.lerp(launch,smoothstep(.0,1.12,t)),dt)
+		g._direct(g.place.window+path.sample_baked(d,true),dt)
 		_roll(p.hero,g.place.window.y)
 		return
 	if t-dt<LEAP:g.sound.cue("fabric")
 	if t<LAND:
 		var u:=(t-LEAP)/(LAND-LEAP)
-		p.hero.rotation.y=PI*.5
+		p.hero.rotation.y=lerp_angle(leap_yaw,PI*.5,smoothstep(.2,.82,u))
 		p.position=launch.lerp(to,lerpf(u,smoothstep(.0,1.,u),.54))
 		p.position.y=lerpf(launch.y,to.y,u)+.205*4.*u*(1.-u)
 		p.hero.pose(dt,0.,u,"",_carry.bind(p.hero.preview,u))
@@ -127,6 +173,7 @@ static func camera(g,_dt:float):
 	var arc:=Vector3(.533,.518,1.119).lerp(Vector3(.568,.29,.868),approach)
 	# Pan with the jump but keep the lens on its own smooth rail. Move
 	# through the lace behind the tail and drift to the cat's right.
+	arc.x+=.115*sin(PI*approach)
 	arc=arc.lerp(Vector3(.116,.532,.244),through)
 	arc.x-=.976*inside
 	arc.z+=.253*smoothstep(3.21,LENGTH,t)

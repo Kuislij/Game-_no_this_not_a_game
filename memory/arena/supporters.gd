@@ -1,6 +1,7 @@
 extends Node3D
 ## Два ближайших ряда объёмны. Плечо, локоть и запястье тянутся к шарфу
 ## в пространстве болельщика. Один источник времени — постановка эпизода.
+const Terrace := preload("res://memory/arena/terrace.gd")
 const Wardrobe := preload("res://memory/arena/wardrobe.gd")
 const Loom := preload("res://memory/arena/knit.gd")
 
@@ -53,12 +54,15 @@ func build() -> void:
 		fabric.append(material)
 		wardrobes.append(atelier.look(i,loom.make(i,material)))
 	for i in range(-19,20):
-		# Зазор у стартового места оставляет пространство пружине камеры.
-		if i >= 1 or i < -12:
-			_fan(Vector3(i*.6,0,-.323), abs(i)%4, -1)
-		_fan(Vector3(i*.6,.47,.843), posmod(i+1,4), -1)
+		if i >= 1 or i < Terrace.FIRST_DETAIL:
+			_fan(Vector3(i*.6,0,Terrace.ROW_Z-.323), abs(i)%4, -1)
+		_fan(Vector3(i*.6,.47,Terrace.ROW_Z+.843), posmod(i+1,4), -1)
 		if abs(i)>1:
 			_fan(Vector3(i*.60,-1.602,-3.11), 1 if abs(i)==2 else 3 if abs(i)==4 else 2, 5 if i==-2 else 0 if i==2 else -1)
+	# Добавляем новых зрителей последними, чтобы случайный выбор одежды
+	# и жестов сохранился для тех, кто попадает в кадр после гола.
+	for i in range(Terrace.FIRST_DETAIL,1):
+		_fan(Vector3(i*.6,0,Terrace.ROW_Z-.367),0,-1)
 	for row: Row in batches.values():
 		row.instances.instance_count = row.capacity
 	racks.clear()
@@ -192,8 +196,8 @@ func tick(clock: float, after_goal: float) -> void:
 		row.used = 0
 	for f in crowd:
 		var pos := f.pivot.position
-		# При свободном вращении камеры ближайший зритель не загораживает кота.
-		f.pivot.visible = absf(camera_at.x-pos.x)>.48 or absf(camera_at.z-pos.z)>.51
+		# Камера останавливается перед коленями сидящих, их скрывать не нужно.
+		f.pivot.visible = f.starts_seated or absf(camera_at.x-pos.x)>.48 or absf(camera_at.z-pos.z)>.51
 		if not f.pivot.visible:
 			continue
 		if f.variant>=0:

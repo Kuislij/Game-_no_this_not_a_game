@@ -31,6 +31,16 @@ func _still(tag: String) -> void:
 			if FileAccess.file_exists(before):
 				Image.load_from_file(before).save_webp("res://build/arena/previous_"+tag+".webp",true,.87)
 
+func _full_rows() -> bool:
+	var seats := {}
+	for fan in stand.fans.crowd:
+		var at:Vector3=fan.pivot.position
+		if at.y < 0.:continue
+		var place:=Vector2i(roundi(at.x/.6),roundi(at.y/.47))
+		if seats.has(place) or absi(place.x)>19 or place.y not in [0,1]:return false
+		seats[place]=true
+	return seats.size()==78
+
 func _walk() -> bool:
 	var player := preload("res://memory/player.tscn").instantiate()
 	root.add_child(player)
@@ -39,7 +49,7 @@ func _walk() -> bool:
 	player.pitch = -.29
 	player.view.make_current()
 	var dt := 1.0 / Engine.physics_ticks_per_second
-	var launched := false
+	var reached := false
 	for step in range(5*Engine.physics_ticks_per_second):
 		await physics_frame
 		stand.tick(dt)
@@ -48,17 +58,16 @@ func _walk() -> bool:
 			continue
 		if render and step == 3:
 			await _still("row")
-		if not launched and player.position.x >= -1.35 and player.can_land(stand.seat):
-			player.leap(stand.seat)
-			launched = true
-		var old: float = player.jump
-		player.walk(dt,Vector2.UP,false,false)
-		if render and old < .5 and player.jump >= .5:
-			await _still("jump")
-		if launched and player.jump < 0.:
+		var offset:Vector3=(stand.viewpoint-player.position).rotated(Vector3.UP,-player.yaw)
+		player.walk(dt,Vector2(offset.x,offset.z).normalized(),false,false)
+		if player.jump>=0. or absf(player.position.y)>.01 or not player.is_on_floor():
+			push_error("Кот потерял опору в проходе " + str(player.position))
 			break
-	var reached: bool = launched and player.position.distance_to(stand.seat)<.01
-	print("ARENA JUMP ", player.position, " reached ", reached)
+		if player.position.distance_to(stand.viewpoint)<.05:
+			reached=true
+			if render:await _still("viewpoint")
+			break
+	print("ARENA AISLE ", player.position, " reached ", reached)
 	camera.make_current()
 	player.queue_free()
 	await process_frame
@@ -75,7 +84,11 @@ func _start() -> void:
 	print("BUILD_MS ", Time.get_ticks_msec() - started, " FAR ", stand.bowl.distant_count, " NEAR ", stand.fans.crowd.size())
 	await physics_frame
 	await physics_frame
-	for p in [stand.spawn, stand.seat, Vector3(-2.7,0,0)]:
+	if not _full_rows():
+		push_error("В двух ближайших рядах ожидается по 39 зрителей, каждый на своём месте")
+		quit(1)
+		return
+	for p in [stand.spawn,stand.spawn.lerp(stand.viewpoint,.5),stand.viewpoint]:
 		var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP, p + Vector3.DOWN)
 		var hit := stand.get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit.is_empty() or p.distance_to(hit.position) > 0.001:

@@ -19,6 +19,7 @@ var action := ""
 var action_left := 0.0
 var side := 1.0
 var speed := 0.0
+var yaw_rate := 0.
 var reach := 1.54
 var shape := CapsuleShape3D.new()
 var keys := Vector2.ZERO
@@ -56,6 +57,7 @@ func spawn(p: Vector3, direction: float):
 	pitch = -0.21
 	velocity = Vector3.ZERO
 	speed = 0
+	yaw_rate = 0.
 	jump = -1
 	action_left = 0
 	impact = 0
@@ -114,6 +116,7 @@ func leap(p: Vector3):
 	origin = position
 	goal = p+Vector3.UP*0.003
 	jump = 0.0
+	yaw_rate=0.
 	anticipation=.11
 	gesture("crouch",.12)
 	duration = 0.38 + origin.distance_to(goal)*0.16
@@ -124,9 +127,33 @@ func face(p: Vector3, weight: float):
 	var angle := atan2(position.x-p.x,position.z-p.z)
 	hero.rotation.y = lerp_angle(hero.rotation.y,angle,weight)
 
+# A reversal takes several steps. Brake into the arc, rather than reversing
+# the velocity vector while the four feet and the camera stay in place.
+func _steer(target:float,dt:float)->float:
+	var delta:=angle_difference(hero.rotation.y,target)
+	if absf(delta)>PI-.035 and absf(yaw_rate)>.6:
+		delta=signf(yaw_rate)*(TAU-absf(delta))
+	hero.corner.look=delta
+	var desired:=clampf(10.5*delta,-6.7,6.7)
+	yaw_rate=move_toward(yaw_rate,desired,dt*57.)
+	var step:=yaw_rate*dt
+	if signf(step)==signf(delta) and absf(step)>absf(delta):
+		step=delta
+		yaw_rate=.0
+	hero.rotation.y=wrapf(hero.rotation.y+step,-PI,PI)
+	return absf(delta)
+
 func walk(dt: float, input: Vector2, run: bool, ledge: bool):
 	if jump >= 0.0:
+		# Step round on the support before compressing for the leap.
+		var aim:=atan2(position.x-goal.x,position.z-goal.z)
+		if anticipation>0. and absf(angle_difference(hero.rotation.y,aim))>.24:
+			_steer(aim,dt)
+			hero.pose(dt,.0,-1.,"")
+			orbit(dt)
+			return
 		if anticipation>0.:
+			yaw_rate=0.
 			anticipation-=dt
 			face(goal,1.-exp(-dt*27.))
 			hero.pose(dt,0.,-1.,"crouch")
@@ -145,9 +172,18 @@ func walk(dt: float, input: Vector2, run: bool, ledge: bool):
 		orbit(dt)
 		return
 	var dir := Vector3(input.x,0,input.y).rotated(Vector3.UP,yaw).limit_length()
-	var wish := dir*(0.87 if ledge else (3.4 if run else 1.35))
-	hero.steer(wish)
-	var next := Vector3(velocity.x,0,velocity.z).move_toward(wish,dt*(10 if input else 15))
+	var next:=Vector3(velocity.x,0,velocity.z)
+	if dir.length_squared()>.0001:
+		var start:float=hero.rotation.y
+		var error:=_steer(atan2(-dir.x,-dir.z),dt)
+		var full:float=dir.length()*(.87 if ledge else (3.4 if run else 1.35))
+		var corner:=smoothstep(.15,1.8,error)
+		var limit:=lerpf(full,minf(full,.64 if not run else .96),corner)
+		var pace:=move_toward(next.length(),limit,dt*(16. if corner>.16 and next.length()>limit else 10.))
+		next=Vector3.FORWARD.rotated(Vector3.UP,lerp_angle(start,hero.rotation.y,.5))*pace
+	else:
+		yaw_rate=0.
+		next=next.move_toward(Vector3.ZERO,dt*15.)
 	if ledge and next.length()>0.01:
 		# Allow motion along the cornice, gently cancel only the unsupported component.
 		for axis in [0,2]:
@@ -162,7 +198,6 @@ func walk(dt: float, input: Vector2, run: bool, ledge: bool):
 	var dist := Vector2(position.x-was.x,position.z-was.z).length()
 	speed = dist/maxf(dt,0.0001)
 	if speed > 0.02:
-		face(position+next,1.0-exp(-dt*17.0))
 		tracks(dist,is_on_floor())
 	pose(dt,speed)
 	orbit(dt)

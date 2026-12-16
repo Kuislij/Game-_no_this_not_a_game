@@ -9,7 +9,7 @@ const STILLS:={
 	"curtain":[.19,.87,1.27,1.57,1.84,2.14,2.52,3.04,3.47,3.82],
 	"show":[.1,.42,.8,1.28,1.83,2.05,2.44,2.79,3.07,3.26,3.52,3.67,3.8,3.89],
 	"still":[.28,1.12,2.15,3.11],
-	"row":[.19,.77,1.15,1.85,2.47,3.08,3.5],
+	"row":[.19,.77,1.15,1.85,2.47,3.08,3.5,4.46],
 	"pan":[.37,.64,.97,1.42,1.69,1.93,2.38,2.64,2.89,3.28,3.87,4.53,6.24,8.7,9.96,10.72,12.2,13.32,14.55],
 	"victory":[.63,1.27,2.18,3.23],
 	"menu":[.47,1.3],
@@ -213,7 +213,7 @@ func _process(dt):
 func _drawn():
 	if not running:return
 	var film:bool=movie or (finale_movie and g.phase=="dawn")
-	if gestures and (g.phase in ["bow","wide","curtain","arena_wake"] or (g.phase=="show" and g.t<1.6)):
+	if gestures and (g.phase in ["bow","wide","curtain","arena_wake","row"] or (g.phase=="show" and g.t<1.6)):
 		film=true
 	# Record at --fixed-fps 30. Give the selected cuts a gapless sequence of their own.
 	var highlight:bool=highlights and (g.phase in ["menu","bow"]
@@ -338,17 +338,19 @@ func shutter(which:String):
 func stadium(direct:=true):
 	if direct:
 		g.player.show()
-		g._enter("row")
+		g._enter("arena_wake")
+		await until("row",.03,g.LENGTH.arena_wake+1.5)
+	if g.phase!="row":return
 	await pause_for(.76)
 	press(KEY_W,true)
-	while not g.jump_ok and g.t<7.:await get_tree().physics_frame
+	while not g.near and g.phase=="row" and g.t<7.:await get_tree().physics_frame
 	press(KEY_W,false)
 	await pause_for(.35)
-	if not g.jump_ok:
+	if not g.near or g.jump_ok or g.player.jump>=0.:
 		failures+=1
-		push_error("Seat beyond reach")
+		push_error("Cannot reach the railing on foot")
 		return
-	tap(KEY_SPACE)
+	tap(KEY_E)
 	await until("pan",.2,3.)
 	await until("victory",.29,17.)
 	await shutter("victory")

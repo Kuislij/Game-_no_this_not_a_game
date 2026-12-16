@@ -30,6 +30,7 @@ func run():
 	if not failed:
 		await sample("wide","climb")
 		await sample("arena_wake","row")
+		if not failed:await aisle()
 	g.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
@@ -74,7 +75,7 @@ func sample(stage:String,next:String):
 		var step:=0.
 		for i in indices.size():
 			step=maxf(step,points[i].distance_to(previous[i]))
-		# Allow a few millimetres of settling as the support ray first finds the seat.
+		# Allow a few millimetres of settling as the support ray first finds the ground.
 		peak=maxf(peak,(step-.003)/maxf(dt,.001))
 		previous=points
 		blink=g.player.hero.coat.get_shader_parameter("blink")
@@ -107,3 +108,19 @@ func sample(stage:String,next:String):
 	check((g.player.position-start).slide(Vector3.UP).length()>.05,"No movement after handoff")
 	print("Wake %s, curled head-tail %.1f cm, head/hips rise %.2f/%.2f s, handoff pose %.1f mm, camera %.1f mm %.2f°"%
 		[stage,gap*100.,head_up,hip_up,pop*1000.,shift*1000.,rad_to_deg(angle)])
+
+func aisle():
+	check(not g.near and g.goal==g.place.viewpoint,"Railing should be ahead of the spawn")
+	g.key(KEY_E)
+	check(g.phase=="row","The match started before reaching the railing")
+	g.controls=Vector2.UP
+	for i in 6*Engine.physics_ticks_per_second:
+		await physics_frame
+		if g.near or g.phase!="row":break
+	g.controls=Vector2.ZERO
+	check(g.phase=="row" and g.near,"Cannot reach the railing along the aisle")
+	if failed:return
+	g.key(KEY_SPACE)
+	check(not g.jump_ok and g.player.jump<0.,"Unexpected stadium jump")
+	g.key(KEY_E)
+	check(g.phase=="pan","E did not open the match view")

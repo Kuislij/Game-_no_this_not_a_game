@@ -239,8 +239,8 @@ func apply_pose(cat, posture := Callable()):
 	var frame := Transform3D(cat.correction * _axes, Vector3.UP * (cat.surface_level + 0.0015) * weight)
 	for part in _parts:
 		part.transform = frame
-	# At full weight the AnimationPlayer alone owns every joint. Only write
-	# poses while the controls are active or two gaits are crossfading.
+	# At full weight the native clip gives us the base pose directly.
+	# Crossfades and procedural poses need an explicit blend before steering.
 	if weight < 1.0 or _fade < 1.0:
 		var back := Transform3D(frame.basis.transposed(), Vector3.ZERO)
 		var blend := smoothstep(0.0, 1.0, weight)
@@ -258,6 +258,8 @@ func apply_pose(cat, posture := Callable()):
 	# The collar, the eye shader and the camera case must see the final pose.
 	if posture.is_valid():
 		posture.call()
+	elif weight>0. and cat.corner.apply(rig,cat.global_transform*frame,weight):
+		_written=true
 	_accessories(cat,frame)
 
 func _joint(frame: Transform3D, key: String) -> Transform3D:

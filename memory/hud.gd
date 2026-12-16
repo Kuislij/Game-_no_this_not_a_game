@@ -198,6 +198,7 @@ func _walk():
 	if g.player.jump>=0: return
 	var cam: Camera3D = g.player.view
 	var loc: Vector3 = g.goal+Vector3.UP*(.11 if g.phase in ["row","climb"] else 1.05)
+	if g.phase=="row": loc.y+=.36
 	if g.phase=="climb" and g.step>=g.place.steps.size(): loc.y+=.32
 	var diff: Vector3 = loc-cam.global_position
 	var raw := cam.unproject_position(loc) if not cam.is_position_behind(loc) else Vector2(1300 if cam.global_basis.x.dot(diff)>0 else -20,350)
@@ -205,7 +206,7 @@ func _walk():
 	if g.jump_ok:
 		_tag(mark,"space","Прыгнуть")
 	elif g.near:
-		_tag(mark,"E",{"park":"Коснуться смычка","back":"Коснуться кубка","climb":"Отодвинуть штору"}[g.phase])
+		_tag(mark,"E",{"park":"Коснуться смычка","back":"Коснуться кубка","climb":"Войти в окно","row":"Смотреть матч"}[g.phase])
 	else:
 		var a:=smoothstep(.0,.48,float_time)
 		var pulse:float=.5+.5*sin(g.total*3.)
@@ -225,7 +226,7 @@ func _walk():
 				"park": tip="Найдите «Скрипачку»"
 				"climb": tip="К окну по карнизу" if g.step==g.place.steps.size() else ("К скамье у стены" if g.step==0 else "Повернитесь к опоре")
 				"back": tip="Найдите кубок"
-				"row": tip="К свободному креслу"
+				"row": tip="Подойдите к ограждению"
 			_hint("",tip,true)
 
 func _paper():
