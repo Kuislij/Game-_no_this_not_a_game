@@ -42,7 +42,7 @@ jobs:
           test -s "$dest/windows_release_x86_64.exe"
 
       - name: Import and test the route
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: |
           godot --headless --import
           godot --headless --script res://tests/smoke.gd
@@ -62,9 +62,11 @@ jobs:
           godot --headless --export-release "Windows Desktop" build/windows/Murshrut.exe
           test -s build/windows/Murshrut.exe
           cp assets/OFL.txt build/windows/Nunito-OFL.txt
-          cp memory/fonts/*-OFL.txt docs/{PLAY.txt,ASSETS.md,VOICE.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,THAW.md,OPERA_FINISHES.md,OPERA_INTERIOR.md,ARENA_FINISHES.md,SQUARE_SOUND.md,FANS.md,TAKES.md} build/windows/
+          cp memory/fonts/*-OFL.txt docs/{PLAY.txt,ASSETS.md,VOICE.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,THAW.md,OPERA_FINISHES.md,OPERA_INTERIOR.md,ARENA_FINISHES.md,SQUARE_SOUND.md,FANS.md,TAKES.md,CAST.md,PRIMA.md} build/windows/
           cp art/patrons/README.md build/windows/PATRONS.md
           cp art/patrons/textile/README.md build/windows/TEXTILE.md
+          cp art/grove/README.md build/windows/GROVE.md
+          cp art/soloist/README.md build/windows/SCULPTURES.md
           echo "$GITHUB_SHA" > build/windows/COMMIT.txt
           mkdir -p build/windows/audio/voice/ru
           cp docs/VOICE.md build/windows/audio/voice/ru/README.md

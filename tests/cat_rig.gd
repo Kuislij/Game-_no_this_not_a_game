@@ -26,7 +26,8 @@ func exercise() -> void:
 		check(sample!=null and sample.get_length()>.1,"Empty audio "+name)
 		if name=="wind" and sample:
 			check(sample.loop and is_equal_approx(sample.get_length(),32.0),"Wind must loop at 32 seconds")
-	var cat := preload("res://memory/cat/hero.tscn").instantiate()
+	# The 58-bone Ginger reference lives in review. tests/tabby.gd covers Ember.
+	var cat := preload("res://review/cat/hero.tscn").instantiate()
 	root.add_child(cat)
 	var rig:Skeleton3D = cat.rig
 	check(rig.get_bone_count()==58,"Incomplete rig")

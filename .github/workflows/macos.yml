@@ -71,8 +71,11 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           "$bin" --headless --quit-after 12 2>&1 | tee "$RUNNER_TEMP/boot.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/boot.log"; then exit 1; fi
-          cp docs/{MAC.md,VOICE.md,ASSETS.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,SQUARE_SOUND.md} "$dst/"
+          cp docs/{MAC.md,VOICE.md,ASSETS.md,CAT.md,OPERA.md,ARENA.md,FORGE.md,THAW.md,OPERA_FINISHES.md,OPERA_INTERIOR.md,ARENA_FINISHES.md,SQUARE_SOUND.md,FANS.md,TAKES.md,CAST.md,PRIMA.md} "$dst/"
           cp art/patrons/README.md "$dst/PATRONS.md"
+          cp art/patrons/textile/README.md "$dst/TEXTILE.md"
+          cp art/grove/README.md "$dst/GROVE.md"
+          cp art/soloist/README.md "$dst/SCULPTURES.md"
           cp docs/VOICE.md "$dst/audio/voice/ru/README.md"
           cp assets/OFL.txt "$dst/Nunito-OFL.txt"
           cp memory/fonts/*-OFL.txt "$dst/"
@@ -85,6 +88,7 @@ jobs:
           cd "$dst"
           zip -qry "../Murshrut-macOS-Universal-$REVISION.zip" .
           unzip -tq "../Murshrut-macOS-Universal-$REVISION.zip"
+          shasum -a 256 "../Murshrut-macOS-Universal-$REVISION.zip"
       - name: Downloadable ZIP preserving executable permissions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
